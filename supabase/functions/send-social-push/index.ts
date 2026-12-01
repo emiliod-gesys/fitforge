@@ -13,6 +13,7 @@ interface WebhookPayload {
   record: {
     user_id: string;
     actor_id: string;
+    actor_name?: string;
     message: string;
     type?: string;
   };
@@ -237,10 +238,31 @@ Deno.serve(async (req) => {
     });
   }
 
-  const { user_id: userId, message, actor_id: actorId, type: notificationType } = payload.record;
+  const {
+    user_id: userId,
+    message,
+    actor_id: actorId,
+    actor_name: actorName,
+    type: notificationType,
+  } = payload.record;
   if (!userId || !message) {
     return new Response(JSON.stringify({ error: "Missing user_id or message" }), {
       status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  if (
+    actorId &&
+    actorId === userId &&
+    (notificationType === "workout_completed" ||
+      notificationType === "milestone_unlocked" ||
+      notificationType === "level_up" ||
+      notificationType === "pr_unlocked" ||
+      notificationType === "user_post")
+  ) {
+    return new Response(JSON.stringify({ skipped: true, reason: "own_post" }), {
+      status: 200,
       headers: { "Content-Type": "application/json" },
     });
   }
@@ -289,7 +311,7 @@ Deno.serve(async (req) => {
   }
 
   const accessToken = await getGoogleAccessToken(sa);
-  const title = "FORGEN";
+  const title = actorName?.trim() || "FORGEN";
   let sent = 0;
 
   for (const row of tokens) {

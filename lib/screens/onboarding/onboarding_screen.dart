@@ -26,6 +26,7 @@ import '../../widgets/ff/ff_selectable_tile.dart';
 import '../../widgets/fitforge_logo.dart';
 import '../../widgets/profile_avatar.dart';
 import 'onboarding_plan_step.dart';
+import 'onboarding_pro_trial_sheet.dart';
 
 enum _OnboardingStepKind {
   language,
@@ -279,6 +280,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
 
     if (step == _OnboardingStepKind.plan) {
+      final existing = ref.read(profileProvider).valueOrNull;
+      if (_selectedPlan.isFree && !_planIsProtected(existing)) {
+        final accept = await OnboardingProTrialSheet.show(context);
+        if (!mounted || accept == null) return;
+        await _finishOnboarding(claimProTrial: accept);
+        return;
+      }
       await _finishOnboarding();
       return;
     }
@@ -420,11 +428,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  Future<void> _finishOnboarding() async {
+  bool _planIsProtected(UserProfile? existing) {
+    if (existing == null) return false;
+    return existing.subscriptionSource != SubscriptionSource.none ||
+        !existing.subscriptionTier.isFree;
+  }
+
+  Future<void> _finishOnboarding({bool claimProTrial = false}) async {
     if (_busy) return;
     setState(() => _busy = true);
     final l10n = context.l10n;
     try {
+      if (claimProTrial) {
+        final granted =
+            await ref.read(profileServiceProvider).claimOnboardingProTrial();
+        if (!granted) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(l10n.onboardingProTrialFailed)),
+            );
+          }
+          return;
+        }
+      }
+
       // Re-save in case the user edited fields after the activity step.
       if (_dateOfBirth != null &&
           _gender != null &&
@@ -437,10 +464,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       final finish = <String, dynamic>{
         'onboarding_completed_at': DateTime.now().toUtc().toIso8601String(),
       };
-      final protectedPlan = existing != null &&
-          (existing.subscriptionSource != SubscriptionSource.none ||
-              !existing.subscriptionTier.isFree);
-      if (!protectedPlan) {
+      final protectedPlan = _planIsProtected(existing);
+      if (!protectedPlan && !claimProTrial) {
         finish['subscription_tier'] = SubscriptionTier.free.code;
       }
       await ref.read(profileServiceProvider).updateProfile(finish);

@@ -182,6 +182,12 @@ abstract final class ExerciseSmartSearch {
 
     var score = 0;
 
+    final haystack = '$name $muscles $equipment $category';
+    if (intent.leftover.isNotEmpty &&
+        !intent.leftover.every((token) => _haystackHas(haystack, token))) {
+      return 0;
+    }
+
     if (intent.gear.isNotEmpty) {
       final gearHit = intent.gear.any(
         (gear) => gear.needles.any(
@@ -208,14 +214,32 @@ abstract final class ExerciseSmartSearch {
       if (best == 0) return 0;
       score += best;
     } else if (intent.leftover.isNotEmpty) {
-      final haystack = '$name $muscles $equipment $category';
-      if (!intent.leftover.every(haystack.contains)) return 0;
       score += 30;
+    }
+
+    for (final token in intent.leftover) {
+      if (_haystackHas(name, token)) score += 8000;
     }
 
     if (exercise.isBundled) score += 5;
     return score;
   }
+
+  /// El token o un sinónimo ES/EN aparece como palabra (o como su plural).
+  static bool _haystackHas(String haystack, String token) {
+    if (haystack.isEmpty || token.isEmpty) return false;
+    final words = haystack.split(' ');
+    for (final variant in _variantsOf(token)) {
+      for (final word in words) {
+        if (word.isEmpty) continue;
+        if (word == variant) return true;
+        if (variant.length >= 4 && word.startsWith(variant)) return true;
+      }
+    }
+    return false;
+  }
+
+  static List<String> _variantsOf(String token) => _synonyms[token] ?? [token];
 
   /// Más puntos = más acertado. El músculo principal manda sobre el equipo
   /// y sobre una palabra suelta como «inclinado».
@@ -291,7 +315,7 @@ abstract final class ExerciseSmartSearch {
         chars[i] = ' ';
       }
     }
-    return normalize(chars.join(' '))
+    return normalize(chars.join())
         .split(' ')
         .where((token) => token.length >= 3 && !_stopwords.contains(token))
         .toList();
@@ -321,6 +345,70 @@ const _stopwords = {
   'que', 'mis', 'algo', 'ejercicio', 'ejercicios', 'trabajar',
   'quiero', 'busco', 'enfocado', 'enfocada', 'zona', 'musculo', 'musculos',
   'usando', 'usar', 'hacer', 'tipo', 'variante', 'durante', 'entre',
+};
+
+const _legFocus = ExerciseSmartFocus(
+  cloudTermsJoined: 'leg',
+  primaryKeys: [
+    'pierna',
+    'leg',
+    'cuadricep',
+    'quad',
+    'glute',
+    'femoral',
+    'isquio',
+    'hamstring',
+    'aductor',
+    'pantorrilla',
+    'gemelo',
+    'calf',
+  ],
+  nameNeedles: [
+    'sentadilla',
+    'squat',
+    'zancada',
+    'lunge',
+    'deadlift',
+    'peso muerto',
+  ],
+  broad: true,
+);
+
+const _synonymGroups = <List<String>>[
+  [
+    'pierna',
+    'piernas',
+    'leg',
+    'legs',
+    'cuadricep',
+    'quad',
+    'glute',
+    'gluteo',
+    'femoral',
+    'isquio',
+    'hamstring',
+    'aductor',
+    'pantorrilla',
+    'gemelo',
+    'calf',
+  ],
+  ['pecho', 'chest'],
+  ['hombro', 'shoulder', 'delto'],
+  ['espalda', 'dorsal'],
+  ['bicep', 'biceps'],
+  ['tricep', 'triceps'],
+  ['abdomen', 'abdominal', 'abs'],
+  ['sentadilla', 'squat'],
+  ['zancada', 'lunge'],
+  ['mancuerna', 'dumbbell'],
+  ['barra', 'barbell'],
+  ['polea', 'cable'],
+  ['maquina', 'machine'],
+];
+
+final Map<String, List<String>> _synonyms = {
+  for (final group in _synonymGroups)
+    for (final token in group) token: group,
 };
 
 const _focusPhrases = <_Phrase<ExerciseSmartFocus>>[
@@ -618,6 +706,10 @@ const _focusPhrases = <_Phrase<ExerciseSmartFocus>>[
       nameNeedles: ['trapecio', 'encogimiento', 'shrug'],
     ),
   ),
+  _Phrase('piernas', _legFocus),
+  _Phrase('legs', _legFocus),
+  _Phrase('pierna', _legFocus),
+  _Phrase('leg', _legFocus),
 ];
 
 const _gearPhrases = <_Phrase<ExerciseSmartGear>>[

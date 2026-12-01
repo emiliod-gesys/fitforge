@@ -206,4 +206,83 @@ void main() {
       );
     }
   });
+
+  test('pierna sumo matches sumo leg work in either language', () {
+    const sumoSquat = Exercise(
+      catalogId: 'ff_legs_dumbbell_sumo_squat',
+      name: 'Dumbbell Sumo Squat',
+      category: 'Legs',
+      muscles: ['Quads', 'Glutes', 'Adductors'],
+      equipment: ['Dumbbell'],
+      isBundled: true,
+    );
+    const sumoDeadlift = Exercise(
+      name: 'Barbell Sumo Deadlift',
+      category: 'Glutes',
+      muscles: ['Glutes', 'Hamstrings', 'Quads'],
+      equipment: ['Barbell'],
+      isBundled: true,
+    );
+    const goblet = Exercise(
+      name: 'Goblet Squat',
+      category: 'Legs',
+      muscles: ['Quads'],
+      equipment: ['Dumbbell'],
+      isBundled: true,
+    );
+    const bench = Exercise(
+      name: 'Bench Press',
+      category: 'Chest',
+      muscles: ['Chest'],
+      equipment: ['Barbell'],
+      isBundled: true,
+    );
+    const spanishSumo = Exercise(
+      name: 'Sentadilla sumo con mancuerna',
+      category: 'Piernas',
+      muscles: ['Cuádriceps', 'Glúteos', 'Aductores'],
+      equipment: ['Mancuernas'],
+      isBundled: false,
+    );
+
+    final intent = ExerciseSmartSearch.interpret('pierna sumo');
+    expect(intent.leftover, ['sumo']);
+    expect(intent.cloudQuery, 'leg sumo');
+
+    final ranked = ExerciseSmartSearch.rank(
+      [bench, goblet, sumoDeadlift, spanishSumo, sumoSquat],
+      intent,
+    );
+
+    expect(ranked.map((e) => e.name), contains(sumoSquat.name));
+    expect(ranked.map((e) => e.name), contains(sumoDeadlift.name));
+    expect(ranked.map((e) => e.name), contains(spanishSumo.name));
+    expect(ranked.map((e) => e.name), isNot(contains(goblet.name)));
+    expect(ranked.map((e) => e.name), isNot(contains(bench.name)));
+    expect(
+      ranked.indexWhere((e) => e.catalogId == sumoSquat.catalogId),
+      lessThan(ranked.indexWhere((e) => e.name == spanishSumo.name)),
+    );
+  });
+
+  test('bundled catalog finds the dumbbell sumo squat from pierna sumo', () async {
+    final exercises = await BundledExerciseCatalog.load(locale: 'en');
+    final ranked = ExerciseSmartSearch.rank(
+      exercises,
+      ExerciseSmartSearch.interpret('pierna sumo'),
+    );
+
+    expect(
+      ranked.map((e) => e.catalogId),
+      contains('ff_legs_dumbbell_sumo_squat'),
+    );
+    expect(
+      ranked.map((e) => e.catalogId),
+      contains('ff_glutes_sumo_deadlift'),
+    );
+    expect(
+      ranked.indexWhere((e) => e.catalogId == 'ff_legs_dumbbell_sumo_squat'),
+      lessThan(3),
+    );
+  });
 }

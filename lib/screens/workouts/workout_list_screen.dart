@@ -42,6 +42,7 @@ class WorkoutTodayTab extends ConsumerWidget {
       ref.invalidate(recentWorkoutsProvider);
       ref.invalidate(activeWorkoutProvider);
       ref.invalidate(muscleRecoveryProvider);
+      ref.invalidate(completedWorkoutDatesProvider);
       ref.invalidate(workoutWeeklyStatsProvider);
       ref.invalidate(routinesProvider);
     }

@@ -116,6 +116,15 @@ class ProfileService {
     }
   }
 
+  /// Gymrat Pro de cortesía por 7 días, una sola vez, si el plan es gratuito.
+  /// Devuelve false cuando la cuenta no puede recibirlo.
+  Future<bool> claimOnboardingProTrial() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final result = await _client.rpc('claim_onboarding_pro_trial');
+    return result != null;
+  }
+
   Future<void> saveApiKey(AiProvider provider, String apiKey) async {
     await _secureStorage.write(key: _storageKeyFor(provider), value: apiKey);
     await updateProfile({'ai_provider': provider.name});

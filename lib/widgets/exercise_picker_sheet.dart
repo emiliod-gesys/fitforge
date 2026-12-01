@@ -12,6 +12,7 @@ import '../providers/app_providers.dart';
 import '../providers/cloud_exercise_search_notifier.dart';
 import '../providers/recent_exercise_ids_provider.dart';
 import 'cloud_exercise_load_more_footer.dart';
+import 'fitforge_loading_indicator.dart';
 import 'create_custom_exercise_sheet.dart';
 import 'exercise_thumbnail.dart';
 import 'smart_exercise_search_field.dart';
@@ -263,18 +264,20 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
         Expanded(
           child: filtered.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      smartActive
-                          ? l10n.smartExerciseSearchEmpty
-                          : _filter == ExercisePickerFilter.inRoutine
-                          ? l10n.noSearchInRoutine
-                          : l10n.noExercisesFound,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textMuted),
-                    ),
-                  ),
+                  child: smartActive && cloudState.isLoading
+                      ? const FitForgeLoadingIndicator(size: 36)
+                      : Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            smartActive
+                                ? l10n.smartExerciseSearchEmpty
+                                : _filter == ExercisePickerFilter.inRoutine
+                                ? l10n.noSearchInRoutine
+                                : l10n.noExercisesFound,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: AppColors.textMuted),
+                          ),
+                        ),
                 )
               : ListView.builder(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

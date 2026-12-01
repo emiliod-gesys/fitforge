@@ -1136,6 +1136,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get progressVolumeTrend => 'Volume trend';
 
   @override
+  String get progressTrainingCalendarTitle => 'Consistency';
+
+  @override
+  String get progressTrainingRest => 'Rest';
+
+  @override
+  String get progressTrainingSession => 'Workout';
+
+  @override
+  String progressTrainingDayCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get progressTrainingEmpty =>
+      'Finish a workout and that day lights up.';
+
+  @override
   String progressVsLastMonth(String delta) {
     return '$delta vs last month';
   }
@@ -4779,6 +4803,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboardingPlanPurchaseCancelled =>
       'You\'re still on the Free plan. You can subscribe anytime in Profile.';
+
+  @override
+  String get onboardingProTrialTitle => '7 days of Gymrat Pro';
+
+  @override
+  String get onboardingProTrialNoCharge =>
+      'When the 7 days end, you will not be charged. You return to the Free plan.';
+
+  @override
+  String onboardingProTrialWhere(String profile, String section) {
+    return 'You can always get the plan in $profile, under $section.';
+  }
+
+  @override
+  String get onboardingProTrialAccept => 'Try 7 days';
+
+  @override
+  String get onboardingProTrialDecline => 'Stay on Free';
+
+  @override
+  String get onboardingProTrialFailed =>
+      'The trial could not be started. Try again.';
 
   @override
   String get profileHubPlanTitle => 'Plan';

@@ -4304,6 +4304,59 @@
       "matchScore": 0.956
     },
     {
+      "id": "ff_legs_dumbbell_sumo_squat",
+      "loggingType": "strength",
+      "loadMode": "single_load",
+      "perArmWeight": false,
+      "unilateral": false,
+      "weightOptional": false,
+      "cardioPreset": null,
+      "category": {
+        "es": "Piernas",
+        "en": "Legs"
+      },
+      "equipment": {
+        "es": "Mancuernas",
+        "en": "Dumbbell"
+      },
+      "primaryMuscle": {
+        "es": "Cuádriceps",
+        "en": "Quads"
+      },
+      "secondaryMuscles": {
+        "es": [
+          "Glúteos",
+          "Aductores"
+        ],
+        "en": [
+          "Glutes",
+          "Adductors"
+        ]
+      },
+      "names": {
+        "es": "Sentadilla sumo con mancuerna",
+        "en": "Dumbbell Sumo Squat"
+      },
+      "descriptions": {
+        "es": "Pies más anchos que los hombros y puntas hacia afuera. Sostén una mancuerna con ambas manos entre las piernas y baja en sentadilla.",
+        "en": "Feet wider than shoulder width, toes turned out. Hold one dumbbell with both hands between your legs and squat down."
+      },
+      "aliases": {
+        "es": [
+          "Sentadilla sumo con mancuernas",
+          "Dumbbell Sumo Squat"
+        ],
+        "en": [
+          "Dumbbell sumo squat",
+          "Sumo squat"
+        ]
+      },
+      "imageUrl": "assets/exercises/ff_legs_dumbbell_sumo_squat.jpg",
+      "exercisedbId": null,
+      "matchConfidence": "curated",
+      "matchScore": null
+    },
+    {
       "id": "ff_legs_hack_squat_machine",
       "loggingType": "strength",
       "loadMode": "machine_stack",

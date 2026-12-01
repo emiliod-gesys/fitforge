@@ -2126,6 +2126,36 @@ abstract class AppLocalizations {
   /// **'Tendencia de volumen'**
   String get progressVolumeTrend;
 
+  /// No description provided for @progressTrainingCalendarTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Constancia'**
+  String get progressTrainingCalendarTitle;
+
+  /// No description provided for @progressTrainingRest.
+  ///
+  /// In es, this message translates to:
+  /// **'Descanso'**
+  String get progressTrainingRest;
+
+  /// No description provided for @progressTrainingSession.
+  ///
+  /// In es, this message translates to:
+  /// **'Entrenamiento'**
+  String get progressTrainingSession;
+
+  /// No description provided for @progressTrainingDayCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 día} other{{count} días}}'**
+  String progressTrainingDayCount(int count);
+
+  /// No description provided for @progressTrainingEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Completa un entreno y ese día queda marcado.'**
+  String get progressTrainingEmpty;
+
   /// No description provided for @progressVsLastMonth.
   ///
   /// In es, this message translates to:
@@ -8180,6 +8210,42 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Sigues en el plan gratuito. Puedes suscribirte cuando quieras en Perfil.'**
   String get onboardingPlanPurchaseCancelled;
+
+  /// No description provided for @onboardingProTrialTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'7 días de Gymrat Pro'**
+  String get onboardingProTrialTitle;
+
+  /// No description provided for @onboardingProTrialNoCharge.
+  ///
+  /// In es, this message translates to:
+  /// **'Al terminar los 7 días no se te cobrará nada. Vuelves al plan Gratuito.'**
+  String get onboardingProTrialNoCharge;
+
+  /// No description provided for @onboardingProTrialWhere.
+  ///
+  /// In es, this message translates to:
+  /// **'Siempre podrás adquirir el plan en {profile}, sección {section}.'**
+  String onboardingProTrialWhere(String profile, String section);
+
+  /// No description provided for @onboardingProTrialAccept.
+  ///
+  /// In es, this message translates to:
+  /// **'Probar 7 días'**
+  String get onboardingProTrialAccept;
+
+  /// No description provided for @onboardingProTrialDecline.
+  ///
+  /// In es, this message translates to:
+  /// **'Seguir en gratuito'**
+  String get onboardingProTrialDecline;
+
+  /// No description provided for @onboardingProTrialFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo activar la prueba. Inténtalo de nuevo.'**
+  String get onboardingProTrialFailed;
 
   /// No description provided for @profileHubPlanTitle.
   ///

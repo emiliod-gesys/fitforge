@@ -686,6 +686,7 @@ abstract final class SmartRoutineCatalog {
       'ff_legs_back_squat',
       'ff_legs_front_squat',
       'ff_legs_goblet_squat',
+      'ff_legs_dumbbell_sumo_squat',
       'ff_legs_smith_machine_squat',
       'ff_legs_air_squat',
       'ff_legs_hack_squat_machine',

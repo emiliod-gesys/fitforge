@@ -357,11 +357,14 @@ final milestoneTotalsProvider = FutureProvider((ref) async {
   return ref.watch(workoutServiceProvider).getMilestoneTotals(profile: profile);
 });
 
+final completedWorkoutDatesProvider = FutureProvider<List<DateTime>>((ref) async {
+  ref.watch(authStateProvider);
+  return ref.watch(workoutServiceProvider).getCompletedWorkoutTimestamps();
+});
+
 final workoutWeeklyStatsProvider =
     FutureProvider<WorkoutWeeklyStats>((ref) async {
-  ref.watch(authStateProvider);
-  final dates =
-      await ref.watch(workoutServiceProvider).getCompletedWorkoutTimestamps();
+  final dates = await ref.watch(completedWorkoutDatesProvider.future);
   return WorkoutStreakCalculator.fromCompletedDates(dates);
 });
 

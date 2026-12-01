@@ -288,10 +288,14 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
                   Expanded(
                     child: filtered.isEmpty
                         ? Center(
-                            child: Text(
-                              smartActive ? l10n.smartExerciseSearchEmpty : l10n.noResults,
-                              style: const TextStyle(color: AppColors.textMuted),
-                            ),
+                            child: smartActive && cloudState.isLoading
+                                ? const FitForgeLoadingIndicator(size: 36)
+                                : Text(
+                                    smartActive
+                                        ? l10n.smartExerciseSearchEmpty
+                                        : l10n.noResults,
+                                    style: const TextStyle(color: AppColors.textMuted),
+                                  ),
                           )
                         : ListView.builder(
                             keyboardDismissBehavior:

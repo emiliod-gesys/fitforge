@@ -23,6 +23,7 @@ import '../../widgets/progress/progress_hero_card.dart';
 import '../../widgets/progress/progress_milestones_carousel.dart';
 import '../../widgets/progress/progress_muscle_filter_bar.dart';
 import '../../widgets/progress/progress_stats_grid.dart';
+import '../../widgets/progress/progress_training_calendar.dart';
 import '../../widgets/progress/progress_trainer_card.dart';
 import '../../widgets/progress/progress_volume_chart.dart';
 
@@ -81,6 +82,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final profileAsync = ref.watch(profileProvider);
     final weeklyStatsAsync = ref.watch(workoutWeeklyStatsProvider);
     final workoutsAsync = ref.watch(workoutHistoryProvider);
+    final completedDatesAsync = ref.watch(completedWorkoutDatesProvider);
     final bodyAsync = ref.watch(bodyMeasurementsProvider);
     final myTrainerAsync = ref.watch(myTrainerProvider);
     final unitSystem = ref.watch(unitSystemProvider);
@@ -91,6 +93,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       ref.invalidate(personalRecordsProvider);
       ref.invalidate(milestoneTotalsProvider);
       ref.invalidate(profileProvider);
+      ref.invalidate(completedWorkoutDatesProvider);
       ref.invalidate(workoutWeeklyStatsProvider);
       ref.invalidate(workoutHistoryProvider);
       ref.invalidate(loggedExercisesProvider);
@@ -178,6 +181,15 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                 );
               },
               loading: () => const _StatsSkeleton(),
+              error: (_, __) => const SizedBox.shrink(),
+            ),
+            const SizedBox(height: 20),
+            completedDatesAsync.when(
+              data: (dates) => ProgressTrainingCalendar(
+                completedAt: dates,
+                l10n: l10n,
+              ),
+              loading: () => const _ChartSkeleton(),
               error: (_, __) => const SizedBox.shrink(),
             ),
             const SizedBox(height: 20),

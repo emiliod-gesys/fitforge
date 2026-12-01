@@ -133,6 +133,13 @@ class PushNotificationService {
         },
         onConflict: 'user_id,token',
       );
+      // Un token viejo del mismo teléfono sigue recibiendo el mismo aviso.
+      await SupabaseService.client
+          .from('user_push_tokens')
+          .delete()
+          .eq('user_id', userId)
+          .eq('platform', platform)
+          .neq('token', token);
     } catch (error, stack) {
       debugPrint('No se pudo registrar el token de notificaciones: $error\n$stack');
     }

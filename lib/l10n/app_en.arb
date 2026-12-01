@@ -354,6 +354,16 @@
   "progressAllRecords": "All records",
   "progressNewPrBadge": "New",
   "progressVolumeTrend": "Volume trend",
+  "progressTrainingCalendarTitle": "Consistency",
+  "progressTrainingRest": "Rest",
+  "progressTrainingSession": "Workout",
+  "progressTrainingDayCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@progressTrainingDayCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "progressTrainingEmpty": "Finish a workout and that day lights up.",
   "progressVsLastMonth": "{delta} vs last month",
   "@progressVsLastMonth": { "placeholders": { "delta": {"type": "String"} } },
   "progressSameAsLastMonth": "Same as last month",
@@ -1747,6 +1757,18 @@
   "onboardingPlanBenefitPro5": "Hey Forgen voice assistant",
   "onboardingPlanPaidSoon": "In-app purchase is coming soon. For now you'll enter on Free; your choice is saved.",
   "onboardingPlanPurchaseCancelled": "You're still on the Free plan. You can subscribe anytime in Profile.",
+  "onboardingProTrialTitle": "7 days of Gymrat Pro",
+  "onboardingProTrialNoCharge": "When the 7 days end, you will not be charged. You return to the Free plan.",
+  "onboardingProTrialWhere": "You can always get the plan in {profile}, under {section}.",
+  "@onboardingProTrialWhere": {
+    "placeholders": {
+      "profile": {"type": "String"},
+      "section": {"type": "String"}
+    }
+  },
+  "onboardingProTrialAccept": "Try 7 days",
+  "onboardingProTrialDecline": "Stay on Free",
+  "onboardingProTrialFailed": "The trial could not be started. Try again.",
   "profileHubPlanTitle": "Plan",
   "profileHubPlanSubtitle": "Subscription, upgrades, and restore purchases",
   "subscriptionCurrentPlan": "Current plan",

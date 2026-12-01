@@ -436,6 +436,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     ref.invalidate(activeWorkoutProvider);
     ref.invalidate(personalRecordsProvider);
     ref.invalidate(muscleRecoveryProvider);
+    ref.invalidate(completedWorkoutDatesProvider);
     ref.invalidate(workoutWeeklyStatsProvider);
     ref.invalidate(leaderboardProvider);
     ref.invalidate(dailyNutritionProvider);
