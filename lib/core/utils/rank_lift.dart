@@ -34,7 +34,7 @@ class RankLift {
     double? bodyWeightKg,
   }) {
     if (reps <= 0) return null;
-    final exercise = _find(exerciseId, catalog);
+    final exercise = _find(exerciseId, exerciseName, catalog);
     final kind = _classify(exerciseName, exercise);
     if (kind == _LiftKind.skip) return null;
 
@@ -55,15 +55,19 @@ class RankLift {
       case _LiftKind.bodyweight:
         final fraction = ExerciseLoad.bodyweightFractionForExercise(exerciseName);
         final base = (bodyWeightKg ?? 0) * fraction;
-        final added = loggedWeightKg > 0 ? loggedWeightKg : 0;
+        final added = _addedBodyweightLoad(
+          loggedWeightKg: loggedWeightKg,
+          bodyWeightKg: bodyWeightKg ?? 0,
+          reps: reps,
+        );
         externalKg = (base + added) * sides;
         if (externalKg <= 0) return null;
       case _LiftKind.skip:
         return null;
       case _LiftKind.freeWeight:
       case _LiftKind.smith:
-      case _LiftKind.legMachine:
-      case _LiftKind.armCable:
+      case _LiftKind.machine:
+      case _LiftKind.cable:
         if (loggedWeightKg <= 0) return null;
         externalKg = loggedWeightKg * sides;
     }
@@ -74,25 +78,17 @@ class RankLift {
 
     return RankLift(
       oneRmKg: PersonalRecord.calculate1RM(comparable, reps),
-      mechanicallyAdjusted: kind == _LiftKind.smith ||
-          kind == _LiftKind.legMachine ||
-          kind == _LiftKind.armCable,
-      onlyMuscles: switch (kind) {
-        _LiftKind.legMachine => const {
-            'Cuádriceps',
-            'Femorales',
-            'Gemelos',
-            'Glúteos',
-          },
-        _LiftKind.armCable => const {'Bíceps', 'Tríceps', 'Antebrazos'},
-        _ => null,
-      },
+      mechanicallyAdjusted: factor != 1,
+      onlyMuscles: null,
     );
   }
 
-  static Exercise? _find(String exerciseId, Iterable<Exercise> catalog) {
+  static Exercise? _find(String exerciseId, String exerciseName, Iterable<Exercise> catalog) {
     for (final exercise in catalog) {
       if (exercise.id == exerciseId) return exercise;
+    }
+    for (final exercise in catalog) {
+      if (exercise.matchesName(exerciseName)) return exercise;
     }
     return null;
   }
@@ -113,14 +109,19 @@ class RankLift {
       return _LiftKind.skip;
     }
 
-    if (_isLegMachine(name, equipment)) return _LiftKind.legMachine;
-    if (_matchesAny(name, equipment, const ['smith'])) return _LiftKind.smith;
-    if (_isCable(name, equipment)) {
-      return _isArmCable(name) ? _LiftKind.armCable : _LiftKind.skip;
+    if (mode == ExerciseLoadMode.bodyweight || _isBodyweightGear(equipment)) {
+      return _LiftKind.bodyweight;
     }
-    if (_isOtherMachine(name, equipment, mode)) return _LiftKind.skip;
-    if (_isFreeWeight(name, equipment)) return _LiftKind.freeWeight;
-    if (_isRankedBodyweight(name, mode)) return _LiftKind.bodyweight;
+    if (_matchesAny(name, equipment, const ['smith'])) return _LiftKind.smith;
+    if (_isCable(name, equipment)) return _LiftKind.cable;
+    if (mode == ExerciseLoadMode.machineStack || _isMachineGear(name, equipment)) {
+      return _LiftKind.machine;
+    }
+    if (mode == ExerciseLoadMode.singleLoad ||
+        mode == ExerciseLoadMode.dualLoad ||
+        _isFreeWeight(name, equipment)) {
+      return _LiftKind.freeWeight;
+    }
     return _LiftKind.skip;
   }
 
@@ -131,12 +132,7 @@ class RankLift {
       case _LiftKind.freeWeight:
       case _LiftKind.bodyweight:
         return 1;
-      case _LiftKind.smith:
-        // La barra va en rieles y el contrapeso del carro ayuda un poco.
-        return 0.90;
-      case _LiftKind.armCable:
-        // Polea fija: la tensión es la pila, menos fricción.
-        // Polea móvil (2:1): el mango se mueve el doble y la tensión es la mitad.
+      case _LiftKind.cable:
         if (_containsAny(name, const [
           '2:1',
           'doble polea',
@@ -146,11 +142,71 @@ class RankLift {
           return 0.50;
         }
         return 0.90;
-      case _LiftKind.legMachine:
-        return _legMachineFactor(name);
+      case _LiftKind.smith:
+        // La barra va en rieles y el contrapeso del carro ayuda un poco.
+        return 0.90;
+      case _LiftKind.machine:
+        return _machineFactor(name);
       case _LiftKind.skip:
         return 0;
     }
+  }
+
+  static double _machineFactor(String name) {
+    if (_containsAny(name, const [
+      'horizontal',
+      'seated leg press',
+      'hack',
+      'prensa',
+      'leg press',
+      'sled',
+      'pendulum',
+      'pendulo',
+      'belt squat',
+      'sentadilla de cinturon',
+      'hip thrust',
+      'puente de gluteo',
+      'empuje de cadera',
+    ])) {
+      return _legMachineFactor(name);
+    }
+    if (_containsAny(name, const [
+      'extension de pierna',
+      'extension de cuadricep',
+      'leg extension',
+      'leg curl',
+      'curl femoral',
+      'femoral',
+      'pec deck',
+      'abductor',
+      'aductor',
+      'adductor',
+      'crunch',
+      'gemelo',
+      'pantorrilla',
+      'calf',
+    ])) {
+      return 0.55;
+    }
+    return 0.75;
+  }
+
+  static bool _isBodyweightGear(List<String> equipment) {
+    return equipment.any(
+      (item) => item.contains('peso corporal') || item.contains('bodyweight'),
+    );
+  }
+
+  static bool _isMachineGear(String name, List<String> equipment) {
+    if (_containsAny(name, const ['maquina', 'machine', 'palanca', 'lever'])) {
+      return true;
+    }
+    return equipment.any(
+      (item) =>
+          item.contains('maquina') ||
+          item.contains('machine') ||
+          item.contains('palanca'),
+    );
   }
 
   static double _legMachineFactor(String name) {
@@ -187,101 +243,12 @@ class RankLift {
     return 0.50;
   }
 
-  static bool _isLegMachine(String name, List<String> equipment) {
-    const terms = [
-      'prensa',
-      'leg press',
-      'hack squat',
-      'hack',
-      'pendulum squat',
-      'sentadilla pendulo',
-      'belt squat',
-      'sentadilla de cinturon',
-      'leg extension',
-      'extension de piernas',
-      'extension de cuadricep',
-      'leg curl',
-      'curl femoral',
-      'femoral acostado',
-      'femoral sentado',
-      'hip abductor',
-      'hip adductor',
-      'abductor',
-      'aductor',
-      'adductor',
-      'calf raise',
-      'gemelo en maquina',
-      'pantorrilla en maquina',
-      'hip thrust machine',
-      'empuje de cadera en maquina',
-    ];
-    if (_containsAny(name, terms)) return true;
-    final machine = _isMachineEquipment(equipment) || name.contains('maquina');
-    if (!machine) return false;
-    return _containsAny(name, const [
-      'prensa',
-      'hack',
-      'femoral',
-      'cuadricep',
-      'pantorrilla',
-      'gemelo',
-      'abductor',
-      'aductor',
-    ]);
-  }
-
-  static bool _isArmCable(String name) {
-    if (_containsAny(name, const [
-      'jalon',
-      'pulldown',
-      'lat pull',
-      'remo',
-      'row',
-      'face pull',
-      'cruce',
-      'crossover',
-      'fly',
-      'apertura',
-      'elevacion',
-      'lateral raise',
-      'front raise',
-    ])) {
-      return false;
-    }
-    return _containsAny(name, const [
-      'curl',
-      'biceps',
-      'bicep',
-      'triceps',
-      'tricep',
-      'pushdown',
-      'press down',
-      'extension',
-      'kickback',
-      'patada',
-      'antebrazo',
-      'forearm',
-      'wrist',
-      'muneca',
-    ]);
-  }
-
   static bool _isCable(String name, List<String> equipment) {
     if (_containsAny(name, const ['polea', 'cable', 'pulley'])) return true;
     return equipment.any(
       (item) =>
           item.contains('polea') || item.contains('cable') || item.contains('pulley'),
     );
-  }
-
-  static bool _isOtherMachine(
-    String name,
-    List<String> equipment,
-    ExerciseLoadMode? mode,
-  ) {
-    if (mode == ExerciseLoadMode.machineStack) return true;
-    if (_isMachineEquipment(equipment)) return true;
-    return _containsAny(name, const ['maquina', 'machine', 'pec deck', 'selectoriz']);
   }
 
   static bool _isFreeWeight(String name, List<String> equipment) {
@@ -332,37 +299,18 @@ class RankLift {
     });
   }
 
-  static bool _isRankedBodyweight(String name, ExerciseLoadMode? mode) {
-    final named = _containsAny(name, const [
-      'dominada',
-      'pull up',
-      'pull-up',
-      'pullup',
-      'chin up',
-      'chin-up',
-      'muscle up',
-      'muscle-up',
-      'fondo',
-      'fondos',
-      'dip',
-      'dips',
-      'pistol',
-      'nordic',
-    ]);
-    if (!named) return false;
-    if (_containsAny(name, const ['maquina', 'machine', 'asistid', 'assisted'])) {
-      return false;
-    }
-    return mode == null ||
-        mode == ExerciseLoadMode.bodyweight ||
-        mode == ExerciseLoadMode.singleLoad ||
-        mode == ExerciseLoadMode.dualLoad;
-  }
-
-  static bool _isMachineEquipment(List<String> equipment) {
-    return equipment.any(
-      (item) => item.contains('maquina') || item.contains('machine'),
-    );
+  /// Lastre de una dominada o un fondo. Si el peso anotado es casi el
+  /// corporal y hay varias reps, es el cuerpo escrito en la casilla, no un disco.
+  static double _addedBodyweightLoad({
+    required double loggedWeightKg,
+    required double bodyWeightKg,
+    required int reps,
+  }) {
+    if (loggedWeightKg <= 0) return 0;
+    if (bodyWeightKg <= 0 || reps < 6) return loggedWeightKg;
+    final ratio = loggedWeightKg / bodyWeightKg;
+    if (ratio >= 0.85 && ratio <= 1.20) return 0;
+    return loggedWeightKg;
   }
 
   static bool _matchesAny(String name, List<String> equipment, List<String> terms) {
@@ -391,4 +339,4 @@ class RankLift {
   }
 }
 
-enum _LiftKind { freeWeight, smith, bodyweight, legMachine, armCable, skip }
+enum _LiftKind { freeWeight, smith, bodyweight, machine, cable, skip }

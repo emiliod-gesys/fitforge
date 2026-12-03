@@ -92,17 +92,17 @@ abstract final class ProgressiveOverloadEngine {
       );
     }
 
-    // Progresión en repeticiones dentro del rango cuando el esfuerzo fue controlado.
+    // Progresión en repeticiones: +1 en cada serie de trabajo que aún no llega al tope.
     if (!allHitTopReps && (avgRir == null || avgRir >= 1.0)) {
-      var incrementedOne = false;
+      var incrementedAny = false;
       final progressed = previousSets.map((s) {
-        if (incrementedOne || s.isCardio || s.isWarmup || s.reps >= maxReps) {
+        if (s.isCardio || s.isWarmup || s.reps <= 0 || s.reps >= maxReps) {
           return s;
         }
-        incrementedOne = true;
+        incrementedAny = true;
         return s.copyWith(reps: s.reps + 1);
       }).toList();
-      if (incrementedOne) {
+      if (incrementedAny) {
         return OverloadRecommendation(
           sets: progressed,
           badgeEs: 'Objetivo hoy: +1 repetición limpia',

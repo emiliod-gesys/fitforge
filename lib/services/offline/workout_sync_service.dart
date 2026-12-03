@@ -125,6 +125,8 @@ class WorkoutSyncService {
         await _syncCancelWorkout(op);
       case SyncOperationType.saveRunnerSession:
         await _syncRunnerSession(op);
+      case SyncOperationType.updateExerciseNotes:
+        await _syncExerciseNotes(op);
     }
   }
 
@@ -260,6 +262,15 @@ class WorkoutSyncService {
       if (op.payload['active_calories_kcal'] != null)
         'active_calories_kcal': op.payload['active_calories_kcal'],
     }).eq('id', op.workoutId);
+    final local = await _localStore.getWorkout(op.workoutId);
+    if (local != null) {
+      for (final exercise in local.exercises) {
+        final cleaned = exercise.notes?.trim();
+        await _client.from('workout_exercises').update({
+          'notes': (cleaned == null || cleaned.isEmpty) ? null : cleaned,
+        }).eq('id', exercise.id);
+      }
+    }
     await _localStore.markSynced(op.workoutId);
   }
 
@@ -268,6 +279,17 @@ class WorkoutSyncService {
       await _client.from('workouts').delete().eq('id', op.workoutId);
     }
     await _localStore.removeWorkout(op.workoutId);
+  }
+
+  Future<void> _syncExerciseNotes(SyncOperation op) async {
+    await _ensureWorkoutFromLocal(op.workoutId);
+    final workoutExerciseId = op.payload['workout_exercise_id'] as String?;
+    if (workoutExerciseId == null || workoutExerciseId.isEmpty) return;
+    final raw = op.payload['notes'] as String?;
+    final cleaned = raw?.trim();
+    await _client.from('workout_exercises').update({
+      'notes': (cleaned == null || cleaned.isEmpty) ? null : cleaned,
+    }).eq('id', workoutExerciseId);
   }
 
   Future<void> _syncRunnerSession(SyncOperation op) async {

@@ -226,6 +226,47 @@ class LocalWorkoutStore {
     );
   }
 
+  Future<void> updateExerciseNotes({
+    required String workoutId,
+    required String workoutExerciseId,
+    required String? notes,
+  }) async {
+    final workout = await getWorkout(workoutId);
+    if (workout == null) return;
+
+    final cleaned = notes?.trim();
+    final value = (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+    final exercises = workout.exercises.map((ex) {
+      if (ex.id != workoutExerciseId) return ex;
+      return ex.copyWith(notes: value, clearNotes: value == null);
+    }).toList();
+
+    await saveWorkout(
+      Workout(
+        id: workout.id,
+        userId: workout.userId,
+        routineId: workout.routineId,
+        routineName: workout.routineName,
+        name: workout.name,
+        startedAt: workout.startedAt,
+        completedAt: workout.completedAt,
+        lastActivityAt: workout.lastActivityAt,
+        durationMinutes: workout.durationMinutes,
+        activeCaloriesKcal: workout.activeCaloriesKcal,
+        exercises: exercises,
+        notes: workout.notes,
+        totalVolume: workout.totalVolume,
+        runnerSurface: workout.runnerSurface,
+        runnerRoute: workout.runnerRoute,
+        runnerSplits: workout.runnerSplits,
+        runnerAvgPaceSecPerKm: workout.runnerAvgPaceSecPerKm,
+        runnerElevationGainMeters: workout.runnerElevationGainMeters,
+        runnerElevationLossMeters: workout.runnerElevationLossMeters,
+      ),
+      pendingSync: true,
+    );
+  }
+
   Future<void> upsertExercise({
     required String workoutId,
     required WorkoutExercise exercise,

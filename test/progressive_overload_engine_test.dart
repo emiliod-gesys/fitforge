@@ -24,6 +24,36 @@ void main() {
       expect(rec.badgeEs, contains('Sobrecarga'));
     });
 
+    test('suma una repetición a cada serie de trabajo que aún no llega a 12', () {
+      final prev = [
+        const WorkoutSet(
+          id: 'w',
+          setNumber: 1,
+          weight: 200,
+          reps: 8,
+          completed: true,
+          setType: WorkoutSetType.warmup,
+        ),
+        const WorkoutSet(id: '1', setNumber: 2, weight: 437, reps: 10, rir: 2, completed: true),
+        const WorkoutSet(id: '2', setNumber: 3, weight: 437, reps: 9, rir: 2, completed: true),
+        const WorkoutSet(id: '3', setNumber: 4, weight: 437, reps: 12, rir: 1, completed: true),
+      ];
+
+      final rec = ProgressiveOverloadEngine.recommendFromHistory(
+        previousSets: prev,
+        unitSystem: 'lb',
+        lastPerformedAt: DateTime(2026, 12, 1),
+        now: DateTime(2026, 12, 2),
+      );
+
+      expect(rec.badgeEs, 'Objetivo hoy: +1 repetición limpia');
+      expect(rec.sets[0].reps, 8);
+      expect(rec.sets[0].isWarmup, isTrue);
+      expect(rec.sets[1].reps, 11);
+      expect(rec.sets[2].reps, 10);
+      expect(rec.sets[3].reps, 12);
+    });
+
     test('aplica descarga segura (-10%) tras 14+ días sin entrenar', () {
       final prev = [
         const WorkoutSet(id: '1', setNumber: 1, weight: 100, reps: 8, rir: 1, completed: true),

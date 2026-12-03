@@ -131,19 +131,20 @@ abstract final class MuscleRankCalculator {
     'Antebrazos',
   ];
 
-  /// Ratio de referencia (1RM estimado / peso corporal) para alcanzar ~100 pts (Simétrico) en hombres.
+  /// Ratio 1RM / peso corporal que vale 100 puntos. Mítico empieza en el 80 %
+  /// de esa marca, así que pide un levantamiento de élite y no uno habitual de gimnasio.
   static const _maleTopRatio = <String, double>{
-    'Pecho': 1.75,
-    'Espalda': 1.85,
-    'Hombros': 1.10,
-    'Bíceps': 0.72,
-    'Tríceps': 0.85,
-    'Cuádriceps': 2.35,
-    'Femorales': 2.00,
-    'Gemelos': 1.60,
-    'Glúteos': 2.45,
-    'Abdominales': 0.95,
-    'Antebrazos': 0.80,
+    'Pecho': 2.25,
+    'Espalda': 2.55,
+    'Hombros': 1.55,
+    'Bíceps': 1.15,
+    'Tríceps': 2.20,
+    'Cuádriceps': 3.70,
+    'Femorales': 2.40,
+    'Gemelos': 4.20,
+    'Glúteos': 3.40,
+    'Abdominales': 1.50,
+    'Antebrazos': 1.25,
   };
 
   static SymmetrySummary evaluate({

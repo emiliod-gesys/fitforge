@@ -32,6 +32,25 @@ void main() {
       );
     });
 
+    test('setTypeLabel nombra los cuatro tipos', () {
+      expect(
+        ExerciseHistoryUtils.setTypeLabel(WorkoutSetType.warmup, english: false),
+        'Aproximación',
+      );
+      expect(
+        ExerciseHistoryUtils.setTypeLabel(WorkoutSetType.failure, english: true),
+        'Failure',
+      );
+      expect(
+        ExerciseHistoryUtils.setTypeLabel(WorkoutSetType.dropset, english: false),
+        'Dropset',
+      );
+      expect(
+        ExerciseHistoryUtils.setTypeLabel(WorkoutSetType.normal, english: true),
+        'Normal',
+      );
+    });
+
     test('weightPattern detects warmup_then_work', () {
       final sets = [
         _set(1, 36.3, 12),
@@ -49,6 +68,7 @@ void main() {
         (
           weId: 'we-light',
           exerciseName: 'Pec Deck',
+          notes: null,
           workout: {
             'id': 'w1',
             'completed_at': '2026-07-05T20:00:00Z',
@@ -57,6 +77,7 @@ void main() {
         (
           weId: 'we-heavy',
           exerciseName: 'Pec Deck',
+          notes: 'Asiento 4',
           workout: {
             'id': 'w1',
             'completed_at': '2026-07-05T20:00:00Z',

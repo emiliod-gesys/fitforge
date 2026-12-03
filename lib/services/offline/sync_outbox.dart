@@ -10,6 +10,7 @@ enum SyncOperationType {
   completeWorkout,
   cancelWorkout,
   saveRunnerSession,
+  updateExerciseNotes,
 }
 
 class SyncOperation {

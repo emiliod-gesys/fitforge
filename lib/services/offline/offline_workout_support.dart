@@ -90,6 +90,7 @@ class OfflineWorkoutSupport {
           inclinePercent: set.inclinePercent,
           steps: set.steps,
           loggingType: set.loggingType,
+          setType: set.setType,
         );
       }).toList();
       return WorkoutExercise(
@@ -225,6 +226,17 @@ class OfflineWorkoutSupport {
     required WorkoutExercise exercise,
   }) =>
       _localStore.upsertExercise(workoutId: workoutId, exercise: exercise);
+
+  Future<void> updateLocalExerciseNotes({
+    required String workoutId,
+    required String workoutExerciseId,
+    required String? notes,
+  }) =>
+      _localStore.updateExerciseNotes(
+        workoutId: workoutId,
+        workoutExerciseId: workoutExerciseId,
+        notes: notes,
+      );
 
   Future<void> completeLocal({
     required Workout workout,

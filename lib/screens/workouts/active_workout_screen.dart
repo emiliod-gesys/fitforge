@@ -113,6 +113,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   /// Unidad por ejercicio en la sesión (`kg`/`lb`); no persiste ni cambia el perfil.
   final Map<String, String> _unitOverrides = {};
   final Map<String, String?> _exerciseNotesOverrides = {};
+  String? _rirSuggestExerciseId;
+  String? _rirSuggestSetId;
+  double? _rirSuggestWeightKg;
 
   bool _isHyroxWorkout = false;
   HyroxLevel? _hyroxLevel;
@@ -296,6 +299,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     _discardedSetIds.add(setId);
     _removedSetIds.add(setId);
     _setOverrides.remove(setId);
+    if (_rirSuggestSetId == setId) _clearRirSuggestion();
     _savingSetIds.remove(setId);
     final pending = _insertedSets[exerciseId];
     if (pending != null) {
@@ -2007,6 +2011,12 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                               icon: const Icon(Icons.history),
                             ),
                             if (!isCardio && !_isHyroxWorkout) ...[
+                              if (PlateCarrierResolver.resolve(
+                                    exerciseId: exercise.exerciseId,
+                                    exerciseName: exercise.exerciseName,
+                                    catalog: exerciseCatalog,
+                                  )
+                                  case final plateCarrier?) ...[
                               const SizedBox(width: 4),
                               IconButton.filledTonal(
                                 tooltip: Localizations.localeOf(context)
@@ -2030,10 +2040,12 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                     context,
                                     initialWeightKg: activeWeight,
                                     unitSystem: exerciseUnit,
+                                    carrier: plateCarrier,
                                   );
                                 },
                                 icon: const Icon(Icons.album_outlined),
                               ),
+                              ],
                               const SizedBox(width: 4),
                               IconButton.filledTonal(
                                 tooltip: Localizations.localeOf(context)
@@ -2274,7 +2286,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                       exerciseName: exercise.exerciseName,
                                     ) ??
                                     false;
-                            return _anchorRemoveSet(
+                            final tile = _anchorRemoveSet(
                               highlight: entry.key == sortedSets.length - 1,
                               child: SetLogTile(
                                 key: ValueKey(entry.value.id),
@@ -2327,6 +2339,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                       displayWorkout, exercise, entry.value));
                                 },
                               ),
+                            );
+                            if (_rirSuggestSetId != entry.value.id) return tile;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _rirSuggestionChip(exercise, sortedSets),
+                                tile,
+                              ],
                             );
                           },
                         ),
@@ -2659,6 +2679,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                 setState(() => _unitOverrides[member.exerciseId] = value);
               },
             ),
+            if (_rirSuggestionFor(member.exerciseId, set == null ? const [] : [set]) !=
+                null) ...[
+              const SizedBox(height: 8),
+              _rirSuggestionChip(
+                member,
+                set == null ? const [] : [set],
+              ),
+            ],
             if (set != null)
               _anchorRemoveSet(
                 highlight: highlightRemoveSet,
@@ -3114,41 +3142,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       if (nextExerciseIndex != null) _currentExerciseIndex = nextExerciseIndex;
     });
 
-    // Si sobraron 3+ repeticiones (RIR >= 3) en una serie de trabajo,
-    // auto-ajusta la siguiente serie pendiente con RirWeightAdjustment.
-    if (!wasAlreadyCompleted &&
-        !isCardio &&
-        !completedSet.isWarmup &&
-        rir != null &&
-        rir >= 3 &&
-        completedSet.weight != null &&
-        completedSet.weight! > 0) {
-      final exUnit = _unitOverrides[exercise.exerciseId] ??
-          (ref.read(profileProvider).valueOrNull?.unitSystem ?? 'kg');
-      final ordered = _sortedSets(exercise);
-      WorkoutSet? nextPending;
-      for (final candidate in ordered) {
-        if (candidate.id == completedSet.id) continue;
-        if (!candidate.completed &&
-            !candidate.isWarmup &&
-            candidate.setNumber > completedSet.setNumber) {
-          nextPending = candidate;
-          break;
-        }
-      }
-      if (nextPending != null) {
-        final adjusted = RirWeightAdjustment.apply(
-          baselineKg: nextPending.weight ?? completedSet.weight,
-          rir: rir,
-          unitSystem: exUnit,
-        );
-        if (adjusted != null && adjusted > 0) {
-          final updatedNext = nextPending.copyWith(weight: adjusted);
-          setState(() => _setOverrides[updatedNext.id] = updatedNext);
-          unawaited(_persistSet(exercise, updatedNext, setId: updatedNext.id));
-        }
-      }
-    }
+    _offerRirSuggestion(
+      exercise: exercise,
+      completedSet: completedSet,
+      rir: rir,
+      isCardio: isCardio,
+      wasAlreadyCompleted: wasAlreadyCompleted,
+    );
 
     if (startRest) {
       _startRestTimer();
@@ -3168,6 +3168,136 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     } else {
       unawaited(persist);
     }
+  }
+
+  void _clearRirSuggestion() {
+    _rirSuggestExerciseId = null;
+    _rirSuggestSetId = null;
+    _rirSuggestWeightKg = null;
+  }
+
+  WorkoutSet? _rirSuggestionFor(String exerciseId, List<WorkoutSet> sets) {
+    final setId = _rirSuggestSetId;
+    final weight = _rirSuggestWeightKg;
+    if (setId == null || weight == null || _rirSuggestExerciseId != exerciseId) {
+      return null;
+    }
+    for (final set in sets) {
+      if (set.id == setId && !set.completed && !set.isWarmup) return set;
+    }
+    return null;
+  }
+
+  void _offerRirSuggestion({
+    required WorkoutExercise exercise,
+    required WorkoutSet completedSet,
+    required int? rir,
+    required bool isCardio,
+    required bool wasAlreadyCompleted,
+  }) {
+    if (!mounted) return;
+    if (wasAlreadyCompleted ||
+        isCardio ||
+        completedSet.isWarmup ||
+        rir == null ||
+        rir < 3 ||
+        (completedSet.weight ?? 0) <= 0) {
+      if (completedSet.id == _rirSuggestSetId) {
+        setState(_clearRirSuggestion);
+      }
+      return;
+    }
+
+    final exUnit = _unitOverrides[exercise.exerciseId] ??
+        (ref.read(profileProvider).valueOrNull?.unitSystem ?? 'kg');
+    final live = ref.read(activeWorkoutProvider).valueOrNull;
+    var liveExercise = exercise;
+    if (live != null) {
+      for (final item in _mergedWorkout(live).exercises) {
+        if (item.id == exercise.id) {
+          liveExercise = item;
+          break;
+        }
+      }
+    }
+    final ordered = _sortedSets(liveExercise)
+        .where((set) => !_removedSetIds.contains(set.id))
+        .toList();
+    WorkoutSet? nextPending;
+    for (final candidate in ordered) {
+      if (candidate.id == completedSet.id || candidate.completed || candidate.isWarmup) {
+        continue;
+      }
+      if (candidate.setNumber > completedSet.setNumber) {
+        nextPending = candidate;
+        break;
+      }
+    }
+
+    final nextWeight = nextPending?.weight;
+    final baseline = (nextWeight != null && nextWeight > 0)
+        ? nextWeight
+        : completedSet.weight;
+    final adjusted = RirWeightAdjustment.apply(
+      baselineKg: baseline,
+      rir: rir,
+      unitSystem: exUnit,
+    );
+    if (adjusted == null || adjusted <= 0) return;
+    final sameAsNext = nextWeight != null &&
+        nextWeight > 0 &&
+        (adjusted - nextWeight).abs() < 0.05;
+    if (sameAsNext) {
+      setState(_clearRirSuggestion);
+      return;
+    }
+    if (nextPending != null) {
+      setState(() {
+        _rirSuggestExerciseId = exercise.id;
+        _rirSuggestSetId = nextPending!.id;
+        _rirSuggestWeightKg = adjusted;
+      });
+    } else {
+      setState(_clearRirSuggestion);
+    }
+    _showRirSuggestionNotice();
+  }
+
+  void _showRirSuggestionNotice() {
+    if (!mounted) return;
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          isEn ? 'Suggestion: Increase the weight' : 'Sugerencia: Sube el peso',
+        ),
+      ),
+    );
+  }
+
+  Widget _rirSuggestionChip(
+    WorkoutExercise exercise,
+    List<WorkoutSet> sets,
+  ) {
+    if (_rirSuggestionFor(exercise.id, sets) == null) {
+      return const SizedBox.shrink();
+    }
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Chip(
+        visualDensity: VisualDensity.compact,
+        avatar: Icon(Icons.trending_up_rounded, size: 16, color: context.accentColor),
+        label: Text(
+          isEn ? 'Suggestion: Increase the weight' : 'Sugerencia: Sube el peso',
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+        ),
+        backgroundColor: context.accentColor.withValues(alpha: 0.14),
+        side: BorderSide(color: context.accentColor.withValues(alpha: 0.45)),
+      ),
+    );
   }
 
   void _updateSetType(
@@ -3269,41 +3399,18 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     final initial = _exerciseNotesOverrides.containsKey(exercise.id)
         ? (_exerciseNotesOverrides[exercise.id] ?? '')
         : (exercise.notes ?? '');
-    final ctrl = TextEditingController(text: initial);
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text(isEn ? 'Exercise Note' : 'Nota del ejercicio'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 3,
-          decoration: InputDecoration(
-            hintText: isEn
-                ? 'e.g. Seat height 4, neutral grip...'
-                : 'Ej. Asiento en nivel 4, agarre neutro...',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(isEn ? 'Cancel' : 'Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: Text(isEn ? 'Save' : 'Guardar'),
-          ),
-        ],
-      ),
+      builder: (ctx) => _ExerciseNoteDialog(initial: initial, isEn: isEn),
     );
-    ctrl.dispose();
     if (result == null || !mounted) return;
     final cleaned = result.trim().isEmpty ? null : result.trim();
     setState(() => _exerciseNotesOverrides[exercise.id] = cleaned);
+    final workoutId = ref.read(activeWorkoutProvider).valueOrNull?.id;
     await ref.read(workoutServiceProvider).updateWorkoutExerciseNotes(
           workoutExerciseId: exercise.id,
           notes: cleaned,
+          workoutId: workoutId,
         );
   }
 
@@ -3488,6 +3595,58 @@ class _PinnedExerciseHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// El controlador vive en el diálogo. Si se destruye al volver de
+/// [showDialog], el campo sigue montado durante la animación de cierre.
+class _ExerciseNoteDialog extends StatefulWidget {
+  final String initial;
+  final bool isEn;
+
+  const _ExerciseNoteDialog({required this.initial, required this.isEn});
+
+  @override
+  State<_ExerciseNoteDialog> createState() => _ExerciseNoteDialogState();
+}
+
+class _ExerciseNoteDialogState extends State<_ExerciseNoteDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.isEn;
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text(isEn ? 'Exercise Note' : 'Nota del ejercicio'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLines: 3,
+        decoration: InputDecoration(
+          hintText: isEn
+              ? 'e.g. Seat height 4, neutral grip...'
+              : 'Ej. Asiento en nivel 4, agarre neutro...',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(isEn ? 'Cancel' : 'Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(isEn ? 'Save' : 'Guardar'),
+        ),
+      ],
     );
   }
 }

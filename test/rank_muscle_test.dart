@@ -23,17 +23,44 @@ void main() {
     expect(groups, ['Pecho']);
   });
 
-  test('separa cuádriceps, femorales y gemelos', () {
+  test('el músculo principal del catálogo separa cuádriceps, femorales y gemelos', () {
     expect(
-      RankMuscle.primaryGroups(exerciseName: 'Sentadilla con barra'),
-      ['Cuádriceps', 'Glúteos'],
+      RankMuscle.primaryGroups(
+        exerciseName: 'Sentadilla con barra',
+        catalog: const [
+          Exercise(
+            catalogId: 'squat',
+            name: 'Sentadilla con barra',
+            muscles: ['Cuádriceps', 'Glúteos'],
+          ),
+        ],
+      ),
+      ['Cuádriceps'],
     );
     expect(
-      RankMuscle.primaryGroups(exerciseName: 'Curl femoral acostado'),
-      contains('Femorales'),
+      RankMuscle.primaryGroups(
+        exerciseName: 'Curl femoral acostado',
+        catalog: const [
+          Exercise(
+            catalogId: 'curl',
+            name: 'Curl femoral acostado',
+            muscles: ['Isquios'],
+          ),
+        ],
+      ),
+      ['Femorales'],
     );
     expect(
-      RankMuscle.primaryGroups(exerciseName: 'Elevación de gemelos de pie'),
+      RankMuscle.primaryGroups(
+        exerciseName: 'Elevación de gemelos de pie',
+        catalog: const [
+          Exercise(
+            catalogId: 'calf',
+            name: 'Elevación de gemelos de pie',
+            muscles: ['Pantorrillas'],
+          ),
+        ],
+      ),
       ['Gemelos'],
     );
   });
@@ -97,7 +124,13 @@ void main() {
           ],
         ),
       ],
-      catalog: const [],
+      catalog: const [
+        Exercise(
+          catalogId: 'bench',
+          name: 'Press de banca con barra',
+          muscles: ['Pecho', 'Hombros', 'Tríceps'],
+        ),
+      ],
       bodyWeightKg: 80,
       gender: Gender.male,
     );
@@ -106,14 +139,118 @@ void main() {
     expect(summary.byMuscle['Hombros']!.weeklyEffectiveSets, 0);
   });
 
-  test('sentadilla con banca en el nombre y pec deck invertido no van a pecho', () {
+  test('el nombre no manda: manda el músculo principal', () {
     expect(
-      RankMuscle.primaryGroups(exerciseName: 'dumbbell bench squat'),
-      ['Cuádriceps', 'Glúteos'],
+      RankMuscle.primaryGroups(
+        exerciseName: 'dumbbell bench squat',
+        catalog: const [
+          Exercise(
+            catalogId: 'squat',
+            name: 'dumbbell bench squat',
+            muscles: ['Cuádriceps', 'Glúteos'],
+          ),
+        ],
+      ),
+      ['Cuádriceps'],
     );
     expect(
-      RankMuscle.primaryGroups(exerciseName: 'Reverse Pec Deck Machine'),
+      RankMuscle.primaryGroups(
+        exerciseName: 'Reverse Pec Deck Machine',
+        catalog: const [
+          Exercise(
+            catalogId: 'rear',
+            name: 'Reverse Pec Deck Machine',
+            muscles: ['Deltoides posterior'],
+          ),
+        ],
+      ),
       ['Hombros'],
+    );
+    expect(
+      RankMuscle.primaryGroups(
+        exerciseName: 'Abdominales en banca declinada',
+        catalog: const [
+          Exercise(
+            catalogId: 'abs',
+            name: 'Abdominales en banca declinada',
+            muscles: ['Abdominales', 'Oblicuos'],
+          ),
+        ],
+      ),
+      ['Abdominales'],
+    );
+    expect(
+      RankMuscle.primaryGroups(
+        exerciseName: 'Decline Bench Sit Up',
+        catalog: const [
+          Exercise(
+            catalogId: 'decline',
+            name: 'Decline Bench Sit Up',
+            muscles: ['Abdominales'],
+          ),
+        ],
+      ),
+      ['Abdominales'],
+    );
+  });
+
+  test('un curl fuerte de gimnasio no llega a mítico', () {
+    final summary = MuscleRankCalculator.evaluate(
+      personalRecords: [
+        PersonalRecord(
+          id: 'curl',
+          exerciseId: 'curl',
+          exerciseName: 'Curl de bíceps con barra EZ',
+          weight: 40,
+          reps: 8,
+          achievedAt: DateTime(2026, 12, 1),
+        ),
+      ],
+      recentWorkouts: const [],
+      catalog: const [
+        Exercise(
+          catalogId: 'curl',
+          name: 'Curl de bíceps con barra EZ',
+          category: 'Bíceps',
+          muscles: ['Bíceps'],
+        ),
+      ],
+      bodyWeightKg: 80,
+      gender: Gender.male,
+    );
+
+    expect(summary.byMuscle['Bíceps']!.league.index, lessThan(MuscleLeague.mythic.index));
+  });
+
+  test('el abdominal con carga deja de estar sin rango', () {
+    final summary = MuscleRankCalculator.evaluate(
+      personalRecords: [
+        PersonalRecord(
+          id: 'abs',
+          exerciseId: 'abs',
+          exerciseName: 'Abdominales en banca declinada',
+          weight: 16,
+          reps: 15,
+          achievedAt: DateTime(2026, 12, 2),
+        ),
+      ],
+      recentWorkouts: const [],
+      catalog: const [
+        Exercise(
+          catalogId: 'abs',
+          name: 'Abdominales en banca declinada',
+          muscles: ['Abdominales', 'Oblicuos'],
+        ),
+      ],
+      bodyWeightKg: 73,
+      gender: Gender.male,
+    );
+
+    expect(summary.byMuscle['Abdominales']!.league, isNot(MuscleLeague.unranked));
+    expect(summary.byMuscle['Pecho']!.league, MuscleLeague.unranked);
+    expect(
+      summary.byMuscle['Abdominales']!.topExerciseName,
+      'Abdominales en banca declinada',
     );
   });
 }

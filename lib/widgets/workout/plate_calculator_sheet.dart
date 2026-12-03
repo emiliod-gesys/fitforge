@@ -3,6 +3,107 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/unit_converter.dart';
+import '../../models/exercise.dart';
+
+/// Dónde se cargan los discos. La barra olímpica tiene pesos fijos;
+/// la Smith y la máquina de discos traen un peso inicial etiquetado.
+enum PlateCarrier { barbell, machine }
+
+abstract final class PlateCarrierResolver {
+  static PlateCarrier? resolve({
+    required String exerciseId,
+    required String exerciseName,
+    required Iterable<Exercise> catalog,
+  }) {
+    final exercise = _find(exerciseId, exerciseName, catalog);
+    final name = _normalize(exercise?.name ?? exerciseName);
+    final equipment = (exercise?.equipment ?? const <String>[])
+        .map(_normalize)
+        .toList();
+
+    if (_isSmith(name, equipment)) return PlateCarrier.machine;
+    if (_isBarbell(name, equipment)) return PlateCarrier.barbell;
+    if (_isPlateMachine(name, equipment)) return PlateCarrier.machine;
+    return null;
+  }
+
+  static Exercise? _find(
+    String exerciseId,
+    String exerciseName,
+    Iterable<Exercise> catalog,
+  ) {
+    for (final exercise in catalog) {
+      if (exercise.id == exerciseId) return exercise;
+    }
+    for (final exercise in catalog) {
+      if (exercise.matchesName(exerciseName)) return exercise;
+    }
+    return null;
+  }
+
+  static bool _isSmith(String name, List<String> equipment) {
+    return name.contains('smith') || equipment.any((item) => item.contains('smith'));
+  }
+
+  static bool _isBarbell(String name, List<String> equipment) {
+    if (_gear(equipment, const ['mancuerna', 'dumbbell', 'kettlebell', 'polea', 'cable'])) {
+      return false;
+    }
+    if (_gear(equipment, const ['barra', 'barbell', 'ez', 'trap bar', 'hex bar'])) {
+      return true;
+    }
+    if (equipment.isNotEmpty) return false;
+    return _has(name, const ['barra', 'barbell', 'ez bar']) &&
+        !_has(name, const ['mancuerna', 'dumbbell', 'maquina', 'machine', 'polea', 'cable']);
+  }
+
+  static bool _isPlateMachine(String name, List<String> equipment) {
+    if (_gear(equipment, const ['mancuerna', 'dumbbell', 'polea', 'cable', 'peso corporal', 'bodyweight'])) {
+      return false;
+    }
+    final machine = _gear(equipment, const ['maquina', 'machine', 'trineo', 'sled']) ||
+        _has(name, const ['maquina', 'machine', 'trineo', 'sled']);
+    if (!machine) return false;
+    return _has(name, const [
+      'disco',
+      'plate loaded',
+      'hack',
+      'prensa',
+      'leg press',
+      'trineo',
+      'sled',
+      't-bar',
+      't bar',
+      'landmine',
+      'mina terrestre',
+    ]);
+  }
+
+  static bool _gear(List<String> equipment, List<String> terms) {
+    for (final item in equipment) {
+      if (_has(item, terms)) return true;
+    }
+    return false;
+  }
+
+  static bool _has(String value, List<String> terms) {
+    for (final term in terms) {
+      if (value.contains(_normalize(term))) return true;
+    }
+    return false;
+  }
+
+  static String _normalize(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ñ', 'n');
+  }
+}
 
 class PlateBreakdown {
   final double barWeight;
@@ -58,17 +159,20 @@ class PlateBreakdown {
 class PlateCalculatorSheet extends StatefulWidget {
   final double? initialWeightKg;
   final String unitSystem;
+  final PlateCarrier carrier;
 
   const PlateCalculatorSheet({
     super.key,
     this.initialWeightKg,
     required this.unitSystem,
+    this.carrier = PlateCarrier.barbell,
   });
 
   static Future<void> show(
     BuildContext context, {
     double? initialWeightKg,
     required String unitSystem,
+    PlateCarrier carrier = PlateCarrier.barbell,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -80,6 +184,7 @@ class PlateCalculatorSheet extends StatefulWidget {
       builder: (_) => PlateCalculatorSheet(
         initialWeightKg: initialWeightKg,
         unitSystem: unitSystem,
+        carrier: carrier,
       ),
     );
   }
@@ -90,27 +195,34 @@ class PlateCalculatorSheet extends StatefulWidget {
 
 class _PlateCalculatorSheetState extends State<PlateCalculatorSheet> {
   late final TextEditingController _controller;
+  late final TextEditingController _baseController;
   late bool _isLb;
   late double _barWeight;
+
+  bool get _machine => widget.carrier == PlateCarrier.machine;
 
   @override
   void initState() {
     super.initState();
     _isLb = UnitConverter.isLb(widget.unitSystem);
-    _barWeight = _isLb ? 45 : 20;
+    _barWeight = _machine ? 0 : (_isLb ? 45 : 20);
     final initialDisplay = widget.initialWeightKg != null && widget.initialWeightKg! > 0
         ? UnitConverter.kgToDisplay(widget.initialWeightKg!, widget.unitSystem)
-        : (_isLb ? 135.0 : 60.0);
+        : (_machine ? 0.0 : (_isLb ? 135.0 : 60.0));
     _controller = TextEditingController(
-      text: initialDisplay == initialDisplay.roundToDouble()
-          ? initialDisplay.round().toString()
-          : initialDisplay.toStringAsFixed(1),
+      text: initialDisplay <= 0
+          ? ''
+          : (initialDisplay == initialDisplay.roundToDouble()
+              ? initialDisplay.round().toString()
+              : initialDisplay.toStringAsFixed(1)),
     );
+    _baseController = TextEditingController();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _baseController.dispose();
     super.dispose();
   }
 
@@ -138,6 +250,9 @@ class _PlateCalculatorSheetState extends State<PlateCalculatorSheet> {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final accent = context.accentColor;
     final unit = _isLb ? 'lb' : 'kg';
+    if (_machine) {
+      _barWeight = double.tryParse(_baseController.text.replaceAll(',', '.')) ?? 0;
+    }
     final target = double.tryParse(_controller.text.replaceAll(',', '.')) ?? _barWeight;
     final breakdown = PlateBreakdown.compute(
       targetTotal: target,
@@ -193,7 +308,25 @@ class _PlateCalculatorSheetState extends State<PlateCalculatorSheet> {
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
+              if (_machine)
+                Expanded(
+                  child: TextField(
+                    controller: _baseController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: isEn
+                          ? 'Machine start ($unit)'
+                          : 'Peso inicial de la máquina ($unit)',
+                      helperText: isEn
+                          ? 'The weight printed on the empty machine'
+                          : 'El peso que marca vacía',
+                      helperMaxLines: 2,
+                    ),
+                  ),
+                )
+              else
+                Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -267,8 +400,16 @@ class _PlateCalculatorSheetState extends State<PlateCalculatorSheet> {
           const SizedBox(height: 14),
           Text(
             breakdown.platesPerSide.isEmpty
-                ? (isEn ? 'Empty bar (${_fmt(_barWeight)} $unit)' : 'Solo la barra (${_fmt(_barWeight)} $unit)')
-                : (isEn ? 'Each side of the bar:' : 'En cada lado de la barra:'),
+                ? (_machine
+                    ? (isEn
+                        ? 'Machine only (${_fmt(_barWeight)} $unit)'
+                        : 'Solo el peso inicial (${_fmt(_barWeight)} $unit)')
+                    : (isEn
+                        ? 'Empty bar (${_fmt(_barWeight)} $unit)'
+                        : 'Solo la barra (${_fmt(_barWeight)} $unit)'))
+                : (_machine
+                    ? (isEn ? 'On each side:' : 'En cada lado:')
+                    : (isEn ? 'Each side of the bar:' : 'En cada lado de la barra:')),
             style: const TextStyle(
               color: AppColors.textMuted,
               fontWeight: FontWeight.w600,

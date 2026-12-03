@@ -180,6 +180,7 @@ class WorkoutExercise {
     String? supersetGroupId,
     int? supersetSlot,
     bool clearSuperset = false,
+    bool clearNotes = false,
   }) {
     return WorkoutExercise(
       id: id ?? this.id,
@@ -188,7 +189,7 @@ class WorkoutExercise {
       imageUrl: imageUrl ?? this.imageUrl,
       orderIndex: orderIndex ?? this.orderIndex,
       sets: sets ?? this.sets,
-      notes: notes ?? this.notes,
+      notes: clearNotes ? null : (notes ?? this.notes),
       supersetGroupId: clearSuperset ? null : (supersetGroupId ?? this.supersetGroupId),
       supersetSlot: clearSuperset ? null : (supersetSlot ?? this.supersetSlot),
     );

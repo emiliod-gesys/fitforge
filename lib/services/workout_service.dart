@@ -578,7 +578,10 @@ class WorkoutService {
       final exercises = await _getWorkoutExercises(activeId);
       final remote = Workout.fromJson(active, exercises: exercises);
       if (offline != null) {
-        await offline.persistActiveWorkout(remote, pendingSync: false);
+        final local = await offline.localWorkout(activeId);
+        final kept = _keepUnsyncedExerciseNotes(local, remote);
+        await offline.persistActiveWorkout(kept, pendingSync: false);
+        return kept;
       }
       return remote;
     } catch (e) {
@@ -987,6 +990,7 @@ class WorkoutService {
         date: SupabaseDateTime.parse(entry.workout['completed_at'] as String),
         sets: meaningful,
         loggedExerciseName: entry.exerciseName,
+        notes: entry.notes,
       ));
     }
     return history;
@@ -1111,7 +1115,7 @@ class WorkoutService {
     final data = await _client
         .from('workout_exercises')
         .select(
-          'id, exercise_name, workouts!inner(id, name, completed_at, duration_minutes, total_volume, user_id)',
+          'id, exercise_name, notes, workouts!inner(id, name, completed_at, duration_minutes, total_volume, user_id)',
         )
         .eq('exercise_id', exerciseId)
         .eq('workouts.user_id', userId)
@@ -1127,6 +1131,7 @@ class WorkoutService {
       entries.add((
         weId: map['id'] as String,
         exerciseName: map['exercise_name'] as String? ?? '',
+        notes: map['notes'] as String?,
         workout: workout,
       ));
     }
@@ -1506,6 +1511,7 @@ class WorkoutService {
         startedAt: startedAt?.toUtc(),
       );
       if (offline != null) {
+        await _pushStoredExerciseNotes(workoutId);
         await offline.markWorkoutSynced(workoutId);
         await offline.clearQueuedOps(workoutId);
         unawaited(offline.triggerSync());
@@ -2265,13 +2271,93 @@ class WorkoutService {
   Future<void> updateWorkoutExerciseNotes({
     required String workoutExerciseId,
     required String? notes,
+    String? workoutId,
   }) async {
     final cleaned = notes?.trim();
-    try {
+    final value = (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+    final offline = _offline;
+    if (offline != null && workoutId != null && workoutId.isNotEmpty) {
+      await offline.updateLocalExerciseNotes(
+        workoutId: workoutId,
+        workoutExerciseId: workoutExerciseId,
+        notes: value,
+      );
+      await offline.runRemoteOrQueue(
+        () => _client.from('workout_exercises').update({
+          'notes': value,
+        }).eq('id', workoutExerciseId),
+        fallbackType: SyncOperationType.updateExerciseNotes,
+        workoutId: workoutId,
+        payload: {
+          'workout_exercise_id': workoutExerciseId,
+          'notes': value,
+        },
+      );
+      return;
+    }
+
+    await _client.from('workout_exercises').update({
+      'notes': value,
+    }).eq('id', workoutExerciseId);
+  }
+
+  Future<void> _pushStoredExerciseNotes(String workoutId) async {
+    final offline = _offline;
+    if (offline == null) return;
+    final local = await offline.localWorkout(workoutId);
+    if (local == null) return;
+    for (final exercise in local.exercises) {
+      final cleaned = exercise.notes?.trim();
       await _client.from('workout_exercises').update({
         'notes': (cleaned == null || cleaned.isEmpty) ? null : cleaned,
-      }).eq('id', workoutExerciseId);
-    } catch (_) {}
+      }).eq('id', exercise.id);
+    }
+  }
+
+  /// Si el servidor todavía no tiene la nota, conserva la copia local.
+  Workout _keepUnsyncedExerciseNotes(Workout? local, Workout remote) {
+    if (local == null) return remote;
+    final localNotes = <String, String>{};
+    for (final exercise in local.exercises) {
+      final note = exercise.notes?.trim();
+      if (note == null || note.isEmpty) continue;
+      localNotes[exercise.id] = note;
+    }
+    if (localNotes.isEmpty) return remote;
+
+    final exercises = remote.exercises.map((exercise) {
+      final kept = localNotes[exercise.id];
+      if (kept == null) return exercise;
+      final remoteNote = exercise.notes?.trim();
+      if (remoteNote != null && remoteNote.isNotEmpty) return exercise;
+      return exercise.copyWith(notes: kept);
+    }).toList();
+    return Workout(
+      id: remote.id,
+      userId: remote.userId,
+      routineId: remote.routineId,
+      routineName: remote.routineName,
+      name: remote.name,
+      startedAt: remote.startedAt,
+      completedAt: remote.completedAt,
+      lastActivityAt: remote.lastActivityAt,
+      durationMinutes: remote.durationMinutes,
+      activeCaloriesKcal: remote.activeCaloriesKcal,
+      exercises: exercises,
+      notes: remote.notes,
+      totalVolume: remote.totalVolume,
+      runnerSurface: remote.runnerSurface,
+      runnerRoute: remote.runnerRoute,
+      runnerSplits: remote.runnerSplits,
+      runnerAvgPaceSecPerKm: remote.runnerAvgPaceSecPerKm,
+      runnerElevationGainMeters: remote.runnerElevationGainMeters,
+      runnerElevationLossMeters: remote.runnerElevationLossMeters,
+      hyroxValidationStatus: remote.hyroxValidationStatus,
+      hyroxValidationReasons: remote.hyroxValidationReasons,
+      validationStatus: remote.validationStatus,
+      validationReasons: remote.validationReasons,
+      finishPhotoPath: remote.finishPhotoPath,
+    );
   }
 
   Map<String, double> calculateMuscleRecovery(

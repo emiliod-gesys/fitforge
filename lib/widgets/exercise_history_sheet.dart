@@ -5,6 +5,7 @@ import '../core/theme/app_colors.dart';
 import '../core/utils/rir_weight_adjustment.dart';
 import '../core/utils/unit_converter.dart';
 import '../core/utils/cardio_format.dart';
+import '../core/utils/exercise_history_utils.dart';
 import '../core/utils/exercise_logging_resolver.dart';
 import '../l10n/l10n_extensions.dart';
 import '../models/exercise_history.dart';
@@ -144,6 +145,15 @@ class ExerciseHistorySheet extends ConsumerWidget {
                                     ),
                               ),
                             ],
+                            if (session.notes != null && session.notes!.trim().isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                session.notes!.trim(),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textPrimary,
+                                    ),
+                              ),
+                            ],
                             const SizedBox(height: 10),
                             ...session.sets.map(
                               (set) {
@@ -171,9 +181,14 @@ class ExerciseHistorySheet extends ConsumerWidget {
                                     : (set.weight != null
                                         ? UnitConverter.formatSetLine(set.weight!, set.reps, unitSystem)
                                         : l10n.repsOnly(set.reps));
+                                final typeLabel = ExerciseHistoryUtils.setTypeLabel(
+                                  set.setType,
+                                  english: Localizations.localeOf(context).languageCode == 'en',
+                                );
+                                final withType = '$base · $typeLabel';
                                 final line = set.rir == null
-                                    ? base
-                                    : '$base · ${l10n.setRirCaption(RirWeightAdjustment.formatLabel(set.rir!))}';
+                                    ? withType
+                                    : '$withType · ${l10n.setRirCaption(RirWeightAdjustment.formatLabel(set.rir!))}';
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text(

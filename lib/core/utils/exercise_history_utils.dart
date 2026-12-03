@@ -2,7 +2,12 @@ import '../../models/exercise_history.dart';
 import '../../models/workout.dart';
 import 'previous_set_utils.dart';
 
-typedef WorkoutExerciseEntry = ({String weId, String exerciseName, Map<String, dynamic> workout});
+typedef WorkoutExerciseEntry = ({
+  String weId,
+  String exerciseName,
+  String? notes,
+  Map<String, dynamic> workout,
+});
 
 /// Utilidades para filtrar sesiones fantasma, deduplicar y analizar pesos.
 abstract final class ExerciseHistoryUtils {
@@ -137,5 +142,15 @@ abstract final class ExerciseHistoryUtils {
       if (work.isNotEmpty) return work;
     }
     return meaningful;
+  }
+
+  /// Etiqueta del tipo de serie tal como queda guardada en el historial.
+  static String setTypeLabel(WorkoutSetType type, {required bool english}) {
+    return switch (type) {
+      WorkoutSetType.normal => 'Normal',
+      WorkoutSetType.warmup => english ? 'Warm-up' : 'Aproximación',
+      WorkoutSetType.dropset => english ? 'Drop set' : 'Dropset',
+      WorkoutSetType.failure => english ? 'Failure' : 'Fallo',
+    };
   }
 }

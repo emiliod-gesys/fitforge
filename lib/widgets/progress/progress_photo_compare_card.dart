@@ -153,6 +153,59 @@ class _ProgressPhotoCompareCardState
     }
   }
 
+  Future<void> _openPhotos(bool isEn, String lang) async {
+    final first = _photos.isNotEmpty ? _photos.first : null;
+    final latest = _photos.length >= 2 ? _photos.last : null;
+    if (first == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: AppColors.card,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _PhotoSlot(
+                        label: isEn ? 'Start' : 'Inicio',
+                        entry: first,
+                        unitSystem: widget.unitSystem,
+                        lang: lang,
+                      ),
+                    ),
+                    if (latest != null) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _PhotoSlot(
+                          label: isEn ? 'Current' : 'Actual',
+                          entry: latest,
+                          unitSystem: widget.unitSystem,
+                          lang: lang,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: Text(isEn ? 'Hide' : 'Ocultar'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _runAiBodyScan() async {
     if (_photos.isEmpty || _analyzing || kIsWeb) return;
     final profile = ref.read(profileProvider).valueOrNull;
@@ -164,12 +217,12 @@ class _ProgressPhotoCompareCardState
 
     final latest = _photos.last;
     final file = File(latest.localPath);
+    final lang = Localizations.localeOf(context).languageCode;
     if (!await file.exists()) return;
 
     setState(() => _analyzing = true);
     try {
       final bytes = await file.readAsBytes();
-      final lang = Localizations.localeOf(context).languageCode;
       final result = await ref
           .read(aiCoachServiceProvider)
           .analyzeBodyProgressPhoto(
@@ -259,41 +312,47 @@ class _ProgressPhotoCompareCardState
               ),
             )
           else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _PhotoSlot(
-                    label: isEn ? 'Start' : 'Inicio',
-                    entry: first!,
-                    unitSystem: widget.unitSystem,
-                    lang: lang,
-                  ),
-                ),
-                if (_photos.length >= 2 && latest != null) ...[
-                  const SizedBox(width: 10),
+            if (latestAi == null)
+              Row(
+                children: [
                   Expanded(
                     child: _PhotoSlot(
-                      label: isEn ? 'Current' : 'Actual',
-                      entry: latest,
+                      label: isEn ? 'Start' : 'Inicio',
+                      entry: first!,
                       unitSystem: widget.unitSystem,
                       lang: lang,
                     ),
                   ),
+                  if (_photos.length >= 2 && latest != null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _PhotoSlot(
+                        label: isEn ? 'Current' : 'Actual',
+                        entry: latest,
+                        unitSystem: widget.unitSystem,
+                        lang: lang,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              )
+            else
+              _PrivatePhotosNote(
+                isEn: isEn,
+                onView: () => _openPhotos(isEn, lang),
+              ),
             const SizedBox(height: 12),
             if (_analyzing)
               FfAiThinkingStage(
                 compact: true,
                 stages: isEn
                     ? const [
-                        'Analyzing muscle proportions with GPT-4o Vision...',
-                        'Detecting strong & priority muscle groups...',
+                        'Reading posture, symmetry and muscle balance...',
+                        'Writing a training focus for each lagging group...',
                       ]
                     : const [
-                        'Analizando proporciones musculares con GPT-4o Visión...',
-                        'Detectando puntos fuertes y grupos por priorizar...',
+                        'Leyendo postura, simetría y balance muscular...',
+                        'Armando el enfoque de entreno por cada grupo...',
                       ],
               )
             else
@@ -303,42 +362,16 @@ class _ProgressPhotoCompareCardState
                   onPressed: _runAiBodyScan,
                   icon: Icon(Icons.auto_awesome_rounded, size: 18, color: accent),
                   label: Text(
-                    isEn ? 'Run AI Body Scan' : 'Analizar físico con IA',
+                    latestAi == null
+                        ? (isEn ? 'Run AI Body Scan' : 'Analizar físico con IA')
+                        : (isEn ? 'Update analysis' : 'Actualizar análisis'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
             if (latestAi != null) ...[
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.cardElevated,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: accent.withValues(alpha: 0.35)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (latestAi['summary'] != null)
-                      Text(
-                        '${latestAi['summary']}',
-                        style: const TextStyle(fontSize: 13, height: 1.4),
-                      ),
-                    if (latestAi['training_tip'] != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        '${latestAi['training_tip']}',
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              _BodyScanReport(summary: latestAi, accent: accent, isEn: isEn),
             ],
           ],
         ],
@@ -399,4 +432,193 @@ class _PhotoSlot extends StatelessWidget {
       ],
     );
   }
+}
+
+class _PrivatePhotosNote extends StatelessWidget {
+  final bool isEn;
+  final VoidCallback onView;
+
+  const _PrivatePhotosNote({required this.isEn, required this.onView});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.cardElevated,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.textMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isEn
+                  ? 'Photos stay on this phone and are hidden here.'
+                  : 'Las fotos quedan en el teléfono y no se muestran aquí.',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5, height: 1.3),
+            ),
+          ),
+          TextButton(onPressed: onView, child: Text(isEn ? 'View' : 'Ver')),
+        ],
+      ),
+    );
+  }
+}
+
+class _BodyScanReport extends StatelessWidget {
+  final Map<String, dynamic> summary;
+  final Color accent;
+  final bool isEn;
+
+  const _BodyScanReport({
+    required this.summary,
+    required this.accent,
+    required this.isEn,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = _scanLines(summary['strong_points']);
+    final priority = _scanLines(summary['priority_focus']);
+    final plan = _scanPlans(summary['training_plan']);
+    final posture = summary['posture']?.toString().trim() ?? '';
+    final symmetry = summary['symmetry']?.toString().trim() ?? '';
+    final overview = summary['summary']?.toString().trim() ?? '';
+    final tip = summary['training_tip']?.toString().trim() ?? '';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.cardElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (overview.isNotEmpty)
+            Text(overview, style: const TextStyle(fontSize: 13.5, height: 1.45)),
+          if (posture.isNotEmpty)
+            _ScanSection(title: isEn ? 'Posture' : 'Postura', body: posture),
+          if (symmetry.isNotEmpty)
+            _ScanSection(title: isEn ? 'Symmetry' : 'Simetría', body: symmetry),
+          if (strong.isNotEmpty)
+            _ScanSection(
+              title: isEn ? 'Strong points' : 'Puntos fuertes',
+              lines: strong,
+            ),
+          if (priority.isNotEmpty)
+            _ScanSection(
+              title: isEn ? 'Priorities' : 'Para priorizar',
+              lines: priority,
+            ),
+          if (plan.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              isEn ? 'This week' : 'Esta semana',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            for (final item in plan) ...[
+              const SizedBox(height: 8),
+              Text(
+                item.focus,
+                style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 12.5),
+              ),
+              if (item.weeklySets.isNotEmpty)
+                Text(
+                  item.weeklySets,
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+              if (item.exercises.isNotEmpty)
+                Text(item.exercises, style: const TextStyle(fontSize: 12.5, height: 1.35)),
+            ],
+          ],
+          if (tip.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              tip,
+              style: TextStyle(
+                color: accent,
+                fontSize: 12.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ScanSection extends StatelessWidget {
+  final String title;
+  final String? body;
+  final List<String> lines;
+
+  const _ScanSection({required this.title, this.body, this.lines = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          const SizedBox(height: 4),
+          if (body != null && body!.isNotEmpty)
+            Text(body!, style: const TextStyle(fontSize: 13, height: 1.4)),
+          for (final line in lines)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text('• $line', style: const TextStyle(fontSize: 13, height: 1.35)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScanPlan {
+  final String focus;
+  final String weeklySets;
+  final String exercises;
+
+  const _ScanPlan(this.focus, this.weeklySets, this.exercises);
+}
+
+List<String> _scanLines(dynamic raw) {
+  if (raw is! List) return const [];
+  return raw
+      .map((item) {
+        if (item is Map) {
+          final area = '${item['area'] ?? item['muscle'] ?? ''}'.trim();
+          final detail = '${item['detail'] ?? ''}'.trim();
+          final why = '${item['why'] ?? ''}'.trim();
+          return [area, detail, why].where((part) => part.isNotEmpty).join(' — ');
+        }
+        return item.toString().trim();
+      })
+      .where((line) => line.isNotEmpty)
+      .toList();
+}
+
+List<_ScanPlan> _scanPlans(dynamic raw) {
+  if (raw is! List) return const [];
+  return raw.whereType<Map>().map((item) {
+    final exercises = item['exercises'];
+    final names = exercises is List
+        ? exercises.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).join(', ')
+        : '${exercises ?? ''}'.trim();
+    return _ScanPlan(
+      '${item['focus'] ?? item['area'] ?? ''}'.trim(),
+      '${item['weekly_sets'] ?? ''}'.trim(),
+      names,
+    );
+  }).where((plan) => plan.focus.isNotEmpty || plan.exercises.isNotEmpty).toList();
 }

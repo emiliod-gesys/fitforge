@@ -2120,6 +2120,9 @@ JSON:
     String prompt,
     List<int> imageBytes, {
     bool jsonMode = true,
+    OpenAiTask task = OpenAiTask.foodVision,
+    int maxTokens = 1500,
+    double temperature = 0.1,
   }) async {
     final b64 = base64Encode(imageBytes);
     final isByok = await _usesUserOwnedOpenAiKey();
@@ -2132,15 +2135,15 @@ JSON:
               'ai-proxy',
               body: {
                 'kind': 'vision',
-                'task': OpenAiTask.foodVision.code,
+                'task': task.code,
                 'prompt': prompt,
                 'image_base64': b64,
                 'json_mode': jsonMode,
-                'max_tokens': 1500,
-                'temperature': 0.1,
+                'max_tokens': maxTokens,
+                'temperature': temperature,
               },
             )
-            .timeout(const Duration(seconds: 40));
+            .timeout(const Duration(seconds: 50));
         if (proxyResp.status == 200 && proxyResp.data is Map) {
           final content = (proxyResp.data as Map)['content'] as String?;
           if (content != null && content.trim().isNotEmpty) return content;
@@ -2173,8 +2176,8 @@ JSON:
             ],
           },
         ],
-        'max_tokens': 1500,
-        'temperature': 0.1,
+        'max_tokens': maxTokens,
+        'temperature': temperature,
         if (jsonMode) 'response_format': {'type': 'json_object'},
       }),
     );
@@ -2376,24 +2379,53 @@ Estructura JSON exacta:
     final credentials = await _resolveCredentials(profile);
     final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final prompt = '''
-Eres un coach experto en estética, culturismo natural y simetría muscular de FORGEN. ${languageInstruction(lang)}
-Evalúa de forma constructiva, motivadora y no médica la foto física del usuario para orientar su entrenamiento.
+Eres coach de FORGEN, especialista en estética y simetría de culturismo natural. ${languageInstruction(lang)}
+No eres médico. No diagnostiques lesiones, porcentaje de grasa ni salud. No uses lenguaje que avergüence el cuerpo.
+Describe solo lo que la foto muestra. Si un grupo no se ve, dilo en ese apartado en vez de inventarlo.
+Sé concreto: nombra músculos, el desbalance que se aprecia y qué harías en el gimnasio esta semana.
 Responde ÚNICAMENTE con JSON válido:
 {
-  "summary": "lectura general breve y motivadora del físico actual",
-  "strong_points": ["grupo muscular destacado 1", "grupo muscular destacado 2"],
-  "priority_focus": ["grupo muscular para dar prioridad 1", "grupo muscular 2"],
-  "training_tip": "recomendación concreta de volumen semanal o selección de ejercicios"
+  "summary": "3 o 4 frases: estructura, desarrollo general y lo que más llama la atención",
+  "posture": "hombros, cadera, brazos y torso. Si la pose no deja verlo, dilo",
+  "symmetry": "izquierda contra derecha y tren superior contra inferior, solo con lo visible",
+  "strong_points": [
+    {"area": "Hombros", "detail": "qué se ve desarrollado y por qué destaca"}
+  ],
+  "priority_focus": [
+    {"area": "Espalda", "detail": "qué se ve menos desarrollado", "why": "qué cambiaría en el físico"}
+  ],
+  "training_plan": [
+    {"focus": "Espalda", "weekly_sets": "12-16 series efectivas", "exercises": ["jalón al pecho", "remo con barra"]}
+  ],
+  "training_tip": "un ajuste concreto para la próxima semana de entreno"
 }
+Incluye 2 o 3 puntos fuertes, 2 o 3 prioridades y un bloque de plan por cada prioridad.
 ''';
     final String raw;
     switch (credentials.provider) {
       case AiProvider.openai:
-        raw = await _callOpenAIVision(credentials.apiKey, prompt, imageBytes);
+        raw = await _callOpenAIVision(
+          credentials.apiKey,
+          prompt,
+          imageBytes,
+          task: OpenAiTask.bodyVision,
+          maxTokens: 1800,
+          temperature: 0.35,
+        );
       case AiProvider.gemini:
-        raw = await _callGeminiVision(credentials.apiKey, prompt, imageBytes);
+        raw = await _callGeminiVision(
+          credentials.apiKey,
+          prompt,
+          imageBytes,
+          maxTokens: 1800,
+        );
       case AiProvider.anthropic:
-        raw = await _callAnthropicVision(credentials.apiKey, prompt, imageBytes);
+        raw = await _callAnthropicVision(
+          credentials.apiKey,
+          prompt,
+          imageBytes,
+          maxTokens: 1800,
+        );
       case AiProvider.none:
         return null;
     }
@@ -2417,7 +2449,12 @@ Responde ÚNICAMENTE con JSON válido:
     return null;
   }
 
-  Future<String> _callGeminiVision(String apiKey, String prompt, List<int> imageBytes) async {
+  Future<String> _callGeminiVision(
+    String apiKey,
+    String prompt,
+    List<int> imageBytes, {
+    int maxTokens = 800,
+  }) async {
     final b64 = base64Encode(imageBytes);
     final response = await http.post(
       Uri.parse(
@@ -2435,7 +2472,7 @@ Responde ÚNICAMENTE con JSON válido:
             ],
           },
         ],
-        'generationConfig': {'maxOutputTokens': 800, 'temperature': 0.3},
+        'generationConfig': {'maxOutputTokens': maxTokens, 'temperature': 0.3},
       }),
     );
     if (response.statusCode != 200) {
@@ -2445,7 +2482,12 @@ Responde ÚNICAMENTE con JSON válido:
     return data['candidates'][0]['content']['parts'][0]['text'] as String;
   }
 
-  Future<String> _callAnthropicVision(String apiKey, String prompt, List<int> imageBytes) async {
+  Future<String> _callAnthropicVision(
+    String apiKey,
+    String prompt,
+    List<int> imageBytes, {
+    int maxTokens = 800,
+  }) async {
     final b64 = base64Encode(imageBytes);
     final response = await http.post(
       Uri.parse('https://api.anthropic.com/v1/messages'),
@@ -2456,7 +2498,7 @@ Responde ÚNICAMENTE con JSON válido:
       },
       body: jsonEncode({
         'model': 'claude-3-5-haiku-latest',
-        'max_tokens': 800,
+        'max_tokens': maxTokens,
         'messages': [
           {
             'role': 'user',
