@@ -128,6 +128,9 @@ class BodyMetricCard extends StatelessWidget {
         return '${snapshot.rawValue!.toStringAsFixed(0)} kcal';
       case BodyMetricKind.years:
         return '${snapshot.rawValue!.toStringAsFixed(0)} $yearsLabel';
+      case BodyMetricKind.length:
+        final unit = unitSystem == 'lb' ? 'in' : 'cm';
+        return '${snapshot.rawValue!.toStringAsFixed(1)} $unit';
     }
   }
 
@@ -139,12 +142,17 @@ class BodyMetricCard extends StatelessWidget {
       case BodyMetricKind.score:
       case BodyMetricKind.kcal:
       case BodyMetricKind.years:
+      case BodyMetricKind.length:
         if (snapshot.deltaRaw == null) return '';
         final d = snapshot.deltaRaw!;
         final sign = d > 0 ? '+' : '';
         final decimals =
             definition.kind == BodyMetricKind.score && definition.key != 'bmi' ? 0 : 1;
-        final suffix = definition.kind == BodyMetricKind.percent ? ' %' : '';
+        final suffix = definition.kind == BodyMetricKind.percent
+            ? ' %'
+            : definition.kind == BodyMetricKind.length
+                ? (unitSystem == 'lb' ? ' in' : ' cm')
+                : '';
         return '$sign${d.toStringAsFixed(decimals)}$suffix';
     }
   }

@@ -100,15 +100,30 @@ void main() {
       expect(result.reasons, contains('reps_per_set_too_high'));
     });
 
-    test('flags suspicious volume without rejecting moderate sessions', () {
+    test('keeps a hard leg day on the leaderboard', () {
       final workout = _workout(totalVolume: 35000);
 
       final result = WorkoutValidator.validate(
         workout: workout,
         startedAt: workout.startedAt,
         completedAt: workout.completedAt!,
-        durationMinutes: 90,
+        durationMinutes: 109,
         totalVolumeKg: 35000,
+      );
+
+      expect(result.status, WorkoutValidationStatus.valid);
+      expect(result.countsForLeaderboard, isTrue);
+    });
+
+    test('flags suspicious volume without rejecting moderate sessions', () {
+      final workout = _workout(totalVolume: 65000);
+
+      final result = WorkoutValidator.validate(
+        workout: workout,
+        startedAt: workout.startedAt,
+        completedAt: workout.completedAt!,
+        durationMinutes: 90,
+        totalVolumeKg: 65000,
       );
 
       expect(result.status, WorkoutValidationStatus.suspicious);

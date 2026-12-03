@@ -11,7 +11,7 @@ import '../../l10n/l10n_extensions.dart';
 import '../../models/food_entry.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/onboarding_progress_provider.dart';
-import '../../widgets/fitforge_loading_indicator.dart';
+import '../../widgets/ff/ff_ai_thinking_stage.dart';
 import '../../core/theme/app_accent.dart';
 
 class FoodDetailRouteArgs {
@@ -200,6 +200,9 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
             carbsG: scaled.carbsG,
             fatG: scaled.fatG,
             fiberG: scaled.fiberG,
+            sugarG: scaled.sugarG,
+            sodiumMg: scaled.sodiumMg,
+            saturatedFatG: scaled.saturatedFatG,
             servingDescription: serving,
             source: widget.source,
             loggedAt: FoodLoggedAt.forSelectedDay(widget.day),
@@ -223,6 +226,44 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
     }
   }
 
+  void _adjustIngredientPortion(int index, double deltaGrams) {
+    final currentScaled = _scaled;
+    final adjusted =
+        currentScaled.withAdjustedIngredientGrams(index, deltaGrams);
+    setState(() {
+      _baseEstimate = adjusted;
+      _amount = adjusted.referenceAmount;
+      _amountController.text = _formatAmount(_amount);
+    });
+  }
+
+  void _removeIngredientPortion(int index) {
+    final currentScaled = _scaled;
+    final adjusted = currentScaled.withRemovedIngredientAt(index);
+    setState(() {
+      _baseEstimate = adjusted;
+      _amount = adjusted.referenceAmount;
+      _amountController.text = _formatAmount(_amount);
+    });
+  }
+
+  Future<void> _saveToCloudRecipes() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) return;
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    try {
+      await ref.read(foodServiceProvider).saveCloudMeal(_scaled, name: name);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isEn ? 'Saved to your cloud meals!' : '¡Guardado en tus platos frecuentes!',
+          ),
+        ),
+      );
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -238,6 +279,15 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
           onPressed: () => context.pop(),
         ),
         title: Text(l10n.foodDetailTitle),
+        actions: [
+          IconButton(
+            tooltip: Localizations.localeOf(context).languageCode == 'en'
+                ? 'Save to my meals'
+                : 'Guardar en mis platos',
+            onPressed: _saving ? null : _saveToCloudRecipes,
+            icon: const Icon(Icons.bookmark_add_outlined),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -370,6 +420,27 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                 label: l10n.macroFiber,
                 value: '${scaled.fiberG.toStringAsFixed(1)} g',
               ),
+              if ((scaled.sugarG ?? 0) > 0)
+                _NutrientCard(
+                  label: Localizations.localeOf(context).languageCode == 'en'
+                      ? 'Sugars'
+                      : 'Azúcares',
+                  value: '${scaled.sugarG!.toStringAsFixed(1)} g',
+                ),
+              if ((scaled.saturatedFatG ?? 0) > 0)
+                _NutrientCard(
+                  label: Localizations.localeOf(context).languageCode == 'en'
+                      ? 'Saturated fat'
+                      : 'Grasa saturada',
+                  value: '${scaled.saturatedFatG!.toStringAsFixed(1)} g',
+                ),
+              if ((scaled.sodiumMg ?? 0) > 0)
+                _NutrientCard(
+                  label: Localizations.localeOf(context).languageCode == 'en'
+                      ? 'Sodium'
+                      : 'Sodio',
+                  value: '${scaled.sodiumMg!.round()} mg',
+                ),
               if (_scaled.ingredientPortions.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(l10n.foodIngredients, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -379,28 +450,73 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                   style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
                 const SizedBox(height: 10),
-                ..._scaled.ingredientPortions.map(
-                  (portion) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            portion.name,
-                            style: const TextStyle(fontSize: 14),
+                ..._scaled.ingredientPortions.asMap().entries.map(
+                  (entry) {
+                    final index = entry.key;
+                    final portion = entry.value;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  portion.name,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  l10n.foodIngredientGrams(
+                                    _formatPortionGrams(portion.gramsG),
+                                  ),
+                                  style: TextStyle(
+                                    color: context.accentColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        Text(
-                          l10n.foodIngredientGrams(_formatPortionGrams(portion.gramsG)),
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontWeight: FontWeight.w600,
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: '-25 g',
+                            onPressed: () => _adjustIngredientPortion(index, -25),
+                            icon: const Icon(Icons.remove_circle_outline, size: 20),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: '+25 g',
+                            onPressed: () => _adjustIngredientPortion(index, 25),
+                            icon: const Icon(Icons.add_circle_outline, size: 20),
+                          ),
+                          if (_scaled.ingredientPortions.length > 1)
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: Localizations.localeOf(context).languageCode == 'en'
+                                  ? 'Remove'
+                                  : 'Quitar',
+                              onPressed: () => _removeIngredientPortion(index),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 Text(
                   l10n.foodIngredientTotalGrams(_formatPortionGrams(
@@ -444,9 +560,24 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
             ],
           ),
           if (_revising)
-            const ColoredBox(
-              color: Colors.black54,
-              child: Center(child: FitForgeLoadingIndicator(size: 72)),
+            ColoredBox(
+              color: Colors.black87,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: FfAiThinkingStage(
+                    stages: Localizations.localeOf(context).languageCode == 'en'
+                        ? const [
+                            'Adjusting ingredients & portions with GPT-4o...',
+                            'Recomputing total plate macros...',
+                          ]
+                        : const [
+                            'Ajustando ingredientes y gramos con GPT-4o...',
+                            'Recalculando macros totales del plato...',
+                          ],
+                  ),
+                ),
+              ),
             ),
         ],
       ),

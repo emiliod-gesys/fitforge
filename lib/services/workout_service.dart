@@ -33,6 +33,7 @@ class WorkoutService {
   final _uuid = const Uuid();
   final OfflineWorkoutSupport? _offline;
   final PreviousSetsCache? _previousSetsCache;
+  Future<void>? _restoreTask;
 
   WorkoutService({
     OfflineWorkoutSupport? offline,
@@ -61,6 +62,7 @@ class WorkoutService {
     }
 
     try {
+      await _maybeRestoreLocalCompleted(userId);
       var query = _client
           .from('workouts')
           .select('*, routines(name)')
@@ -99,6 +101,7 @@ class WorkoutService {
 
     final start = DateTime(day.year, day.month, day.day);
     final end = start.add(const Duration(days: 1));
+    await _maybeRestoreLocalCompleted(uid);
 
     final workoutsData = await _client
         .from('workouts')
@@ -266,6 +269,7 @@ class WorkoutService {
     }
 
     try {
+      await _maybeRestoreLocalCompleted(userId);
       final workoutsData = await withNetworkTimeout(
         _client
             .from('workouts')
@@ -351,6 +355,132 @@ class WorkoutService {
           limit: limit,
           completedOnly: true,
         );
+      }
+      rethrow;
+    }
+  }
+
+  /// Entrenos completados de la última semana, con ejercicios y series.
+  /// El historial resumido no trae series, y sin ellas el volumen semanal sale en cero.
+  Future<List<Workout>> getRecentCompletedWorkoutsWithSets({
+    int days = 8,
+    int limit = 40,
+  }) {
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null) return Future.value([]);
+    return getRecentCompletedWorkoutsWithSetsForUser(
+      userId,
+      days: days,
+      limit: limit,
+    );
+  }
+
+  Future<List<Workout>> getRecentCompletedWorkoutsWithSetsForUser(
+    String userId, {
+    int days = 8,
+    int limit = 40,
+  }) async {
+    final since = DateTime.now().subtract(Duration(days: days));
+    final offline = _offline;
+    if (offline != null && !offline.isOnline) {
+      final local = await offline.localWorkoutSummaries(
+        userId,
+        limit: limit,
+        completedOnly: true,
+      );
+      return local
+          .where((w) => w.completedAt != null && !w.completedAt!.isBefore(since))
+          .toList();
+    }
+
+    try {
+      final workoutsData = await withNetworkTimeout(
+        _client
+            .from('workouts')
+            .select(
+              'id, user_id, routine_id, name, started_at, completed_at, duration_minutes, total_volume, notes',
+            )
+            .eq('user_id', userId)
+            .not('completed_at', 'is', null)
+            .order('completed_at', ascending: false)
+            .limit(limit),
+      );
+
+      final workoutRows = (workoutsData as List).where((row) {
+        final raw = (row as Map)['completed_at'];
+        if (raw is! String) return false;
+        return !SupabaseDateTime.parse(raw).isBefore(since);
+      }).toList();
+      if (workoutRows.isEmpty) return [];
+
+      final workoutIds = workoutRows.map((w) => (w as Map)['id'] as String).toList();
+      final exercisesData = await withNetworkTimeout(
+        _client
+            .from('workout_exercises')
+            .select('id, workout_id, exercise_id, exercise_name, order_index')
+            .inFilter('workout_id', workoutIds),
+      );
+      final exerciseRows = exercisesData as List;
+      if (exerciseRows.isEmpty) {
+        return workoutRows
+            .map((w) => Workout.fromJson(Map<String, dynamic>.from(w as Map), exercises: const []))
+            .toList();
+      }
+
+      final exerciseIds = exerciseRows.map((e) => (e as Map)['id'] as String).toList();
+      final setsData = await withNetworkTimeout(
+        _client
+            .from('workout_sets')
+            .select(
+              'workout_exercise_id, set_number, weight, reps, completed, set_type, logging_type',
+            )
+            .inFilter('workout_exercise_id', exerciseIds),
+      );
+
+      final setsByExercise = <String, List<WorkoutSet>>{};
+      for (final row in setsData as List) {
+        final map = Map<String, dynamic>.from(row as Map);
+        final exId = map['workout_exercise_id'] as String;
+        setsByExercise.putIfAbsent(exId, () => []).add(WorkoutSet.fromJson({
+          ...map,
+          'id': '',
+        }));
+      }
+
+      final exercisesByWorkout = <String, List<WorkoutExercise>>{};
+      for (final row in exerciseRows) {
+        final map = row as Map<String, dynamic>;
+        final workoutId = map['workout_id'] as String;
+        final exRowId = map['id'] as String;
+        exercisesByWorkout.putIfAbsent(workoutId, () => []).add(
+              WorkoutExercise(
+                id: exRowId,
+                exerciseId: map['exercise_id'] as String,
+                exerciseName: map['exercise_name'] as String? ?? '',
+                orderIndex: map['order_index'] as int? ?? 0,
+                sets: setsByExercise[exRowId] ?? const [],
+              ),
+            );
+      }
+      for (final list in exercisesByWorkout.values) {
+        list.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      }
+
+      return workoutRows.map((w) {
+        final map = Map<String, dynamic>.from(w as Map);
+        final id = map['id'] as String;
+        return Workout.fromJson(map, exercises: exercisesByWorkout[id] ?? const []);
+      }).toList();
+    } catch (e) {
+      if (offline != null && isConnectionError(e)) {
+        final local = await offline.localWorkoutSummaries(
+          userId,
+          limit: limit,
+          completedOnly: true,
+        );
+        return local
+            .where((w) => w.completedAt != null && !w.completedAt!.isBefore(since))
+            .toList();
       }
       rethrow;
     }
@@ -1448,10 +1578,132 @@ class WorkoutService {
     );
   }
 
+  /// El celular guarda el entreno terminado. Si otro dispositivo lo borró al
+  /// cancelar una sesión vieja, esta copia lo vuelve a subir con el mismo id.
+  Future<void> _maybeRestoreLocalCompleted(String userId) {
+    if (userId != SupabaseService.currentUser?.id) return Future.value();
+    final offline = _offline;
+    if (offline == null || !offline.isOnline) return Future.value();
+    final current = _restoreTask;
+    if (current != null) return current;
+    final created = _restoreLocalCompleted(userId);
+    _restoreTask = created;
+    return created.whenComplete(() {
+      if (identical(_restoreTask, created)) _restoreTask = null;
+    });
+  }
+
+  Future<void> _restoreLocalCompleted(String userId) async {
+    final offline = _offline;
+    if (offline == null) return;
+    final local = await offline.localWorkoutSummaries(
+      userId,
+      limit: 40,
+      completedOnly: true,
+    );
+    if (local.isEmpty) return;
+
+    final ids = local.map((workout) => workout.id).toList();
+    final existing = await _client
+        .from('workouts')
+        .select('id, validation_reasons')
+        .inFilter('id', ids);
+    final present = <String>{};
+    final placeholders = <String>{};
+    for (final row in existing as List) {
+      final map = Map<String, dynamic>.from(row as Map);
+      final id = map['id'] as String;
+      present.add(id);
+      final reasons = map['validation_reasons'];
+      if (reasons is List &&
+          reasons.any((reason) => reason.toString() == 'fatigue_rebuild')) {
+        placeholders.add(id);
+      }
+    }
+
+    for (final summary in local) {
+      if (summary.completedAt == null) continue;
+      final replacePlaceholder = placeholders.contains(summary.id);
+      if (present.contains(summary.id) && !replacePlaceholder) continue;
+      if (replacePlaceholder) {
+        await _client.from('workouts').delete().eq('id', summary.id);
+      }
+      final full = await offline.localWorkout(summary.id);
+      if (full == null) continue;
+      final hasCompletedSet = full.exercises
+          .expand((exercise) => exercise.sets)
+          .any((set) => set.completed);
+      if (!hasCompletedSet) continue;
+      await _reinsertCompletedWorkout(full);
+    }
+  }
+
+  Future<void> _reinsertCompletedWorkout(Workout workout) async {
+    final completedAt = workout.completedAt;
+    if (completedAt == null) return;
+    var inserted = false;
+    try {
+      await _client.from('workouts').insert({
+        'id': workout.id,
+        'user_id': workout.userId,
+        'routine_id': workout.routineId,
+        'name': workout.name,
+        'started_at': workout.startedAt.toUtc().toIso8601String(),
+        'completed_at': completedAt.toUtc().toIso8601String(),
+        'duration_minutes': workout.durationMinutes,
+        'total_volume': workout.totalVolume,
+        if (workout.activeCaloriesKcal != null)
+          'active_calories_kcal': workout.activeCaloriesKcal,
+        if (workout.notes != null && workout.notes!.isNotEmpty) 'notes': workout.notes,
+        'validation_status': 'valid',
+        'validation_reasons': <String>[],
+      });
+      inserted = true;
+      for (final exercise in workout.exercises) {
+        await _addExerciseToWorkout(workout.id, exercise);
+      }
+    } catch (_) {
+      if (inserted) {
+        try {
+          await _client.from('workouts').delete().eq('id', workout.id);
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<bool> _isWorkoutAlreadyCompleted(String workoutId) async {
+    try {
+      final row = await _client
+          .from('workouts')
+          .select('completed_at')
+          .eq('id', workoutId)
+          .maybeSingle();
+      return row != null && row['completed_at'] != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Elimina un entrenamiento en curso sin guardarlo en el historial.
+  /// Si otro dispositivo ya lo terminó, solo cierra la pantalla local.
   Future<void> cancelWorkout(String workoutId) async {
     final userId = SupabaseService.currentUser?.id;
     final offline = _offline;
+
+    final local = offline == null ? null : await offline.localWorkout(workoutId);
+    if (local?.completedAt != null) {
+      if (userId != null && offline != null) {
+        await offline.releaseLocalActiveWorkout(userId);
+      }
+      return;
+    }
+    if (await _isWorkoutAlreadyCompleted(workoutId)) {
+      if (userId != null && offline != null) {
+        await offline.releaseLocalActiveWorkout(userId);
+      }
+      return;
+    }
+
     final needsRemoteDelete =
         offline != null && await offline.wasWorkoutSyncedToServer(workoutId);
 
@@ -1518,7 +1770,9 @@ class WorkoutService {
       final completedSets = ex.sets.where((s) => s.completed).toList();
       if (completedSets.isEmpty) continue;
 
-      final strengthSets = completedSets.where((s) => !s.isCardio && s.weight != null).toList();
+      final strengthSets = completedSets
+          .where((s) => !s.isCardio && !s.isWarmup && s.weight != null)
+          .toList();
       final previousMax = strengthSets.isEmpty
           ? 0.0
           : await _maxRecordedWeightKg(
@@ -1748,6 +2002,7 @@ class WorkoutService {
             inclinePercent: set.inclinePercent,
             steps: set.steps,
             loggingType: set.loggingType,
+            setType: set.setType,
           )
         : set;
 
@@ -1828,6 +2083,7 @@ class WorkoutService {
               inclinePercent: sets[i].inclinePercent,
               steps: sets[i].steps,
               loggingType: sets[i].loggingType,
+              setType: sets[i].setType,
             );
           }
           return ex.copyWith(sets: sets);
@@ -1933,6 +2189,91 @@ class WorkoutService {
     });
   }
 
+  Future<int> importHistoricalWorkouts(
+    List<Workout> workouts, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null || workouts.isEmpty) return 0;
+
+    final existingDates = await getCompletedWorkoutTimestamps();
+    final existingMinuteKeys = existingDates
+        .map((d) {
+          final u = d.toUtc();
+          return '${u.year}-${u.month}-${u.day}-${u.hour}:${u.minute}';
+        })
+        .toSet();
+
+    var imported = 0;
+    for (var idx = 0; idx < workouts.length; idx++) {
+      final w = workouts[idx];
+      final completedUtc = (w.completedAt ?? w.startedAt).toUtc();
+      final key =
+          '${completedUtc.year}-${completedUtc.month}-${completedUtc.day}-${completedUtc.hour}:${completedUtc.minute}';
+      if (existingMinuteKeys.contains(key)) {
+        onProgress?.call(idx + 1, workouts.length);
+        continue;
+      }
+      existingMinuteKeys.add(key);
+
+      final workoutId = _uuid.v4();
+      await _client.from('workouts').insert({
+        'id': workoutId,
+        'user_id': userId,
+        'name': w.name,
+        'started_at': w.startedAt.toUtc().toIso8601String(),
+        'completed_at': completedUtc.toIso8601String(),
+        'duration_minutes': w.durationMinutes,
+        'total_volume': w.totalVolume,
+        'validation_status': 'valid',
+      });
+
+      for (final ex in w.exercises) {
+        final weId = _uuid.v4();
+        await _client.from('workout_exercises').insert({
+          'id': weId,
+          'workout_id': workoutId,
+          'exercise_id': ex.exerciseId,
+          'exercise_name': ex.exerciseName,
+          'image_url': ex.imageUrl,
+          'order_index': ex.orderIndex,
+          'notes': ex.notes,
+        });
+
+        if (ex.sets.isNotEmpty) {
+          final setRows = ex.sets
+              .map(
+                (s) => {
+                  'id': _uuid.v4(),
+                  'workout_exercise_id': weId,
+                  ...s.toJson(),
+                },
+              )
+              .toList();
+          await _client.from('workout_sets').insert(setRows);
+        }
+      }
+
+      await _updatePersonalRecords(workoutId);
+      imported++;
+      onProgress?.call(idx + 1, workouts.length);
+    }
+
+    return imported;
+  }
+
+  Future<void> updateWorkoutExerciseNotes({
+    required String workoutExerciseId,
+    required String? notes,
+  }) async {
+    final cleaned = notes?.trim();
+    try {
+      await _client.from('workout_exercises').update({
+        'notes': (cleaned == null || cleaned.isEmpty) ? null : cleaned,
+      }).eq('id', workoutExerciseId);
+    } catch (_) {}
+  }
+
   Map<String, double> calculateMuscleRecovery(
     List<Workout> recentWorkouts, {
     List<Exercise>? catalog,
@@ -1948,9 +2289,22 @@ class WorkoutService {
     for (final workout in recentWorkouts.where((w) => w.completedAt != null)) {
       final hoursSince = now.difference(workout.completedAt!).inMinutes / 60.0;
 
+      // Sesiones Runner o con ruta impactan piernas y glúteos proporcionalmente.
+      if (workout.runnerSurface != null && workout.durationMinutes >= 10) {
+        final runHours = _recoveryHours('Piernas');
+        final runTimeRec = (hoursSince / runHours * 100).clamp(0.0, 100.0);
+        final runFatigue = (workout.durationMinutes.clamp(10, 75) / 75.0) * 0.55;
+        for (final m in const ['Piernas', 'Glúteos']) {
+          final rec = runTimeRec + (100 - runTimeRec) * (1 - runFatigue);
+          recovery[m] = recovery[m]!.clamp(0.0, rec);
+        }
+      }
+
       for (final ex in workout.exercises) {
-        final completedSets = ex.sets.where((s) => s.completed).length;
-        if (completedSets == 0) continue;
+        final effectiveSets = ex.sets
+            .where((s) => s.completed && !s.isWarmup)
+            .toList();
+        if (effectiveSets.isEmpty) continue;
 
         final impacts = MuscleInference.resolveImpacts(
           exerciseName: ex.exerciseName,
@@ -1959,8 +2313,23 @@ class WorkoutService {
         );
         if (impacts.isEmpty) continue;
 
-        // Más series = mayor fatiga inicial (mín. 50 %, máx. 100 %).
-        final fatigueDepth = (0.5 + (completedSets.clamp(1, 6) / 6.0) * 0.5).clamp(0.5, 1.0);
+        // Pondera esfuerzo real según RIR y tipo de serie (fallo/dropset pesan más).
+        var weightedSetUnits = 0.0;
+        for (final s in effectiveSets) {
+          var mult = 1.0;
+          if (s.setType == WorkoutSetType.failure || s.rir == 0) {
+            mult = 1.18;
+          } else if (s.setType == WorkoutSetType.dropset) {
+            mult = 1.12;
+          } else if (s.rir != null && s.rir! >= 3) {
+            mult = 0.85;
+          }
+          weightedSetUnits += mult;
+        }
+
+        final fatigueDepth =
+            (0.45 + (weightedSetUnits.clamp(1.0, 7.0) / 7.0) * 0.55)
+                .clamp(0.45, 1.0);
 
         for (final entry in impacts.entries) {
           if (entry.value < MuscleInference.minVisibleImpact) continue;
@@ -1968,9 +2337,11 @@ class WorkoutService {
           if (!recovery.containsKey(muscle)) continue;
 
           final recoveryHours = _recoveryHours(muscle);
-          final timeRecovery = (hoursSince / recoveryHours * 100).clamp(0.0, 100.0);
-          final effectiveFatigue = fatigueDepth * entry.value;
-          final muscleRecovery = timeRecovery + (100 - timeRecovery) * (1 - effectiveFatigue);
+          final timeRecovery =
+              (hoursSince / recoveryHours * 100).clamp(0.0, 100.0);
+          final effectiveFatigue = (fatigueDepth * entry.value).clamp(0.0, 1.0);
+          final muscleRecovery =
+              timeRecovery + (100 - timeRecovery) * (1 - effectiveFatigue);
 
           recovery[muscle] = recovery[muscle]!.clamp(0.0, muscleRecovery);
         }

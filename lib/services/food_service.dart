@@ -102,6 +102,9 @@ class FoodService {
     required double carbsG,
     required double fatG,
     double fiberG = 0,
+    double? sugarG,
+    double? sodiumMg,
+    double? saturatedFatG,
     String? brand,
     String? servingDescription,
     FoodEntrySource source = FoodEntrySource.manual,
@@ -112,30 +115,7 @@ class FoodService {
     final id = _uuid.v4();
     final at = loggedAt ?? SupabaseDateTime.nowUtc;
 
-    final payload = {
-      'id': id,
-      'user_id': userId,
-      ...FoodEntry(
-        id: id,
-        userId: userId,
-        loggedAt: at,
-        mealType: mealType,
-        name: name,
-        brand: brand,
-        caloriesKcal: caloriesKcal,
-        proteinG: proteinG,
-        carbsG: carbsG,
-        fatG: fatG,
-        fiberG: fiberG,
-        servingDescription: servingDescription,
-        source: source,
-        notes: notes,
-      ).toInsertJson(),
-    };
-
-    await _client.from('food_entries').insert(payload);
-
-    return FoodEntry(
+    final entry = FoodEntry(
       id: id,
       userId: userId,
       loggedAt: at,
@@ -147,10 +127,79 @@ class FoodService {
       carbsG: carbsG,
       fatG: fatG,
       fiberG: fiberG,
+      sugarG: sugarG,
+      sodiumMg: sodiumMg,
+      saturatedFatG: saturatedFatG,
       servingDescription: servingDescription,
       source: source,
       notes: notes,
     );
+
+    final payload = {
+      'id': id,
+      'user_id': userId,
+      ...entry.toInsertJson(),
+    };
+
+    await _client.from('food_entries').insert(payload);
+
+    return entry;
+  }
+
+  /// Copia todas las comidas registradas del día anterior hacia [targetDay].
+  Future<int> copyPreviousDayMeals(DateTime targetDay) async {
+    final previousDay = DateTime(targetDay.year, targetDay.month, targetDay.day)
+        .subtract(const Duration(days: 1));
+    final prevEntries = await getEntriesForDay(previousDay);
+    if (prevEntries.isEmpty) return 0;
+
+    final loggedAt = DateTime(
+      targetDay.year,
+      targetDay.month,
+      targetDay.day,
+      12,
+    ).toUtc();
+
+    for (final item in prevEntries) {
+      await addEntry(
+        mealType: item.mealType,
+        name: item.name,
+        brand: item.brand,
+        caloriesKcal: item.caloriesKcal,
+        proteinG: item.proteinG,
+        carbsG: item.carbsG,
+        fatG: item.fatG,
+        fiberG: item.fiberG,
+        sugarG: item.sugarG,
+        sodiumMg: item.sodiumMg,
+        saturatedFatG: item.saturatedFatG,
+        servingDescription: item.servingDescription,
+        source: item.source,
+        loggedAt: loggedAt,
+      );
+    }
+    return prevEntries.length;
+  }
+
+  /// Guarda un plato o receta frecuente en la nube (`user_saved_meals`).
+  Future<void> saveCloudMeal(
+    FoodNutritionEstimate estimate, {
+    required String name,
+  }) async {
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null) return;
+    await _client.from('user_saved_meals').insert({
+      'user_id': userId,
+      'name': name,
+      'servings': 1,
+      'calories_kcal': estimate.caloriesKcal,
+      'protein_g': estimate.proteinG,
+      'carbs_g': estimate.carbsG,
+      'fat_g': estimate.fatG,
+      'fiber_g': estimate.fiberG,
+      'serving_description': estimate.servingDescription,
+      'ingredients': estimate.ingredientPortions.map((p) => p.toJson()).toList(),
+    });
   }
 
   Future<void> deleteEntry(String id) async {

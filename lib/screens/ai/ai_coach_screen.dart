@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/workout_streak.dart';
 import '../../core/subscription/plan_upgrade.dart';
@@ -21,9 +24,9 @@ import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../widgets/ai_routine_preview_card.dart';
 import '../../widgets/edit_routine_dialog.dart';
+import '../../widgets/ff/ff_ai_thinking_stage.dart';
 import '../../widgets/ff/ff_surface.dart';
 import '../../widgets/fitforge_app_bar.dart';
-import '../../widgets/fitforge_loading_indicator.dart';
 import '../../widgets/plan_limit_banner.dart';
 
 class AiCoachScreen extends ConsumerStatefulWidget {
@@ -45,6 +48,108 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   void initState() {
     super.initState();
     _controller.addListener(() => setState(() {}));
+    unawaited(_restorePersistedHistory());
+  }
+
+  Future<void> _restorePersistedHistory() async {
+    final loaded = await ref.read(coachHistoryStoreProvider).load();
+    if (!mounted || loaded.isEmpty || _messages.isNotEmpty) return;
+    setState(() {
+      _messages.addAll(loaded);
+    });
+    _scrollToBottom();
+  }
+
+  void _persistMessages({CoachMessage? latestToSync}) {
+    final store = ref.read(coachHistoryStoreProvider);
+    unawaited(store.saveAll(List<CoachMessage>.from(_messages)));
+    if (latestToSync != null && !latestToSync.isError) {
+      unawaited(store.appendRemote(latestToSync));
+    }
+  }
+
+  Future<void> _clearConversation() async {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _messages.clear();
+    });
+    await ref.read(coachHistoryStoreProvider).clear();
+  }
+
+  Future<void> _runWeeklyReview() async {
+    if (_loading) return;
+    final l10n = context.l10n;
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final profile = await ref.read(profileProvider.future);
+    final usageService = ref.read(coachUsageServiceProvider);
+    final profileService = ref.read(profileServiceProvider);
+    final canSend = await usageService.canSendMessage(profile, profileService);
+    if (!canSend) {
+      if (!mounted) return;
+      final status = await usageService.getStatus(profile, profileService);
+      if (!mounted) return;
+      PlanUpgrade.showLimitSnackBar(
+        context,
+        message: PlanUpgrade.coachMessage(
+          l10n,
+          profile?.subscriptionTier ?? SubscriptionTier.free,
+          status.limit ?? 0,
+        ),
+        canUpgrade: PlanUpgrade.canOfferStoreUpgrade(profile),
+      );
+      return;
+    }
+
+    final userMsg = CoachMessage(
+      text: isEn ? 'Run my weekly AI review' : 'Haz mi revisión semanal inteligente',
+      isUser: true,
+    );
+    setState(() {
+      _messages.add(userMsg);
+      _loading = true;
+    });
+    _persistMessages(latestToSync: userMsg);
+    _scrollToBottom();
+
+    try {
+      final workouts = await ref.read(workoutsProvider.future);
+      final routines = await ref.read(routinesProvider.future);
+      final bodyMetrics = await ref.read(bodyMetricSnapshotsProvider.future);
+      final weeklyStats = await ref.read(workoutWeeklyStatsProvider.future);
+      final prs = await ref.read(personalRecordsProvider.future);
+      final nutrition = await ref.read(coachNutritionServiceProvider).load(
+            profile: profile,
+            bodyMetrics: bodyMetrics,
+          );
+      final review = await ref.read(aiCoachServiceProvider).generateSmartWeeklyReview(
+            profile: profile,
+            recentWorkouts: workouts,
+            bodyMetrics: bodyMetrics,
+            weeklyStats: weeklyStats,
+            personalRecords: prs,
+            routines: routines,
+            nutrition: nutrition,
+            languageCode: isEn ? 'en' : 'es',
+          );
+      final reply = CoachMessage(text: review, isUser: false);
+      if (mounted) {
+        setState(() => _messages.add(reply));
+        _persistMessages(latestToSync: reply);
+      }
+      await usageService.recordMessage();
+      ref.invalidate(coachUsageStatusProvider);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _messages.add(CoachMessage(text: l10n.friendlyAiError(e), isError: true));
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+        _scrollToBottom();
+      }
+    }
   }
 
   /// Chat turns before the just-added user message (for LLM context).
@@ -106,10 +211,12 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
       }
     }
 
+    final userMessageObj = CoachMessage(text: trimmed, isUser: true);
     setState(() {
-      _messages.add(CoachMessage(text: trimmed, isUser: true));
+      _messages.add(userMessageObj);
       _loading = true;
     });
+    _persistMessages(latestToSync: userMessageObj);
     _controller.clear();
     _scrollToBottom();
 
@@ -215,18 +322,19 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
           catalog: catalog,
         );
 
+        final CoachMessage replyMsg;
+        if (parsedRoutine != null && parsedRoutine.exercises.isNotEmpty) {
+          replyMsg = CoachMessage(
+            text: _routineReadyMessage(routineLimit),
+            routineSlots: [CoachRoutineSlot(routine: parsedRoutine)],
+          );
+        } else {
+          replyMsg = CoachMessage(text: response, isUser: false);
+        }
         setState(() {
-          if (parsedRoutine != null && parsedRoutine.exercises.isNotEmpty) {
-            _messages.add(
-              CoachMessage(
-                text: _routineReadyMessage(routineLimit),
-                routineSlots: [CoachRoutineSlot(routine: parsedRoutine)],
-              ),
-            );
-          } else {
-            _messages.add(CoachMessage(text: response, isUser: false));
-          }
+          _messages.add(replyMsg);
         });
+        _persistMessages(latestToSync: replyMsg);
         await recordCoachUsage();
       }
     } catch (e) {
@@ -234,6 +342,9 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
         _messages.add(CoachMessage(text: l10n.friendlyAiError(e), isError: true));
       });
     } finally {
+      if (_messages.isNotEmpty && !_messages.last.isError) {
+        _persistMessages();
+      }
       setState(() => _loading = false);
       _scrollToBottom();
     }
@@ -452,7 +563,27 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     final inputBlocked = usage != null && !usage.canSend;
 
     return Scaffold(
-      appBar: FitForgeAppBar(title: l10n.coachTitle, showBrandMark: true),
+      appBar: FitForgeAppBar(
+        title: l10n.coachTitle,
+        showBrandMark: true,
+        actions: [
+          IconButton(
+            tooltip: Localizations.localeOf(context).languageCode == 'en'
+                ? 'Weekly AI Review'
+                : 'Revisión semanal IA',
+            icon: Icon(Icons.insights_rounded, color: context.accentColor),
+            onPressed: _loading || inputBlocked ? null : _runWeeklyReview,
+          ),
+          if (_messages.isNotEmpty)
+            IconButton(
+              tooltip: Localizations.localeOf(context).languageCode == 'en'
+                  ? 'Clear chat'
+                  : 'Limpiar conversación',
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: _loading ? null : _clearConversation,
+            ),
+        ],
+      ),
       body: Column(
         children: [
           usageAsync.when(
@@ -577,9 +708,23 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                 itemCount: _messages.length + (_loading ? 1 : 0),
                 itemBuilder: (_, i) {
                   if (_loading && i == _messages.length) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Center(child: FitForgeLoadingIndicator(size: 48)),
+                    final isEn = Localizations.localeOf(context).languageCode == 'en';
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: FfAiThinkingStage(
+                        compact: true,
+                        stages: isEn
+                            ? const [
+                                'Reading your workouts, PRs and 7-day nutrition...',
+                                'Computing load & recovery adjustments with GPT-4o...',
+                                'Structuring actionable coaching plan...',
+                              ]
+                            : const [
+                                'Leyendo tus entrenos, PRs y 7 días de nutrición...',
+                                'Calculando cargas y recuperación con GPT-4o...',
+                                'Preparando respuesta personalizada...',
+                              ],
+                      ),
                     );
                   }
                   return _MessageBubble(

@@ -5,6 +5,7 @@ import '../core/subscription/subscription_features.dart';
 import '../core/utils/exercise_picker_merge.dart';
 import '../core/utils/exercise_smart_search.dart';
 import '../core/theme/app_colors.dart';
+import '../core/workout/gym_equipment_profile.dart';
 import '../l10n/l10n_extensions.dart';
 import '../models/exercise.dart';
 import '../providers/app_providers.dart';
@@ -75,6 +76,7 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
   String _smartQuery = '';
   String? _muscleFilter;
   bool _customOnly = false;
+  QuickEquipmentFilter _equipmentFilter = QuickEquipmentFilter.all;
 
   @override
   void initState() {
@@ -220,7 +222,7 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
             final merged = mergeBundledAndCloudExercises(
               bundled: filteredBundled,
               cloud: filteredCloud,
-            );
+            ).where((ex) => smartActive || _equipmentFilter.matches(ex)).toList();
             final filtered = smartActive
                 ? ExerciseSmartSearch.rank(merged, smartIntent)
                 : sortPickerExercises(
@@ -240,6 +242,30 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
                           ? l10n.smartExerciseRecommendations
                           : l10n.exerciseCount(filtered.length),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 38,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: [
+                        for (final eq in QuickEquipmentFilter.values)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(
+                                eq.label(
+                                  Localizations.localeOf(context).languageCode,
+                                ),
+                              ),
+                              selected: _equipmentFilter == eq,
+                              onSelected: (_) =>
+                                  setState(() => _equipmentFilter = eq),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 8),

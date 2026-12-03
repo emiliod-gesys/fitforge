@@ -1097,7 +1097,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get progressMyTrainerLabel => 'Your personal trainer';
 
   @override
-  String progressTotalXp(int total) {
+  String progressTotalXp(String total) {
     return '$total XP total';
   }
 
@@ -5355,6 +5355,53 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tutorialWorkoutSessionRemoveSetBody =>
       'Swipe the set to the left to delete it if you added too many or won’t do it.';
+
+  @override
+  String get tutorialSetTypeStartTitle => 'Open the workout';
+
+  @override
+  String get tutorialSetTypeStartBody =>
+      'This is where the session starts. If none is in progress, we open a practice workout from one of your routines and cancel it when you finish.';
+
+  @override
+  String get tutorialSetWarmupTitle => 'Warm-up sets';
+
+  @override
+  String get tutorialSetWarmupSubtitle =>
+      'Prepare the muscle before the working weight';
+
+  @override
+  String get tutorialSetWarmupBadgeTitle => 'The circle marked W';
+
+  @override
+  String get tutorialSetWarmupBadgeBody =>
+      'Tap the set circle until it shows W. You can also use + Warmup sets to insert two lighter sets first. Completed warm-ups count toward volume. They do not count for rank or weekly sets.';
+
+  @override
+  String get tutorialSetDropsetTitle => 'Dropsets';
+
+  @override
+  String get tutorialSetDropsetSubtitle => 'Each weight drop is its own set';
+
+  @override
+  String get tutorialSetDropsetBadgeTitle => 'The circle marked D';
+
+  @override
+  String get tutorialSetDropsetBadgeBody =>
+      'Tap the circle until it shows D. Log each drop with the weight and reps you did. It counts toward volume. The app does not lower the weight for you.';
+
+  @override
+  String get tutorialSetFailureTitle => 'Failure sets';
+
+  @override
+  String get tutorialSetFailureSubtitle => 'When you cannot get another rep';
+
+  @override
+  String get tutorialSetFailureBadgeTitle => 'The circle marked F';
+
+  @override
+  String get tutorialSetFailureBadgeBody =>
+      'Tap the circle until it shows F, then mark the set done. It does not ask for reps in reserve: it is saved as 0. It counts toward volume, and recovery treats it as the hardest kind of set.';
 
   @override
   String get tutorialWorkoutDemoName => 'Practice workout';

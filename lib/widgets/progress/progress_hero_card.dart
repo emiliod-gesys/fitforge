@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_decorations.dart';
 import '../../core/utils/player_level.dart';
+import '../../core/utils/quantity_format.dart';
 import '../../core/utils/player_level_badge.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
@@ -72,7 +73,7 @@ class ProgressHeroCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        l10n.progressTotalXp(progress.totalXp),
+                        l10n.progressTotalXp(QuantityFormat.integer(progress.totalXp)),
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.72),
                           fontSize: 12,

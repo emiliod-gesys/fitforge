@@ -23,9 +23,11 @@ class SetLogTile extends StatefulWidget {
   final bool isSaving;
   final bool requestFocus;
   final void Function(WorkoutSet set) onChanged;
+  final ValueChanged<WorkoutSetType>? onSetTypeChanged;
   final VoidCallback? onDelete;
   final VoidCallback? onFocusHandled;
   final void Function(String message)? onValidationError;
+  final Key? setTypeAnchorKey;
 
   const SetLogTile({
     super.key,
@@ -41,9 +43,11 @@ class SetLogTile extends StatefulWidget {
     this.isSaving = false,
     this.requestFocus = false,
     required this.onChanged,
+    this.onSetTypeChanged,
     this.onDelete,
     this.onFocusHandled,
     this.onValidationError,
+    this.setTypeAnchorKey,
   });
 
   @override
@@ -282,6 +286,19 @@ class _SetLogTileState extends State<SetLogTile> {
     final rirLabel = widget.set.completed && widget.set.rir != null
         ? l10n.setRirCaption(RirWeightAdjustment.formatLabel(widget.set.rir!))
         : null;
+    final setType = widget.set.setType;
+    final typeColor = switch (setType) {
+      WorkoutSetType.warmup => AppColors.warning,
+      WorkoutSetType.dropset => const Color(0xFF9B6DFF),
+      WorkoutSetType.failure => AppColors.error,
+      WorkoutSetType.normal => context.accentColor,
+    };
+    final typeBadgeText = switch (setType) {
+      WorkoutSetType.warmup => 'W',
+      WorkoutSetType.dropset => 'D',
+      WorkoutSetType.failure => 'F',
+      WorkoutSetType.normal => '${widget.set.setNumber}',
+    };
 
     return Opacity(
       opacity: isDone ? 0.72 : 1,
@@ -294,32 +311,50 @@ class _SetLogTileState extends State<SetLogTile> {
               width: 36,
               child: Column(
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isDone
-                          ? context.accentColor.withValues(alpha: 0.2)
-                          : isActive
-                              ? AppColors.cardElevated
-                              : AppColors.card,
-                      border: Border.all(
-                        color: isDone || isActive ? context.accentColor : AppColors.border,
-                        width: isActive ? 2 : 1,
+                  GestureDetector(
+                    key: widget.setTypeAnchorKey,
+                    onTap: (!isDone && widget.onSetTypeChanged != null)
+                        ? () => widget.onSetTypeChanged!(setType.next())
+                        : null,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isDone
+                            ? typeColor.withValues(alpha: 0.2)
+                            : setType != WorkoutSetType.normal
+                                ? typeColor.withValues(alpha: 0.16)
+                                : (isActive
+                                    ? AppColors.cardElevated
+                                    : AppColors.card),
+                        border: Border.all(
+                          color: setType != WorkoutSetType.normal
+                              ? typeColor
+                              : (isDone || isActive
+                                  ? context.accentColor
+                                  : AppColors.border),
+                          width: isActive || setType != WorkoutSetType.normal
+                              ? 2
+                              : 1,
+                        ),
                       ),
-                    ),
-                    child: isDone
-                        ? Icon(Icons.check, size: 16, color: context.accentColor)
-                        : Text(
-                            '${widget.set.setNumber}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isActive ? AppColors.textPrimary : AppColors.textMuted,
+                      child: isDone && setType == WorkoutSetType.normal
+                          ? Icon(Icons.check, size: 16, color: context.accentColor)
+                          : Text(
+                              typeBadgeText,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: setType != WorkoutSetType.normal
+                                    ? typeColor
+                                    : (isActive
+                                        ? AppColors.textPrimary
+                                        : AppColors.textMuted),
+                              ),
                             ),
-                          ),
+                    ),
                   ),
                   if (!widget.isLast)
                     Container(

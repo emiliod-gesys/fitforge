@@ -10,6 +10,8 @@ import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../core/utils/unit_converter.dart';
+import '../../core/workout/smart_routine_builder.dart';
+import '../../core/workout/smart_routine_catalog.dart';
 import '../../data/avatar_catalog.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
@@ -500,6 +502,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               .read(runnerServiceProvider)
               .setRunnerMode(enabled: true, profile: profile);
         }
+        await _ensureDayOneStarterRoutine(profile);
       }
 
       ref.invalidate(profileProvider);
@@ -519,6 +522,50 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _ensureDayOneStarterRoutine(UserProfile profile) async {
+    try {
+      final existing = await ref.read(routineServiceProvider).getRoutines();
+      final userOwned = existing
+          .where((r) => !r.isHyroxSystem && !r.isRunnerSystem)
+          .toList();
+      if (userOwned.isNotEmpty) return;
+
+      final lang = _preferredLanguage;
+      final exerciseService = ref.read(exerciseServiceProvider);
+      final store = ref.read(exerciseTranslationStoreProvider);
+      await store.load();
+      final customRepo = ref.read(customExerciseRepositoryProvider);
+      await customRepo.loadAll();
+      exerciseService.configure(language: lang);
+      exerciseService.setTranslationStore(store);
+      exerciseService.setCustomExerciseRepository(customRepo);
+      final catalog = await exerciseService.fetchExercises();
+      if (catalog.isEmpty) return;
+
+      final goal = (profile.fitnessGoal ?? _fitnessGoal ?? '').toLowerCase();
+      final desiredIds = goal.contains('fuerza') || goal.contains('strength')
+          ? const ['pecho', 'dorsal', 'cuadriceps', 'hombro_frontal']
+          : const ['pecho', 'dorsal', 'cuadriceps', 'gluteo', 'hombro_lateral'];
+      final targets = SmartRoutineCatalog.targets
+          .where((t) => desiredIds.contains(t.id))
+          .toList();
+      if (targets.isEmpty) return;
+
+      final starter = SmartRoutineBuilder.build(
+        targets: targets,
+        catalog: catalog,
+        recent: const [],
+        languageCode: lang,
+        namePrefix: lang == 'en' ? 'Day 1 Full Body' : 'Día 1 Cuerpo Completo',
+      );
+      if (starter.exercises.isNotEmpty) {
+        await ref.read(routineServiceProvider).createRoutine(starter);
+      }
+    } catch (_) {
+      // Nunca interrumpir el cierre del onboarding si falla la creación opcional.
     }
   }
 

@@ -2064,7 +2064,7 @@ abstract class AppLocalizations {
   ///
   /// In es, this message translates to:
   /// **'{total} XP totales'**
-  String progressTotalXp(int total);
+  String progressTotalXp(String total);
 
   /// No description provided for @progressXpToNext.
   ///
@@ -9158,6 +9158,90 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Desliza la serie hacia la izquierda para eliminarla si te pasaste o no la vas a hacer.'**
   String get tutorialWorkoutSessionRemoveSetBody;
+
+  /// No description provided for @tutorialSetTypeStartTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Abre el entreno'**
+  String get tutorialSetTypeStartTitle;
+
+  /// No description provided for @tutorialSetTypeStartBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Desde aquí se lanza la sesión. Si no hay un entreno en curso, abrimos uno de práctica con una rutina tuya y lo cancelamos al terminar.'**
+  String get tutorialSetTypeStartBody;
+
+  /// No description provided for @tutorialSetWarmupTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Series de aproximación'**
+  String get tutorialSetWarmupTitle;
+
+  /// No description provided for @tutorialSetWarmupSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Prepara el músculo antes del peso de trabajo'**
+  String get tutorialSetWarmupSubtitle;
+
+  /// No description provided for @tutorialSetWarmupBadgeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El círculo con W'**
+  String get tutorialSetWarmupBadgeTitle;
+
+  /// No description provided for @tutorialSetWarmupBadgeBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca el círculo de la serie hasta que muestre W. También puedes usar + Series de aproximación para insertar dos series más ligeras delante. Si las marcas hechas, entran al volumen. No cuentan para el rango ni para las series de la semana.'**
+  String get tutorialSetWarmupBadgeBody;
+
+  /// No description provided for @tutorialSetDropsetTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Dropsets'**
+  String get tutorialSetDropsetTitle;
+
+  /// No description provided for @tutorialSetDropsetSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Cada bajada de peso va en su propia serie'**
+  String get tutorialSetDropsetSubtitle;
+
+  /// No description provided for @tutorialSetDropsetBadgeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El círculo con D'**
+  String get tutorialSetDropsetBadgeTitle;
+
+  /// No description provided for @tutorialSetDropsetBadgeBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca el círculo hasta que muestre D. Anota cada bajada con el peso y las repeticiones que hiciste. Cuenta en el volumen. La app no baja el peso sola.'**
+  String get tutorialSetDropsetBadgeBody;
+
+  /// No description provided for @tutorialSetFailureTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Series al fallo'**
+  String get tutorialSetFailureTitle;
+
+  /// No description provided for @tutorialSetFailureSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuando no sale ni una repetición más'**
+  String get tutorialSetFailureSubtitle;
+
+  /// No description provided for @tutorialSetFailureBadgeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El círculo con F'**
+  String get tutorialSetFailureBadgeTitle;
+
+  /// No description provided for @tutorialSetFailureBadgeBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca el círculo hasta que muestre F y márcala hecha. No pide repeticiones en reserva: queda en 0. Cuenta en el volumen y la recuperación la trata como la serie más exigente.'**
+  String get tutorialSetFailureBadgeBody;
 
   /// No description provided for @tutorialWorkoutDemoName.
   ///

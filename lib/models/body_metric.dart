@@ -1,4 +1,4 @@
-enum BodyMetricKind { mass, percent, score, kcal, years }
+enum BodyMetricKind { mass, percent, score, kcal, years, length }
 
 class BodyMetricDefinition {
   final String key;
@@ -20,11 +20,13 @@ class BodyMetricDefinition {
       case BodyMetricKind.percent:
         return '%';
       case BodyMetricKind.score:
-        return key == 'bmi' ? '' : '';
+        return '';
       case BodyMetricKind.kcal:
         return 'kcal';
       case BodyMetricKind.years:
         return yearsLabel;
+      case BodyMetricKind.length:
+        return unitSystem == 'lb' ? 'in' : 'cm';
     }
   }
 
@@ -43,6 +45,11 @@ class BodyMetricDefinition {
       kind: BodyMetricKind.kcal,
       isComputed: true,
     ),
+    BodyMetricDefinition(key: 'waist', label: 'Cintura', kind: BodyMetricKind.length),
+    BodyMetricDefinition(key: 'chest', label: 'Pecho', kind: BodyMetricKind.length),
+    BodyMetricDefinition(key: 'arm', label: 'Brazo', kind: BodyMetricKind.length),
+    BodyMetricDefinition(key: 'hips', label: 'Cadera', kind: BodyMetricKind.length),
+    BodyMetricDefinition(key: 'thigh', label: 'Muslo', kind: BodyMetricKind.length),
   ];
 
   static BodyMetricDefinition? forKey(String key) {

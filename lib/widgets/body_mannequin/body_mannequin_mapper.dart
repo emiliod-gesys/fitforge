@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_body_heatmap/flutter_body_heatmap.dart';
 
-/// Convierte % de recuperación de FitForge a intensidad del mapa muscular.
+/// Convierte % de recuperación o intensidades directas (rangos Symmetry) al mapa muscular.
 abstract final class BodyMannequinMapper {
   static const _recoveryThreshold = 88.0;
 
@@ -18,6 +17,9 @@ abstract final class BodyMannequinMapper {
       Muscle.adductors,
       Muscle.tibialis,
     ],
+    'Cuádriceps': [Muscle.quadriceps],
+    'Femorales': [Muscle.hamstring],
+    'Gemelos': [Muscle.calves, Muscle.tibialis],
     'Glúteos': [Muscle.gluteal],
     'Abdominales': [Muscle.abs, Muscle.obliques],
     'Antebrazos': [Muscle.forearm],
@@ -35,6 +37,35 @@ abstract final class BodyMannequinMapper {
 
       if (focusGroup != null) {
         intensity = group == focusGroup ? intensity.clamp(0.45, 1.0) : intensity * 0.2;
+      }
+      if (intensity <= 0) return;
+
+      final muscles = _groupToMuscles[group];
+      if (muscles == null) return;
+
+      for (final muscle in muscles) {
+        final existing = data[muscle]?.intensity ?? 0;
+        if (intensity > existing) {
+          data[muscle] = MuscleData(intensity: intensity);
+        }
+      }
+    });
+
+    return data;
+  }
+
+  /// Convierte intensidades directas `0..1` (por ejemplo, liga de fuerza por músculo).
+  static Map<Muscle, MuscleData> fromDirectIntensities(
+    Map<String, double> intensities, {
+    String? focusGroup,
+  }) {
+    final data = <Muscle, MuscleData>{};
+
+    intensities.forEach((group, raw) {
+      var intensity = raw.clamp(0.0, 1.0);
+      if (intensity <= 0 && focusGroup != group) return;
+      if (focusGroup != null) {
+        intensity = group == focusGroup ? intensity.clamp(0.55, 1.0) : intensity * 0.22;
       }
       if (intensity <= 0) return;
 

@@ -10,9 +10,10 @@ import '../../l10n/l10n_extensions.dart';
 import '../../models/routine.dart';
 import '../../models/workout.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/ff/ff_animated_appear.dart';
 import '../../widgets/fitforge_loading_indicator.dart';
 import '../../widgets/muscle_recovery_map.dart';
-import '../../widgets/train/suggested_workout_card.dart';
+import '../../widgets/train/today_command_card.dart';
 import '../../widgets/train/train_hero_card.dart';
 import '../../widgets/train/train_start_sheet.dart';
 import '../../widgets/workout_tile.dart';
@@ -45,10 +46,22 @@ class WorkoutTodayTab extends ConsumerWidget {
       ref.invalidate(completedWorkoutDatesProvider);
       ref.invalidate(workoutWeeklyStatsProvider);
       ref.invalidate(routinesProvider);
+      ref.invalidate(dailyNutritionProvider);
+      ref.invalidate(waterEntriesProvider);
     }
 
     final bottomPad = MediaQuery.paddingOf(context).bottom;
     final routinesReady = routinesAsync.hasValue || routinesAsync.hasError;
+    final currentRoutines = routinesAsync.valueOrNull ?? const <Routine>[];
+    final currentRecent = recentAsync.valueOrNull ?? const <Workout>[];
+    final currentRecovery =
+        recoveryAsync.valueOrNull ?? fullMuscleRecoveryMap();
+    final activeSuggestion = TrainSuggestionResolver.resolve(
+      routines: currentRoutines,
+      recentWorkouts: currentRecent,
+      recovery: currentRecovery,
+      catalog: catalog,
+    );
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -78,6 +91,24 @@ class WorkoutTodayTab extends ConsumerWidget {
               onStartWorkout: () => showTrainStartSheet(context, ref),
             ),
           ),
+          if (online) ...[
+            const SizedBox(height: 16),
+            FfAnimatedAppear(
+              index: 1,
+              child: TodayCommandCard(
+                suggestedRoutine: activeAsync.valueOrNull == null
+                    ? activeSuggestion?.routine
+                    : null,
+                onStartSuggested: activeSuggestion == null
+                    ? null
+                    : () => startWorkoutFromRoutine(
+                          context,
+                          ref,
+                          activeSuggestion.routine,
+                        ),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           recoveryAsync.when(
             data: (recovery) => MuscleRecoveryMap(
@@ -92,33 +123,6 @@ class WorkoutTodayTab extends ConsumerWidget {
             error: (_, __) => const SizedBox.shrink(),
           ),
           const SizedBox(height: 20),
-          routinesAsync.when(
-            data: (routines) {
-              final recent = recentAsync.valueOrNull ?? const <Workout>[];
-              final recovery = recoveryAsync.valueOrNull ?? fullMuscleRecoveryMap();
-              final suggestion = TrainSuggestionResolver.resolve(
-                routines: routines,
-                recentWorkouts: recent,
-                recovery: recovery,
-                catalog: catalog,
-              );
-              if (suggestion == null || activeAsync.valueOrNull != null) {
-                return const SizedBox.shrink();
-              }
-              return Column(
-                children: [
-                  SuggestedWorkoutCard(
-                    routine: suggestion.routine,
-                    reason: suggestion.reason,
-                    onStart: () => startWorkoutFromRoutine(context, ref, suggestion.routine),
-                  ),
-                  const SizedBox(height: 20),
-                ],
-              );
-            },
-            loading: () => const SizedBox.shrink(),
-            error: (_, __) => const SizedBox.shrink(),
-          ),
           Text(l10n.trainRecentWorkouts, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           recentAsync.when(

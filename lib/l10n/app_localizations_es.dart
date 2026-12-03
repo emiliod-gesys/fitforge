@@ -1106,7 +1106,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get progressMyTrainerLabel => 'Tu entrenador personal';
 
   @override
-  String progressTotalXp(int total) {
+  String progressTotalXp(String total) {
     return '$total XP totales';
   }
 
@@ -5401,6 +5401,55 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get tutorialWorkoutSessionRemoveSetBody =>
       'Desliza la serie hacia la izquierda para eliminarla si te pasaste o no la vas a hacer.';
+
+  @override
+  String get tutorialSetTypeStartTitle => 'Abre el entreno';
+
+  @override
+  String get tutorialSetTypeStartBody =>
+      'Desde aquí se lanza la sesión. Si no hay un entreno en curso, abrimos uno de práctica con una rutina tuya y lo cancelamos al terminar.';
+
+  @override
+  String get tutorialSetWarmupTitle => 'Series de aproximación';
+
+  @override
+  String get tutorialSetWarmupSubtitle =>
+      'Prepara el músculo antes del peso de trabajo';
+
+  @override
+  String get tutorialSetWarmupBadgeTitle => 'El círculo con W';
+
+  @override
+  String get tutorialSetWarmupBadgeBody =>
+      'Toca el círculo de la serie hasta que muestre W. También puedes usar + Series de aproximación para insertar dos series más ligeras delante. Si las marcas hechas, entran al volumen. No cuentan para el rango ni para las series de la semana.';
+
+  @override
+  String get tutorialSetDropsetTitle => 'Dropsets';
+
+  @override
+  String get tutorialSetDropsetSubtitle =>
+      'Cada bajada de peso va en su propia serie';
+
+  @override
+  String get tutorialSetDropsetBadgeTitle => 'El círculo con D';
+
+  @override
+  String get tutorialSetDropsetBadgeBody =>
+      'Toca el círculo hasta que muestre D. Anota cada bajada con el peso y las repeticiones que hiciste. Cuenta en el volumen. La app no baja el peso sola.';
+
+  @override
+  String get tutorialSetFailureTitle => 'Series al fallo';
+
+  @override
+  String get tutorialSetFailureSubtitle =>
+      'Cuando no sale ni una repetición más';
+
+  @override
+  String get tutorialSetFailureBadgeTitle => 'El círculo con F';
+
+  @override
+  String get tutorialSetFailureBadgeBody =>
+      'Toca el círculo hasta que muestre F y márcala hecha. No pide repeticiones en reserva: queda en 0. Cuenta en el volumen y la recuperación la trata como la serie más exigente.';
 
   @override
   String get tutorialWorkoutDemoName => 'Entreno de práctica';

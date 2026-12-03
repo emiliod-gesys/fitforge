@@ -36,20 +36,20 @@ String planOfferName(AppLocalizations l10n, SubscriptionTier tier) {
   };
 }
 
-String planOfferPrice(AppLocalizations l10n, SubscriptionTier tier) {
-  return switch (tier) {
-    SubscriptionTier.free => l10n.onboardingPlanFreePrice,
-    SubscriptionTier.gymrat => BillingProducts.gymratMonthlyPrice,
-    SubscriptionTier.gymratPro => BillingProducts.gymratProMonthlyPrice,
-  };
+String planOfferPrice(
+  AppLocalizations l10n,
+  SubscriptionTier tier, {
+  BillingCycle cycle = BillingCycle.monthly,
+}) {
+  if (tier == SubscriptionTier.free) return l10n.onboardingPlanFreePrice;
+  return BillingProducts.priceLabelFor(tier, cycle: cycle);
 }
 
-String? planOfferCompareAt(SubscriptionTier tier) {
-  return switch (tier) {
-    SubscriptionTier.free => null,
-    SubscriptionTier.gymrat => BillingProducts.gymratCompareAtPrice,
-    SubscriptionTier.gymratPro => BillingProducts.gymratProCompareAtPrice,
-  };
+String? planOfferCompareAt(
+  SubscriptionTier tier, {
+  BillingCycle cycle = BillingCycle.monthly,
+}) {
+  return BillingProducts.compareAtFor(tier, cycle: cycle);
 }
 
 class PlanOfferCard extends StatelessWidget {

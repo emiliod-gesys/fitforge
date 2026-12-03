@@ -13,6 +13,7 @@ import '../../screens/auth/reset_password_screen.dart';
 import '../../screens/exercises/exercise_detail_screen.dart';
 import '../../screens/home/home_screen.dart';
 import '../../screens/profile/api_keys_screen.dart';
+import '../../screens/profile/import_workout_csv_screen.dart';
 import '../../screens/profile/profile_screen.dart';
 import '../../screens/progress/progress_screen.dart';
 import '../../screens/routines/routine_editor_screen.dart';
@@ -24,6 +25,7 @@ import '../../core/router/food_route_extra.dart';
 import '../../screens/food/food_screen.dart';
 import '../../screens/food/food_add_screen.dart';
 import '../../screens/food/food_detail_screen.dart';
+import '../../screens/food/meal_planner_screen.dart';
 import '../../models/routine.dart';
 import '../../models/workout_summary.dart';
 import '../../models/food_entry.dart';
@@ -219,6 +221,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const WorkoutHistoryScreen(),
       ),
       GoRoute(
+        path: '/profile/import-csv',
+        builder: (_, __) => const ImportWorkoutCsvScreen(),
+      ),
+      GoRoute(
         path: '/routines/new',
         builder: (_, state) {
           final extra = state.extra;
@@ -265,6 +271,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/api-keys',
         builder: (_, __) => const ApiKeysScreen(),
+      ),
+      GoRoute(
+        path: '/food/planner',
+        builder: (_, __) => const MealPlannerScreen(),
       ),
       GoRoute(
         path: '/food/add',

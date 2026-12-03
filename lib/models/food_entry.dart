@@ -63,6 +63,9 @@ class FoodEntry {
   final double carbsG;
   final double fatG;
   final double fiberG;
+  final double? sugarG;
+  final double? sodiumMg;
+  final double? saturatedFatG;
   final String? servingDescription;
   final FoodEntrySource source;
   final String? notes;
@@ -79,6 +82,9 @@ class FoodEntry {
     required this.carbsG,
     required this.fatG,
     this.fiberG = 0,
+    this.sugarG,
+    this.sodiumMg,
+    this.saturatedFatG,
     this.servingDescription,
     this.source = FoodEntrySource.manual,
     this.notes,
@@ -97,6 +103,9 @@ class FoodEntry {
       carbsG: (json['carbs_g'] as num?)?.toDouble() ?? 0,
       fatG: (json['fat_g'] as num?)?.toDouble() ?? 0,
       fiberG: (json['fiber_g'] as num?)?.toDouble() ?? 0,
+      sugarG: (json['sugar_g'] as num?)?.toDouble(),
+      sodiumMg: (json['sodium_mg'] as num?)?.toDouble(),
+      saturatedFatG: (json['saturated_fat_g'] as num?)?.toDouble(),
       servingDescription: json['serving_description'] as String?,
       source: FoodEntrySource.fromJson(json['source'] as String?),
       notes: json['notes'] as String?,
@@ -112,6 +121,9 @@ class FoodEntry {
         'carbs_g': carbsG,
         'fat_g': fatG,
         'fiber_g': fiberG,
+        if (sugarG != null) 'sugar_g': sugarG,
+        if (sodiumMg != null) 'sodium_mg': sodiumMg,
+        if (saturatedFatG != null) 'saturated_fat_g': saturatedFatG,
         if (servingDescription != null) 'serving_description': servingDescription,
         'source': source.toJson(),
         if (notes != null) 'notes': notes,
@@ -220,6 +232,9 @@ class FoodNutritionEstimate {
   final double carbsG;
   final double fatG;
   final double fiberG;
+  final double? sugarG;
+  final double? sodiumMg;
+  final double? saturatedFatG;
   final String? servingDescription;
   final String? brand;
   final List<String> ingredients;
@@ -235,6 +250,9 @@ class FoodNutritionEstimate {
     required this.carbsG,
     required this.fatG,
     this.fiberG = 0,
+    this.sugarG,
+    this.sodiumMg,
+    this.saturatedFatG,
     this.servingDescription,
     this.brand,
     this.ingredients = const [],
@@ -256,6 +274,9 @@ class FoodNutritionEstimate {
       carbsG: entry.carbsG,
       fatG: entry.fatG,
       fiberG: entry.fiberG,
+      sugarG: entry.sugarG,
+      sodiumMg: entry.sodiumMg,
+      saturatedFatG: entry.saturatedFatG,
       servingDescription: entry.servingDescription,
       ingredients: const [],
       ingredientPortions: const [],
@@ -275,6 +296,9 @@ class FoodNutritionEstimate {
       carbsG: carbsG * factor,
       fatG: fatG * factor,
       fiberG: fiberG * factor,
+      sugarG: sugarG != null ? sugarG! * factor : null,
+      sodiumMg: sodiumMg != null ? sodiumMg! * factor : null,
+      saturatedFatG: saturatedFatG != null ? saturatedFatG! * factor : null,
       servingDescription: FoodServingParser.formatAmount(amount, amountUnit),
       ingredients: ingredients,
       ingredientPortions: ingredientPortions
@@ -285,6 +309,68 @@ class FoodNutritionEstimate {
     );
   }
 
+  /// Ajusta los gramos de un ingrediente individual y recalcula el plato proporcionalmente.
+  FoodNutritionEstimate withAdjustedIngredientGrams(int index, double deltaGrams) {
+    if (index < 0 || index >= ingredientPortions.length) return this;
+    final oldTotal = ingredientPortions.fold<double>(0, (s, p) => s + p.gramsG);
+    if (oldTotal <= 0) return this;
+
+    final updatedPortions = List<FoodIngredientPortion>.from(ingredientPortions);
+    final current = updatedPortions[index];
+    final nextGrams = (current.gramsG + deltaGrams).clamp(5.0, 2000.0);
+    updatedPortions[index] = FoodIngredientPortion(
+      name: current.name,
+      gramsG: nextGrams,
+    );
+
+    final newTotal = updatedPortions.fold<double>(0, (s, p) => s + p.gramsG);
+    final factor = newTotal / oldTotal;
+    return copyWith(
+      caloriesKcal: (caloriesKcal * factor).round(),
+      proteinG: proteinG * factor,
+      carbsG: carbsG * factor,
+      fatG: fatG * factor,
+      fiberG: fiberG * factor,
+      sugarG: sugarG != null ? sugarG! * factor : null,
+      sodiumMg: sodiumMg != null ? sodiumMg! * factor : null,
+      saturatedFatG: saturatedFatG != null ? saturatedFatG! * factor : null,
+      ingredientPortions: updatedPortions,
+      ingredients: updatedPortions.map((p) => p.name).toList(),
+      referenceAmount: newTotal,
+      servingDescription: FoodServingParser.formatAmount(newTotal, amountUnit),
+    );
+  }
+
+  /// Elimina un ingrediente del desglose y descuenta su peso proporcional.
+  FoodNutritionEstimate withRemovedIngredientAt(int index) {
+    if (index < 0 ||
+        index >= ingredientPortions.length ||
+        ingredientPortions.length <= 1) {
+      return this;
+    }
+    final oldTotal = ingredientPortions.fold<double>(0, (s, p) => s + p.gramsG);
+    if (oldTotal <= 0) return this;
+
+    final updatedPortions = List<FoodIngredientPortion>.from(ingredientPortions)
+      ..removeAt(index);
+    final newTotal = updatedPortions.fold<double>(0, (s, p) => s + p.gramsG);
+    final factor = (newTotal / oldTotal).clamp(0.05, 1.0);
+    return copyWith(
+      caloriesKcal: (caloriesKcal * factor).round(),
+      proteinG: proteinG * factor,
+      carbsG: carbsG * factor,
+      fatG: fatG * factor,
+      fiberG: fiberG * factor,
+      sugarG: sugarG != null ? sugarG! * factor : null,
+      sodiumMg: sodiumMg != null ? sodiumMg! * factor : null,
+      saturatedFatG: saturatedFatG != null ? saturatedFatG! * factor : null,
+      ingredientPortions: updatedPortions,
+      ingredients: updatedPortions.map((p) => p.name).toList(),
+      referenceAmount: newTotal,
+      servingDescription: FoodServingParser.formatAmount(newTotal, amountUnit),
+    );
+  }
+
   FoodNutritionEstimate copyWith({
     String? name,
     int? caloriesKcal,
@@ -292,6 +378,9 @@ class FoodNutritionEstimate {
     double? carbsG,
     double? fatG,
     double? fiberG,
+    double? sugarG,
+    double? sodiumMg,
+    double? saturatedFatG,
     String? servingDescription,
     String? brand,
     List<String>? ingredients,
@@ -306,6 +395,9 @@ class FoodNutritionEstimate {
       carbsG: carbsG ?? this.carbsG,
       fatG: fatG ?? this.fatG,
       fiberG: fiberG ?? this.fiberG,
+      sugarG: sugarG ?? this.sugarG,
+      sodiumMg: sodiumMg ?? this.sodiumMg,
+      saturatedFatG: saturatedFatG ?? this.saturatedFatG,
       servingDescription: servingDescription ?? this.servingDescription,
       brand: brand ?? this.brand,
       ingredients: ingredients ?? this.ingredients,

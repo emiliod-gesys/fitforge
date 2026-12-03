@@ -36,8 +36,21 @@ class ProgressBodySnapshot extends StatelessWidget {
   Widget build(BuildContext context) {
     final weight = _latest('weight');
     final bodyFat = _latest('body_fat');
+    final lengthUnit = unitSystem == 'lb' ? 'in' : 'cm';
+    final isEn = l10n.localeName.startsWith('en');
+    final perimeters = <({String label, BodyMeasurement m})>[
+      for (final item in [
+        (key: 'waist', es: 'Cintura', en: 'Waist'),
+        (key: 'chest', es: 'Pecho', en: 'Chest'),
+        (key: 'arm', es: 'Brazo', en: 'Arm'),
+        (key: 'hips', es: 'Cadera', en: 'Hips'),
+        (key: 'thigh', es: 'Muslo', en: 'Thigh'),
+      ])
+        if (_latest(item.key) != null)
+          (label: isEn ? item.en : item.es, m: _latest(item.key)!),
+    ];
 
-    if (weight == null && bodyFat == null) {
+    if (weight == null && bodyFat == null && perimeters.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -56,27 +69,52 @@ class ProgressBodySnapshot extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              if (weight != null)
-                Expanded(
-                  child: _MetricTile(
-                    icon: Icons.monitor_weight_outlined,
-                    label: l10n.metricWeight,
-                    value: _formatWeight(weight),
+          if (weight != null || bodyFat != null)
+            Row(
+              children: [
+                if (weight != null)
+                  Expanded(
+                    child: _MetricTile(
+                      icon: Icons.monitor_weight_outlined,
+                      label: l10n.metricWeight,
+                      value: _formatWeight(weight),
+                    ),
                   ),
-                ),
-              if (weight != null && bodyFat != null) const SizedBox(width: 10),
-              if (bodyFat != null)
-                Expanded(
-                  child: _MetricTile(
-                    icon: Icons.pie_chart_outline,
-                    label: l10n.metricBodyFat,
-                    value: '${bodyFat.value.toStringAsFixed(1)}%',
+                if (weight != null && bodyFat != null) const SizedBox(width: 10),
+                if (bodyFat != null)
+                  Expanded(
+                    child: _MetricTile(
+                      icon: Icons.pie_chart_outline,
+                      label: l10n.metricBodyFat,
+                      value: '${bodyFat.value.toStringAsFixed(1)}%',
+                    ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          if (perimeters.isNotEmpty) ...[
+            if (weight != null || bodyFat != null) const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final p in perimeters)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardElevated,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${p.label}: ${p.m.value.toStringAsFixed(1)} $lengthUnit',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

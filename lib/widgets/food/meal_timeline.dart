@@ -43,7 +43,7 @@ class MealTimeline extends StatelessWidget {
             mealType: _meals[i].$1,
             icon: _meals[i].$2,
             title: _mealTitle(_meals[i].$1),
-            eatenKcal: summary.eatenForMeal(_meals[i].$1).caloriesKcal,
+            eaten: summary.eatenForMeal(_meals[i].$1),
             entries: summary.entriesByMeal[_meals[i].$1] ?? const [],
             isLast: i == _meals.length - 1,
             emptyLabel: l10n.foodTimelineEmpty,
@@ -60,7 +60,7 @@ class _MealTimelineNode extends StatelessWidget {
   final MealType mealType;
   final IconData icon;
   final String title;
-  final int eatenKcal;
+  final MacroTotals eaten;
   final List<FoodEntry> entries;
   final bool isLast;
   final String emptyLabel;
@@ -71,7 +71,7 @@ class _MealTimelineNode extends StatelessWidget {
     required this.mealType,
     required this.icon,
     required this.title,
-    required this.eatenKcal,
+    required this.eaten,
     required this.entries,
     required this.isLast,
     required this.emptyLabel,
@@ -96,7 +96,7 @@ class _MealTimelineNode extends StatelessWidget {
                     color: AppColors.cardElevated,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: eatenKcal > 0
+                      color: eaten.caloriesKcal > 0
                           ? context.accentColor.withValues(alpha: 0.6)
                           : AppColors.border,
                     ),
@@ -138,9 +138,11 @@ class _MealTimelineNode extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              QuantityFormat.kcal(eatenKcal),
+                              '${QuantityFormat.kcal(eaten.caloriesKcal)} · P ${eaten.proteinG.round()}g',
                               style: TextStyle(
-                                color: eatenKcal > 0 ? context.accentColor : AppColors.textMuted,
+                                color: eaten.caloriesKcal > 0
+                                    ? context.accentColor
+                                    : AppColors.textMuted,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),

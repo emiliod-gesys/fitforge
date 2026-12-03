@@ -318,6 +318,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: AppTokens.space12),
                   FfHubTile(
+                    icon: Icons.upload_file_outlined,
+                    title: Localizations.localeOf(context).languageCode == 'en'
+                        ? 'Import Hevy / Strong CSV'
+                        : 'Importar desde Hevy o Strong',
+                    subtitle: Localizations.localeOf(context).languageCode == 'en'
+                        ? 'Bring your historical workouts, PRs & streaks'
+                        : 'Trae tus entrenos anteriores, PRs y calendario',
+                    onTap: () => context.push('/profile/import-csv'),
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                  FfHubTile(
                     icon: Icons.cloud_download_outlined,
                     title: l10n.offlineDownloadExercisesTitle,
                     subtitle: l10n.profileHubOfflineSubtitle,
@@ -1039,7 +1050,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final l10n = context.l10n;
     final tutorial = ref.watch(tutorialControllerProvider);
     final done = tutorial.isCompleted(tour.id);
-    final needsRoutine = tour.id == TutorialCatalog.workoutSession;
+    final needsRoutine = TutorialCatalog.opensPracticeWorkout(tour.id);
     final routinesAsync = needsRoutine ? ref.watch(routinesProvider) : null;
     final hasRoutine = routinesAsync?.maybeWhen(
       data: (routines) => firstWorkoutTutorialRoutine(routines) != null,

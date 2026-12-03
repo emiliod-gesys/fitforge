@@ -52,7 +52,9 @@ abstract final class WorkoutValidator {
   static const maxDurationMinutesReject = 8 * 60;
 
   static const maxVolumeKgReject = 80000.0;
-  static const maxVolumeKgSuspicious = 30000.0;
+  // Un día de pierna con prensa supera 30 000 kg sin ser fraude.
+  static const maxVolumeKgSuspicious = 60000.0;
+  static const shortSessionHighVolumeKg = 7500.0;
   static const maxVolumePerMinuteReject = 2000.0;
   static const maxVolumePerMinuteSuspicious = 800.0;
 
@@ -111,7 +113,7 @@ abstract final class WorkoutValidator {
     } else if (duration > maxDurationMinutesReject) {
       reject('duration_too_long');
     } else if (duration < minDurationMinutesSuspicious &&
-        totalVolumeKg > maxVolumeKgSuspicious * 0.25) {
+        totalVolumeKg > shortSessionHighVolumeKg) {
       flag('duration_short_high_volume');
     }
 

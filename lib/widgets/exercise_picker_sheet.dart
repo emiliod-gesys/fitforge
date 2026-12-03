@@ -6,6 +6,7 @@ import '../core/theme/app_colors.dart';
 import '../core/utils/exercise_picker_merge.dart';
 import '../core/utils/exercise_smart_search.dart';
 import '../core/utils/muscle_inference.dart';
+import '../core/workout/gym_equipment_profile.dart';
 import '../l10n/l10n_extensions.dart';
 import '../models/exercise.dart';
 import '../providers/app_providers.dart';
@@ -42,6 +43,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
   String _smartQuery = '';
   String? _muscleFilter;
   ExercisePickerFilter _filter = ExercisePickerFilter.all;
+  QuickEquipmentFilter _equipmentFilter = QuickEquipmentFilter.all;
 
   @override
   void dispose() {
@@ -85,7 +87,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
     final merged = mergeBundledAndCloudExercises(
       bundled: filteredBundled,
       cloud: filteredCloud,
-    );
+    ).where((ex) => smartActive || _equipmentFilter.matches(ex)).toList();
     if (smartActive) return ExerciseSmartSearch.rank(merged, smartIntent);
     return sortPickerExercises(
       exercises: merged,
@@ -198,6 +200,26 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                 error: cloudState.error,
               ),
               const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final eq in QuickEquipmentFilter.values)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(
+                            eq.label(Localizations.localeOf(context).languageCode),
+                          ),
+                          selected: _equipmentFilter == eq,
+                          onSelected: (_) =>
+                              setState(() => _equipmentFilter = eq),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(

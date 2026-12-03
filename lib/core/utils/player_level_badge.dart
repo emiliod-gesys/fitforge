@@ -20,14 +20,19 @@ abstract final class PlayerLevelBadge {
   ];
 
   static String? assetForLevel(int level) {
-    final safeLevel = level.clamp(1, PlayerLevelCalculator.maxLevel);
-    for (final tier in _tiers) {
-      if (safeLevel >= tier.minLevel && safeLevel <= tier.maxLevel) {
-        return tier.assetPath;
-      }
-    }
-    return null;
+    return describeTier(tierIndexForLevel(level))?.assetPath;
   }
+
+  /// Emblema 1–10, el mismo de nivel, hitos y rangos musculares.
+  static ({int minLevel, int maxLevel, String assetPath})? describeTier(int tierIndex) {
+    if (tierIndex < 1 || tierIndex > _tiers.length) return null;
+    final tier = _tiers[tierIndex - 1];
+    return (minLevel: tier.minLevel, maxLevel: tier.maxLevel, assetPath: tier.assetPath);
+  }
+
+  static String? assetForTierIndex(int tierIndex) => describeTier(tierIndex)?.assetPath;
+
+  static int get tierCount => _tiers.length;
 
   /// Índice de emblema (1–10) según el nivel del jugador.
   static int tierIndexForLevel(int level) {

@@ -55,6 +55,7 @@ class PlanOfferBody extends ConsumerStatefulWidget {
 class _PlanOfferBodyState extends ConsumerState<PlanOfferBody> {
   SubscriptionTier? _knownTier;
   SubscriptionTier _selected = SubscriptionTier.gymratPro;
+  BillingCycle _cycle = BillingCycle.monthly;
   bool _busy = false;
   bool _revealed = false;
   bool _revealScheduled = false;
@@ -142,7 +143,7 @@ class _PlanOfferBodyState extends ConsumerState<PlanOfferBody> {
     }
 
     try {
-      final result = await billing.purchase(tier);
+      final result = await billing.purchase(tier, cycle: _cycle);
       container.invalidate(profileProvider);
       final message = _messageFor(l10n, result);
       if (message != null) {
@@ -281,6 +282,43 @@ class _PlanOfferBodyState extends ConsumerState<PlanOfferBody> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _BillingCyclePill(
+                          label: Localizations.localeOf(context).languageCode == 'en'
+                              ? 'Monthly'
+                              : 'Mensual',
+                          selected: _cycle == BillingCycle.monthly,
+                          accent: accent,
+                          onTap: _busy
+                              ? null
+                              : () => setState(() => _cycle = BillingCycle.monthly),
+                        ),
+                      ),
+                      Expanded(
+                        child: _BillingCyclePill(
+                          label: Localizations.localeOf(context).languageCode == 'en'
+                              ? 'Annual · Save 33%'
+                              : 'Anual · Ahorra 33%',
+                          selected: _cycle == BillingCycle.annual,
+                          accent: accent,
+                          onTap: _busy
+                              ? null
+                              : () => setState(() => _cycle = BillingCycle.annual),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 16),
                 for (final tier in SubscriptionTier.values) ...[
                   KeyedSubtree(
@@ -291,9 +329,14 @@ class _PlanOfferBodyState extends ConsumerState<PlanOfferBody> {
                       onTap:
                           _busy ? null : () => setState(() => _selected = tier),
                       name: planOfferName(l10n, tier),
-                      price: planOfferPrice(l10n, tier),
-                      period: l10n.onboardingPlanPerMonth,
-                      originalPrice: planOfferCompareAt(tier),
+                      price: planOfferPrice(l10n, tier, cycle: _cycle),
+                      period: tier == SubscriptionTier.free ||
+                              _cycle == BillingCycle.monthly
+                          ? l10n.onboardingPlanPerMonth
+                          : (Localizations.localeOf(context).languageCode == 'en'
+                              ? '/ year'
+                              : '/ año'),
+                      originalPrice: planOfferCompareAt(tier, cycle: _cycle),
                       badge: tier == current
                           ? l10n.planUpgradeCurrentBadge
                           : switch (tier) {
@@ -386,6 +429,48 @@ class _PlanOfferBodyState extends ConsumerState<PlanOfferBody> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _BillingCyclePill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback? onTap;
+
+  const _BillingCyclePill({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? accent.withValues(alpha: 0.2) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: selected
+              ? Border.all(color: accent.withValues(alpha: 0.7))
+              : null,
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? AppColors.textPrimary : AppColors.textMuted,
+          ),
+        ),
+      ),
     );
   }
 }

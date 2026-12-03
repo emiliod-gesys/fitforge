@@ -52,6 +52,19 @@ abstract final class TutorialCatalog {
   static const supersets = 'supersets';
   static const foodLog = 'foodLog';
   static const workoutSession = 'workoutSession';
+  static const setWarmup = 'setWarmup';
+  static const setDropset = 'setDropset';
+  static const setFailure = 'setFailure';
+
+  static const practiceWorkoutTourIds = {
+    workoutSession,
+    setWarmup,
+    setDropset,
+    setFailure,
+  };
+
+  static bool opensPracticeWorkout(String? tourId) =>
+      tourId != null && practiceWorkoutTourIds.contains(tourId);
 
   static final List<TutorialTour> all = [
     TutorialTour(
@@ -339,7 +352,64 @@ abstract final class TutorialCatalog {
         ),
       ],
     ),
+    _setTypeTour(
+      id: setWarmup,
+      icon: Icons.whatshot_outlined,
+      title: (l10n) => l10n.tutorialSetWarmupTitle,
+      subtitle: (l10n) => l10n.tutorialSetWarmupSubtitle,
+      badgeTitle: (l10n) => l10n.tutorialSetWarmupBadgeTitle,
+      badgeBody: (l10n) => l10n.tutorialSetWarmupBadgeBody,
+    ),
+    _setTypeTour(
+      id: setDropset,
+      icon: Icons.trending_down_rounded,
+      title: (l10n) => l10n.tutorialSetDropsetTitle,
+      subtitle: (l10n) => l10n.tutorialSetDropsetSubtitle,
+      badgeTitle: (l10n) => l10n.tutorialSetDropsetBadgeTitle,
+      badgeBody: (l10n) => l10n.tutorialSetDropsetBadgeBody,
+    ),
+    _setTypeTour(
+      id: setFailure,
+      icon: Icons.bolt_outlined,
+      title: (l10n) => l10n.tutorialSetFailureTitle,
+      subtitle: (l10n) => l10n.tutorialSetFailureSubtitle,
+      badgeTitle: (l10n) => l10n.tutorialSetFailureBadgeTitle,
+      badgeBody: (l10n) => l10n.tutorialSetFailureBadgeBody,
+    ),
   ];
+
+  static TutorialTour _setTypeTour({
+    required String id,
+    required IconData icon,
+    required String Function(AppLocalizations l10n) title,
+    required String Function(AppLocalizations l10n) subtitle,
+    required String Function(AppLocalizations l10n) badgeTitle,
+    required String Function(AppLocalizations l10n) badgeBody,
+  }) {
+    return TutorialTour(
+      id: id,
+      route: '/',
+      icon: icon,
+      advanced: true,
+      title: title,
+      subtitle: subtitle,
+      steps: [
+        TutorialStep(
+          targetId: TutorialTargets.trainStart,
+          route: '/',
+          title: (l10n) => l10n.tutorialSetTypeStartTitle,
+          body: (l10n) => l10n.tutorialSetTypeStartBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.workoutSetType,
+          route: '/workout/active',
+          nav: TutorialNav.push,
+          title: badgeTitle,
+          body: badgeBody,
+        ),
+      ],
+    );
+  }
 
   static Iterable<TutorialTour> get basics =>
       all.where((tour) => !tour.advanced);

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('RirWeightAdjustment', () {
-    test('kg: ningún RIR cambia el peso', () {
+    test('kg: RIR 0-2 mantiene peso y RIR 3+ sube un escalón de 2.5 kg', () {
       expect(
         RirWeightAdjustment.apply(baselineKg: 80, rir: 0, unitSystem: 'kg'),
         80,
@@ -19,11 +19,11 @@ void main() {
       );
       expect(
         RirWeightAdjustment.apply(baselineKg: 80, rir: 3, unitSystem: 'kg'),
-        80,
+        82.5,
       );
     });
 
-    test('lb: RIR 3+ no sube el peso', () {
+    test('lb: RIR 3+ sube un escalón de 5 lb', () {
       final baseline = UnitConverter.displayToKg(185, 'lb');
       final next = RirWeightAdjustment.apply(
         baselineKg: baseline,
@@ -31,16 +31,17 @@ void main() {
         unitSystem: 'lb',
       );
       expect(next, isNotNull);
-      expect(UnitConverter.kgToDisplay(next!, 'lb').round(), 185);
+      expect(UnitConverter.kgToDisplay(next!, 'lb').round(), 190);
     });
 
-    test('lb: RIR 0 no baja el peso', () {
+    test('lb: RIR 0 mantiene la carga de trabajo', () {
       final baseline = UnitConverter.displayToKg(100, 'lb');
       final next = RirWeightAdjustment.apply(
         baselineKg: baseline,
         rir: 0,
         unitSystem: 'lb',
       );
+      expect(next, isNotNull);
       expect(UnitConverter.kgToDisplay(next!, 'lb').round(), 100);
     });
 

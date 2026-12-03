@@ -5,16 +5,20 @@ import '../../l10n/l10n_extensions.dart';
 import '../../models/profile.dart';
 import 'body_mannequin_mapper.dart';
 
-/// Maniquí anatómico con músculos coloreados según fatiga (tonos rojos).
+/// Maniquí anatómico con soporte tanto para Fatiga/Recuperación como para Rangos Musculares (Symmetry).
 class BodyMannequin extends StatefulWidget {
   final Map<String, double> recovery;
+  final Map<String, double>? directIntensities;
+  final List<Color>? paletteColors;
   final Gender? gender;
   final String? focusGroup;
   final bool compact;
 
   const BodyMannequin({
     super.key,
-    required this.recovery,
+    this.recovery = const {},
+    this.directIntensities,
+    this.paletteColors,
     this.gender,
     this.focusGroup,
     this.compact = false,
@@ -41,10 +45,16 @@ class _BodyMannequinState extends State<BodyMannequin> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final heatmapData = BodyMannequinMapper.toHeatmapData(
-      widget.recovery,
-      focusGroup: widget.focusGroup,
-    );
+    final heatmapData = widget.directIntensities != null
+        ? BodyMannequinMapper.fromDirectIntensities(
+            widget.directIntensities!,
+            focusGroup: widget.focusGroup,
+          )
+        : BodyMannequinMapper.toHeatmapData(
+            widget.recovery,
+            focusGroup: widget.focusGroup,
+          );
+    final colors = widget.paletteColors ?? _fatigueColors;
 
     return AspectRatio(
       aspectRatio: widget.compact ? 0.62 : 0.50,
@@ -72,11 +82,11 @@ class _BodyMannequinState extends State<BodyMannequin> {
               );
             },
             child: BodyHeatmap(
-              key: ValueKey('${_showBack}_$_isFemale'),
+              key: ValueKey('${_showBack}_${_isFemale}_${widget.directIntensities != null}'),
               side: _showBack ? BodySide.back : BodySide.front,
               gender: _isFemale ? BodyGender.female : BodyGender.male,
               data: heatmapData,
-              colors: _fatigueColors,
+              colors: colors,
               bodyColor: const Color(0xFF343A42),
               borderColor: const Color(0xFF252A30),
               showBorder: true,

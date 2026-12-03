@@ -148,6 +148,11 @@ extension ProfileL10n on AppLocalizations {
       'protein' => metricProtein,
       'bmr' => metricBmr,
       'metabolic_age' => metricMetabolicAge,
+      'waist' => localeName.startsWith('en') ? 'Waist' : 'Cintura',
+      'chest' => localeName.startsWith('en') ? 'Chest' : 'Pecho',
+      'arm' => localeName.startsWith('en') ? 'Arm' : 'Brazo',
+      'hips' => localeName.startsWith('en') ? 'Hips' : 'Cadera',
+      'thigh' => localeName.startsWith('en') ? 'Thigh' : 'Muslo',
       _ => key,
     };
   }
@@ -346,21 +351,12 @@ extension ProfileL10n on AppLocalizations {
   }
 
   String milestoneTierName(int tier) {
-    return switch (tier.clamp(1, 8)) {
-      1 => milestoneTierBronze,
-      2 => milestoneTierSilver,
-      3 => milestoneTierGold,
-      4 => milestoneTierPlatinum,
-      5 => milestoneTierDiamond,
-      6 => milestoneTierMaster,
-      7 => milestoneTierGrandmaster,
-      8 => milestoneTierLegend,
-      _ => milestoneTierBronze,
-    };
+    return forgenTierName(tier.clamp(1, 8));
   }
 
-  String playerLevelBadgeName(int level) {
-    return switch (PlayerLevelBadge.tierIndexForLevel(level)) {
+  /// Bronce → Inmortal. Los mismos nombres del emblema de nivel y de los hitos.
+  String forgenTierName(int tierIndex) {
+    return switch (tierIndex) {
       1 => milestoneTierBronze,
       2 => milestoneTierSilver,
       3 => milestoneTierGold,
@@ -373,6 +369,10 @@ extension ProfileL10n on AppLocalizations {
       10 => playerLevelTierImmortal,
       _ => milestoneTierBronze,
     };
+  }
+
+  String playerLevelBadgeName(int level) {
+    return forgenTierName(PlayerLevelBadge.tierIndexForLevel(level));
   }
 
   /// Rango + nivel numérico, alineado con el emblema mostrado.

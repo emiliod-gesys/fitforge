@@ -123,6 +123,8 @@ abstract final class CatalogMuscleLabels {
       'Cardio' => 'Cardio',
       'Dorsales' => 'Lats',
       'Cuádriceps' => 'Quadriceps',
+      'Femorales' => 'Hamstrings',
+      'Gemelos' => 'Calves',
       'Isquios' => 'Hamstrings',
       'Trapecios' => 'Traps',
       'Espalda alta' => 'Upper back',

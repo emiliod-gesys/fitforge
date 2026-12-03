@@ -32,6 +32,7 @@ abstract final class TutorialTargets {
   static const workoutRest = 'workoutRest';
   static const workoutAddSet = 'workoutAddSet';
   static const workoutRemoveSet = 'workoutRemoveSet';
+  static const workoutSetType = 'workoutSetType';
 
   static final navTrainKey = GlobalKey(debugLabel: 'tutorial_navTrain');
   static final navFoodKey = GlobalKey(debugLabel: 'tutorial_navFood');
@@ -78,6 +79,8 @@ abstract final class TutorialTargets {
       GlobalKey(debugLabel: 'tutorial_workoutAddSet');
   static final workoutRemoveSetKey =
       GlobalKey(debugLabel: 'tutorial_workoutRemoveSet');
+  static final workoutSetTypeKey =
+      GlobalKey(debugLabel: 'tutorial_workoutSetType');
 
   static GlobalKey? keyFor(String targetId) {
     return switch (targetId) {
@@ -111,6 +114,7 @@ abstract final class TutorialTargets {
       workoutRest => workoutRestKey,
       workoutAddSet => workoutAddSetKey,
       workoutRemoveSet => workoutRemoveSetKey,
+      workoutSetType => workoutSetTypeKey,
       _ => null,
     };
   }

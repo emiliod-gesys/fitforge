@@ -10,9 +10,12 @@ abstract final class RirWeightAdjustment {
 
   static String formatLabel(int rir) => rir >= 3 ? '+3' : '$rir';
 
-  /// El RIR queda registrado. No cambia el peso de la siguiente serie.
+  /// Auto-regulación por RIR:
+  /// - RIR >= 3 (sobraron 3+ repeticiones limpias): sugiere subir +1 escalón.
+  /// - RIR 1–2 (zona efectiva óptima): mantiene el peso de trabajo.
+  /// - RIR 0 (al límite): conserva la carga actual para no forzar fatiga excesiva.
   static int stepsForRir(int rir) {
-    if (rir < 0) return 0;
+    if (rir >= 3) return 1;
     return 0;
   }
 

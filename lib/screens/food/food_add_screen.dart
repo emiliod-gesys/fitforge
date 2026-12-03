@@ -83,7 +83,7 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.onboardingMode && widget.initialMode != null) {
+    if (widget.initialMode != null) {
       _mode = widget.initialMode!;
     }
     _loadRecent();

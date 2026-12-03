@@ -25,6 +25,26 @@ import '../models/routine.dart';
 import '../models/workout.dart';
 import 'profile_service.dart';
 import 'routine_limit_service.dart';
+import 'supabase_service.dart';
+
+enum OpenAiTask {
+  coachChat('coach_chat', model: 'gpt-4o'),
+  routineGen('routine_gen', model: 'gpt-4o', jsonMode: true),
+  programGen('program_gen', model: 'gpt-4o', jsonMode: true),
+  weeklyReview('weekly_review', model: 'gpt-4o'),
+  mealPlan('meal_plan', model: 'gpt-4o', jsonMode: true),
+  pantryRecipe('pantry_recipe', model: 'gpt-4o', jsonMode: true),
+  foodVision('food_vision', model: 'gpt-4o', jsonMode: true),
+  foodRevision('food_revision', model: 'gpt-4o', jsonMode: true),
+  bodyVision('body_vision', model: 'gpt-4o', jsonMode: true),
+  quickFoodText('quick_food_text', model: 'gpt-4o-mini', jsonMode: true),
+  workoutSuggest('workout_suggest', model: 'gpt-4o-mini', jsonMode: true);
+
+  const OpenAiTask(this.code, {required this.model, this.jsonMode = false});
+  final String code;
+  final String model;
+  final bool jsonMode;
+}
 
 class AiCoachService {
   AiCoachService(this._profileService);
@@ -34,7 +54,16 @@ class AiCoachService {
   static const maxChatHistoryChars = 8000;
   static const maxPriorAdviceChars = 2500;
 
+  /// Cachea en sesión si `ai-proxy` aún no tiene `OPENAI_API_KEY` en Supabase Secrets
+  /// para evitar latencia adicional en cada llamada mientras usa respaldo transparente.
+  static bool _proxyUnavailableInSession = false;
+
   final ProfileService _profileService;
+
+  Future<bool> _usesUserOwnedOpenAiKey() async {
+    final stored = await _profileService.getUserStoredApiKey(AiProvider.openai);
+    return stored != null && stored.trim().isNotEmpty;
+  }
 
   Future<({AiProvider provider, String apiKey})> _resolveCredentials(
     UserProfile? profile,
@@ -600,7 +629,13 @@ $context
 
     switch (aiProvider) {
       case AiProvider.openai:
-        return _callOpenAI(apiKey, systemPrompt, userMessage, history: history);
+        return _callOpenAI(
+          apiKey,
+          systemPrompt,
+          userMessage,
+          history: history,
+          task: OpenAiTask.coachChat,
+        );
       case AiProvider.gemini:
         return _callGemini(apiKey, systemPrompt, userMessage, history: history);
       case AiProvider.anthropic:
@@ -714,6 +749,8 @@ Responde SOLO con JSON válido (sin markdown ni texto extra):
 
     final response = await _complete(
       profile: profile,
+      task: OpenAiTask.routineGen,
+      temperature: 0.4,
       systemPrompt: '''
 Eres un generador de rutinas de gimnasio para FORGEN.
 Responde ÚNICAMENTE con JSON válido. Sin markdown, sin texto adicional.
@@ -835,6 +872,8 @@ $_routineRules
 Si hay un consejo previo, respétalo al diseñar el programa.
 ''',
       userPrompt: prompt,
+      task: OpenAiTask.programGen,
+      temperature: 0.4,
     );
 
     final parsed = _parseRoutineProgramJson(
@@ -912,6 +951,8 @@ Responde SOLO con JSON válido (sin markdown):
 
     final response = await _complete(
       profile: profile,
+      task: OpenAiTask.routineGen,
+      temperature: 0.4,
       systemPrompt: '''
 Eres un generador de rutinas de gimnasio para FORGEN.
 Responde ÚNICAMENTE con JSON válido. Sin markdown, sin texto adicional.
@@ -946,6 +987,7 @@ $_routineRules
     required String userPrompt,
     List<CoachChatTurn>? history,
     double temperature = 0.7,
+    OpenAiTask task = OpenAiTask.coachChat,
   }) async {
     final credentials = await _resolveCredentials(profile);
     final aiProvider = credentials.provider;
@@ -960,6 +1002,7 @@ $_routineRules
           userPrompt,
           history: turns,
           temperature: temperature,
+          task: task,
         );
       case AiProvider.gemini:
         return _callGemini(
@@ -1021,22 +1064,60 @@ $_routineRules
     String user, {
     List<CoachChatTurn> history = const [],
     double temperature = 0.7,
+    OpenAiTask task = OpenAiTask.coachChat,
   }) async {
+    final messages = [
+      {'role': 'system', 'content': system},
+      ..._providerChatMessages(history, user, assistantRole: 'assistant'),
+    ];
+
+    final isByok = await _usesUserOwnedOpenAiKey();
+    if (!isByok &&
+        !_proxyUnavailableInSession &&
+        SupabaseService.isAuthenticated) {
+      try {
+        final proxyResp = await SupabaseService.client.functions
+            .invoke(
+              'ai-proxy',
+              body: {
+                'kind': 'chat',
+                'task': task.code,
+                'messages': messages,
+                'temperature': temperature,
+                'max_tokens': 2400,
+                'json_mode': task.jsonMode,
+              },
+            )
+            .timeout(const Duration(seconds: 35));
+        if (proxyResp.status == 200 && proxyResp.data is Map) {
+          final content = (proxyResp.data as Map)['content'] as String?;
+          if (content != null && content.trim().isNotEmpty) {
+            return content;
+          }
+        }
+        if (proxyResp.status == 503) {
+          _proxyUnavailableInSession = true;
+        }
+      } catch (_) {
+        _proxyUnavailableInSession = true;
+      }
+    }
+
+    final payload = <String, dynamic>{
+      'model': task.model,
+      'messages': messages,
+      'max_tokens': 2400,
+      'temperature': temperature,
+      if (task.jsonMode) 'response_format': {'type': 'json_object'},
+    };
+
     final response = await http.post(
       Uri.parse('https://api.openai.com/v1/chat/completions'),
       headers: {
         'Authorization': 'Bearer $apiKey',
         'Content-Type': 'application/json',
       },
-      body: jsonEncode({
-        'model': 'gpt-4o-mini',
-        'messages': [
-          {'role': 'system', 'content': system},
-          ..._providerChatMessages(history, user, assistantRole: 'assistant'),
-        ],
-        'max_tokens': 2000,
-        'temperature': temperature,
-      }),
+      body: jsonEncode(payload),
     );
 
     if (response.statusCode != 200) {
@@ -1426,6 +1507,8 @@ Responde SOLO con este JSON (ejemplo: compuesto con aproximaciones + aislamiento
         profile: profile,
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
+        task: OpenAiTask.workoutSuggest,
+        temperature: 0.2,
       );
       return AiWorkoutSuggestionsParser.parse(
         response,
@@ -1545,6 +1628,7 @@ JSON:
         systemPrompt: system,
         userPrompt: user,
         temperature: 0,
+        task: OpenAiTask.quickFoodText,
       );
       final parsed = _parseFoodEstimate(response);
       if (parsed == null) return null;
@@ -1710,33 +1794,70 @@ JSON:
     required String language,
     required String prompt,
   }) async {
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('https://api.openai.com/v1/audio/transcriptions'),
-    );
-    request.headers['Authorization'] = 'Bearer $apiKey';
-    request.fields['model'] = 'whisper-1';
-    request.fields['language'] = language == 'en' ? 'en' : 'es';
-    request.fields['prompt'] = prompt;
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        'file',
-        audioBytes,
-        filename: 'voice_note.$fileExtension',
-      ),
-    );
-
-    final streamed = await request.send().timeout(const Duration(seconds: 45));
-    final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 45));
-    if (response.statusCode != 200) {
-      throw Exception('Whisper error: ${response.statusCode}');
+    final normalizedLang = language == 'en' ? 'en' : 'es';
+    final isByok = await _usesUserOwnedOpenAiKey();
+    if (!isByok &&
+        !_proxyUnavailableInSession &&
+        SupabaseService.isAuthenticated) {
+      try {
+        final proxyResp = await SupabaseService.client.functions
+            .invoke(
+              'ai-proxy',
+              body: {
+                'kind': 'transcribe',
+                'audio_base64': base64Encode(audioBytes),
+                'extension': fileExtension,
+                'language': normalizedLang,
+                'prompt': prompt,
+              },
+            )
+            .timeout(const Duration(seconds: 40));
+        if (proxyResp.status == 200 && proxyResp.data is Map) {
+          final text = ((proxyResp.data as Map)['text'] as String?)?.trim();
+          if (text != null && text.isNotEmpty) return text;
+        }
+        if (proxyResp.status == 503) {
+          _proxyUnavailableInSession = true;
+        }
+      } catch (_) {
+        _proxyUnavailableInSession = true;
+      }
     }
 
-    final data = jsonDecode(response.body);
-    if (data is Map<String, dynamic>) {
-      return (data['text'] as String?)?.trim();
+    for (final model in const ['gpt-4o-mini-transcribe', 'whisper-1']) {
+      try {
+        final request = http.MultipartRequest(
+          'POST',
+          Uri.parse('https://api.openai.com/v1/audio/transcriptions'),
+        );
+        request.headers['Authorization'] = 'Bearer $apiKey';
+        request.fields['model'] = model;
+        request.fields['language'] = normalizedLang;
+        request.fields['prompt'] = prompt;
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'file',
+            audioBytes,
+            filename: 'voice_note.$fileExtension',
+          ),
+        );
+
+        final streamed =
+            await request.send().timeout(const Duration(seconds: 45));
+        final response = await http.Response.fromStream(streamed)
+            .timeout(const Duration(seconds: 45));
+        if (response.statusCode != 200) continue;
+
+        final data = jsonDecode(response.body);
+        if (data is Map<String, dynamic>) {
+          final text = (data['text'] as String?)?.trim();
+          if (text != null && text.isNotEmpty) return text;
+        }
+      } catch (_) {
+        continue;
+      }
     }
-    return null;
+    throw Exception('Audio transcription failed');
   }
 
   Future<String?> _callGeminiTranscribe({
@@ -1915,7 +2036,13 @@ JSON:
             return null;
         }
       } else {
-        response = await _complete(profile: profile, systemPrompt: system, userPrompt: user);
+        response = await _complete(
+          profile: profile,
+          systemPrompt: system,
+          userPrompt: user,
+          task: OpenAiTask.foodRevision,
+          temperature: 0.1,
+        );
       }
 
       final parsed = _parseFoodEstimate(response);
@@ -1988,8 +2115,44 @@ JSON:
     return FoodEstimateParser.parse(response);
   }
 
-  Future<String> _callOpenAIVision(String apiKey, String prompt, List<int> imageBytes) async {
+  Future<String> _callOpenAIVision(
+    String apiKey,
+    String prompt,
+    List<int> imageBytes, {
+    bool jsonMode = true,
+  }) async {
     final b64 = base64Encode(imageBytes);
+    final isByok = await _usesUserOwnedOpenAiKey();
+    if (!isByok &&
+        !_proxyUnavailableInSession &&
+        SupabaseService.isAuthenticated) {
+      try {
+        final proxyResp = await SupabaseService.client.functions
+            .invoke(
+              'ai-proxy',
+              body: {
+                'kind': 'vision',
+                'task': OpenAiTask.foodVision.code,
+                'prompt': prompt,
+                'image_base64': b64,
+                'json_mode': jsonMode,
+                'max_tokens': 1500,
+                'temperature': 0.1,
+              },
+            )
+            .timeout(const Duration(seconds: 40));
+        if (proxyResp.status == 200 && proxyResp.data is Map) {
+          final content = (proxyResp.data as Map)['content'] as String?;
+          if (content != null && content.trim().isNotEmpty) return content;
+        }
+        if (proxyResp.status == 503) {
+          _proxyUnavailableInSession = true;
+        }
+      } catch (_) {
+        _proxyUnavailableInSession = true;
+      }
+    }
+
     final response = await http.post(
       Uri.parse('https://api.openai.com/v1/chat/completions'),
       headers: {
@@ -2010,8 +2173,9 @@ JSON:
             ],
           },
         ],
-        'max_tokens': 1200,
-        'temperature': 0,
+        'max_tokens': 1500,
+        'temperature': 0.1,
+        if (jsonMode) 'response_format': {'type': 'json_object'},
       }),
     );
     if (response.statusCode != 200) {
@@ -2019,6 +2183,238 @@ JSON:
     }
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     return data['choices'][0]['message']['content'] as String;
+  }
+
+  /// Revisión ejecutiva semanal (GPT-4o) cruzando entrenos, nutrición y peso.
+  Future<String> generateSmartWeeklyReview({
+    required UserProfile? profile,
+    List<Workout>? recentWorkouts,
+    Map<String, BodyMetricSnapshot>? bodyMetrics,
+    WorkoutWeeklyStats? weeklyStats,
+    List<PersonalRecord>? personalRecords,
+    List<Routine>? routines,
+    CoachNutritionSnapshot? nutrition,
+    String? languageCode,
+  }) async {
+    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final context = await _loadUserContext(
+      profile: profile,
+      bodyMetrics: bodyMetrics,
+      weeklyStats: weeklyStats,
+      personalRecords: personalRecords,
+      recentWorkouts: recentWorkouts,
+      routines: routines,
+      nutrition: nutrition,
+    );
+    final isEn = lang == 'en';
+    final system = isEn
+        ? 'You are FORGEN Head Coach. Write a crisp, motivating, evidence-based weekly audit with 3 sections: 1) Wins & Consistency, 2) Nutrition & Recovery Balance, 3) Exact 3 Adjustments for Next Week. Never invent unlogged data.'
+        : 'Eres el Head Coach de FORGEN. Escribe una auditoría semanal ejecutiva, directa y basada en evidencia con 3 secciones breves: 1) Logros y constancia real, 2) Balance nutrición y recuperación, 3) Tus 3 ajustes exactos para la próxima semana. Nunca inventes datos no registrados.';
+    final user = isEn
+        ? 'Analyze my past 7 days and give me my concrete weekly review:\n\n$context'
+        : 'Analiza mis últimos 7 días y dame mi revisión semanal accionable:\n\n$context';
+    return _complete(
+      profile: profile,
+      systemPrompt: system,
+      userPrompt: user,
+      task: OpenAiTask.weeklyReview,
+      temperature: 0.45,
+    );
+  }
+
+  /// Genera un plan nutricional estructurado de 7 días + lista del súper (GPT-4o).
+  Future<Map<String, dynamic>?> generateMealPlan({
+    required int dailyCalories,
+    required int dailyProteinG,
+    required String preferences,
+    UserProfile? profile,
+    String? languageCode,
+  }) async {
+    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final isEn = lang == 'en';
+    final system = '''
+Eres el nutricionista deportivo principal de FORGEN. ${languageInstruction(lang)}
+Responde ÚNICAMENTE con JSON válido.
+Diseña un menú práctico de 7 días que cuadre cerca de $dailyCalories kcal y ${dailyProteinG}g de proteína por día, usando ingredientes fáciles de conseguir.
+Incluye lista de compras consolidada por categoría.
+Estructura JSON exacta:
+{
+  "title": "${isEn ? '7-Day High-Protein Plan' : 'Plan semanal cuadrado a tus macros'}",
+  "days": [
+    {
+      "day_label": "${isEn ? 'Day 1' : 'Día 1'}",
+      "total_kcal": $dailyCalories,
+      "total_protein_g": $dailyProteinG,
+      "meals": [
+        {
+          "meal_type": "breakfast",
+          "name": "nombre del plato",
+          "serving": "porción clara en g/unidades",
+          "calories_kcal": 480,
+          "protein_g": 38,
+          "carbs_g": 45,
+          "fat_g": 14,
+          "fiber_g": 5
+        }
+      ]
+    }
+  ],
+  "shopping_list": [
+    {"category": "${isEn ? 'Proteins' : 'Proteínas'}", "items": ["1.2 kg pechuga de pollo", "18 huevos"]}
+  ]
+}
+''';
+    final user = preferences.trim().isEmpty
+        ? (isEn
+            ? 'Build my 7-day meal plan for $dailyCalories kcal and ${dailyProteinG}g protein.'
+            : 'Arma mi menú de 7 días para $dailyCalories kcal y ${dailyProteinG}g de proteína.')
+        : 'Meta: $dailyCalories kcal, ${dailyProteinG}g proteína. Preferencias/ingredientes/restricciones: $preferences';
+
+    final raw = await _complete(
+      profile: profile,
+      systemPrompt: system,
+      userPrompt: user,
+      task: OpenAiTask.mealPlan,
+      temperature: 0.4,
+    );
+    return _extractJsonMap(raw);
+  }
+
+  /// Receta de una sola comida del menú: gramos pesables y pasos, cuadrada a sus macros.
+  Future<Map<String, dynamic>?> generateMealRecipeDetail({
+    required String mealName,
+    required int caloriesKcal,
+    required int proteinG,
+    double? carbsG,
+    double? fatG,
+    String? serving,
+    String? preferences,
+    UserProfile? profile,
+    String? languageCode,
+  }) async {
+    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final limits = <String>[
+      if ((preferences ?? '').trim().isNotEmpty) preferences!.trim(),
+      if ((serving ?? '').trim().isNotEmpty) 'Porción ya indicada: ${serving!.trim()}',
+    ].join('\n');
+    final carbClause = carbsG == null ? '' : ', ${carbsG.round()}g de carbohidratos';
+    final fatClause = fatG == null ? '' : ' y ${fatG.round()}g de grasa';
+    final system = '''
+Eres chef deportivo y nutricionista de FORGEN. ${languageInstruction(lang)}
+Escribe la receta en el mismo idioma del nombre del plato.
+Responde ÚNICAMENTE con JSON válido.
+El plato es UNA porción que debe quedar cerca de $caloriesKcal kcal y ${proteinG}g de proteína$carbClause$fatClause.
+Cada ingrediente lleva gramos que la persona puede pesar en una báscula de cocina. Si es una unidad (huevo, rebanada, tortilla), igual indica su peso en gramos.
+No uses ingredientes que la persona haya rechazado. Cocina de casa, sin técnicas de restaurante.
+Estructura JSON exacta:
+{
+  "prep_minutes": 15,
+  "ingredients": [
+    {"name": "claras de huevo", "grams": 180},
+    {"name": "pan integral", "grams": 40}
+  ],
+  "steps": ["Paso concreto y corto.", "Siguiente paso."]
+}
+Entre 4 y 8 ingredientes y entre 3 y 6 pasos.
+''';
+    final user = '''
+Plato: $mealName
+${limits.isEmpty ? '' : '\n$limits'}
+''';
+    final raw = await _complete(
+      profile: profile,
+      systemPrompt: system,
+      userPrompt: user,
+      task: OpenAiTask.pantryRecipe,
+      temperature: 0.4,
+    );
+    return _extractJsonMap(raw);
+  }
+
+  /// Genera al instante una receta macro-amigable con lo que el usuario tiene en casa (GPT-4o).
+  Future<Map<String, dynamic>?> generatePantryRecipe({
+    required String ingredientsOnHand,
+    required int targetCalories,
+    required int targetProteinG,
+    UserProfile? profile,
+    String? languageCode,
+  }) async {
+    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final system = '''
+Eres chef deportivo y nutricionista de FORGEN. ${languageInstruction(lang)}
+Responde ÚNICAMENTE con JSON válido. Crea una receta realista, sabrosa y rápida usando principalmente los ingredientes disponibles del usuario, apuntando a ~$targetCalories kcal y ~${targetProteinG}g de proteína por porción.
+Estructura JSON exacta:
+{
+  "name": "nombre del plato",
+  "prep_minutes": 15,
+  "servings": 1,
+  "calories_kcal": $targetCalories,
+  "protein_g": $targetProteinG,
+  "carbs_g": 42,
+  "fat_g": 14,
+  "fiber_g": 5,
+  "ingredients": ["180 g pechuga de pollo", "120 g arroz cocido"],
+  "steps": ["Paso 1...", "Paso 2..."]
+}
+''';
+    final raw = await _complete(
+      profile: profile,
+      systemPrompt: system,
+      userPrompt: 'Ingredientes que tengo: $ingredientsOnHand',
+      task: OpenAiTask.pantryRecipe,
+      temperature: 0.5,
+    );
+    return _extractJsonMap(raw);
+  }
+
+  /// Diagnóstico visual deportivo de progreso/simetría corporal (GPT-4o visión).
+  Future<Map<String, dynamic>?> analyzeBodyProgressPhoto({
+    required List<int> imageBytes,
+    UserProfile? profile,
+    String? languageCode,
+  }) async {
+    final credentials = await _resolveCredentials(profile);
+    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final prompt = '''
+Eres un coach experto en estética, culturismo natural y simetría muscular de FORGEN. ${languageInstruction(lang)}
+Evalúa de forma constructiva, motivadora y no médica la foto física del usuario para orientar su entrenamiento.
+Responde ÚNICAMENTE con JSON válido:
+{
+  "summary": "lectura general breve y motivadora del físico actual",
+  "strong_points": ["grupo muscular destacado 1", "grupo muscular destacado 2"],
+  "priority_focus": ["grupo muscular para dar prioridad 1", "grupo muscular 2"],
+  "training_tip": "recomendación concreta de volumen semanal o selección de ejercicios"
+}
+''';
+    final String raw;
+    switch (credentials.provider) {
+      case AiProvider.openai:
+        raw = await _callOpenAIVision(credentials.apiKey, prompt, imageBytes);
+      case AiProvider.gemini:
+        raw = await _callGeminiVision(credentials.apiKey, prompt, imageBytes);
+      case AiProvider.anthropic:
+        raw = await _callAnthropicVision(credentials.apiKey, prompt, imageBytes);
+      case AiProvider.none:
+        return null;
+    }
+    return _extractJsonMap(raw);
+  }
+
+  Map<String, dynamic>? _extractJsonMap(String raw) {
+    final trimmed = raw.trim();
+    try {
+      final direct = jsonDecode(trimmed);
+      if (direct is Map<String, dynamic>) return direct;
+    } catch (_) {}
+    final start = trimmed.indexOf('{');
+    final end = trimmed.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        final sub = jsonDecode(trimmed.substring(start, end + 1));
+        if (sub is Map<String, dynamic>) return sub;
+      } catch (_) {}
+    }
+    return null;
   }
 
   Future<String> _callGeminiVision(String apiKey, String prompt, List<int> imageBytes) async {

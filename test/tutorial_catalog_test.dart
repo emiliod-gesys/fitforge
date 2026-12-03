@@ -18,6 +18,9 @@ void main() {
         'supersets',
         'foodLog',
         'workoutSession',
+        'setWarmup',
+        'setDropset',
+        'setFailure',
       ],
     );
     expect(TutorialCatalog.byId('routines')?.route, '/?tab=routines');
@@ -27,7 +30,16 @@ void main() {
         TutorialCatalog.basics.map((t) => t.id), ['train', 'food', 'progress']);
     expect(
       TutorialCatalog.advancedTours.map((t) => t.id),
-      ['routines', 'smartRoutine', 'supersets', 'foodLog', 'workoutSession'],
+      [
+        'routines',
+        'smartRoutine',
+        'supersets',
+        'foodLog',
+        'workoutSession',
+        'setWarmup',
+        'setDropset',
+        'setFailure',
+      ],
     );
 
     for (final tour in TutorialCatalog.all) {

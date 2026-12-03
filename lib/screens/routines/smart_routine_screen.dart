@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +8,7 @@ import '../../core/subscription/routine_limit_gate.dart';
 import '../../core/subscription/subscription_features.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/workout/gym_equipment_profile.dart';
 import '../../core/workout/smart_routine_builder.dart';
 import '../../core/workout/smart_routine_catalog.dart';
 import '../../core/tutorials/tutorial_targets.dart';
@@ -27,7 +30,20 @@ class SmartRoutineScreen extends ConsumerStatefulWidget {
 
 class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
   final Set<String> _selected = {};
+  final _gymStore = GymEquipmentProfileStore();
+  GymEquipmentPreset _equipmentPreset = GymEquipmentPreset.fullGym;
   bool _building = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadPreset());
+  }
+
+  Future<void> _loadPreset() async {
+    final loaded = await _gymStore.loadActive();
+    if (mounted) setState(() => _equipmentPreset = loaded);
+  }
 
   Future<void> _generate() async {
     final l10n = context.l10n;
@@ -49,7 +65,11 @@ class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
     setState(() => _building = true);
     try {
       final lang = ref.read(preferredLanguageProvider);
-      final catalog = await ref.read(exercisesProvider.future);
+      final fullCatalog = await ref.read(exercisesProvider.future);
+      final filteredCatalog = fullCatalog
+          .where((ex) => _equipmentPreset.allowsExercise(ex))
+          .toList();
+      final catalog = filteredCatalog.isNotEmpty ? filteredCatalog : fullCatalog;
       final workouts = await ref.read(workoutsProvider.future);
       final byId = {
         for (final target in SmartRoutineCatalog.targets) target.id: target,
@@ -126,6 +146,27 @@ class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
                 Text(
                   l10n.smartRoutineHint,
                   style: const TextStyle(color: AppColors.textMuted, height: 1.35),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  lang == 'en' ? 'Gym profile' : 'Equipo disponible',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in GymEquipmentPreset.values)
+                      ChoiceChip(
+                        label: Text(preset.label(lang)),
+                        selected: _equipmentPreset == preset,
+                        onSelected: (_) {
+                          setState(() => _equipmentPreset = preset);
+                          unawaited(_gymStore.saveActive(preset));
+                        },
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 20),
                 for (var index = 0; index < groups.length; index++)

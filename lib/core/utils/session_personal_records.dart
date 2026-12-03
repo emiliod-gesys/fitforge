@@ -32,7 +32,7 @@ abstract final class SessionPersonalRecords {
       final previousOneRm = prevStrength?.oneRepMax ?? 0;
       PersonalRecord? bestStrength;
       var bestOneRm = 0.0;
-      for (final set in completedSets.where((s) => !s.isCardio)) {
+      for (final set in completedSets.where((s) => !s.isCardio && !s.isWarmup)) {
         final effective = ExerciseLoad.effectiveWeightKg(
           set,
           exerciseName: ex.exerciseName,
@@ -65,7 +65,9 @@ abstract final class SessionPersonalRecords {
         _replaceOrAdd(highlights, bestStrength);
       }
 
-      final strengthSets = completedSets.where((s) => !s.isCardio).toList();
+      final strengthSets = completedSets
+          .where((s) => !s.isCardio && !s.isWarmup)
+          .toList();
       if (strengthSets.isNotEmpty) {
         double? maxWeight;
         var maxWeightReps = 1;

@@ -66,6 +66,9 @@ import '../../widgets/hyrox_phase_timer.dart';
 import '../../widgets/similar_exercise_picker_sheet.dart';
 import '../../widgets/exercise_load_controls.dart';
 import '../../widgets/exercise_report_sheet.dart';
+import '../../widgets/workout/plate_calculator_sheet.dart';
+import '../../core/utils/rir_weight_adjustment.dart';
+import '../../core/workout/progressive_overload_engine.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/tutorials/tutorial_catalog.dart';
 import '../../core/tutorials/tutorial_targets.dart';
@@ -87,6 +90,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   int _restSeconds = 90;
   int _restTimerKey = 0;
   final Set<String> _removedSetIds = {};
+  /// Series que el usuario borró en esta sesión. No se vuelven a pintar
+  /// aunque un guardado tardío las reinsertara.
+  final Set<String> _discardedSetIds = {};
   final Set<String> _removedExerciseIds = {};
   bool _completing = false;
   int _workoutSyncGeneration = 0;
@@ -106,6 +112,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
   /// Unidad por ejercicio en la sesión (`kg`/`lb`); no persiste ni cambia el perfil.
   final Map<String, String> _unitOverrides = {};
+  final Map<String, String?> _exerciseNotesOverrides = {};
 
   bool _isHyroxWorkout = false;
   HyroxLevel? _hyroxLevel;
@@ -206,14 +213,21 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   }
 
   Workout _mergedWorkout(Workout workout) {
-    if (_setOverrides.isEmpty && _insertedSets.isEmpty) return workout;
+    if (_setOverrides.isEmpty &&
+        _insertedSets.isEmpty &&
+        _discardedSetIds.isEmpty) {
+      return workout;
+    }
 
     final exercises = workout.exercises.map((exercise) {
-      var sets =
-          exercise.sets.map((set) => _setOverrides[set.id] ?? set).toList();
+      var sets = exercise.sets
+          .where((set) => !_discardedSetIds.contains(set.id))
+          .map((set) => _setOverrides[set.id] ?? set)
+          .toList();
       final pending = _insertedSets[exercise.id];
       if (pending != null) {
         for (final set in pending) {
+          if (_discardedSetIds.contains(set.id)) continue;
           if (!sets.any((s) => s.id == set.id)) sets.add(set);
         }
         sets.sort((a, b) => a.setNumber.compareTo(b.setNumber));
@@ -278,18 +292,40 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     }
   }
 
+  void _discardSet(String exerciseId, String setId) {
+    _discardedSetIds.add(setId);
+    _removedSetIds.add(setId);
+    _setOverrides.remove(setId);
+    _savingSetIds.remove(setId);
+    final pending = _insertedSets[exerciseId];
+    if (pending != null) {
+      pending.removeWhere((s) => s.id == setId);
+      if (pending.isEmpty) _insertedSets.remove(exerciseId);
+    }
+  }
+
   Future<void> _persistSet(
     WorkoutExercise exercise,
     WorkoutSet completedSet, {
     required String setId,
   }) async {
+    if (_discardedSetIds.contains(setId)) return;
+    final workoutId = ref.read(activeWorkoutProvider).valueOrNull?.id;
     try {
       await ref.read(workoutServiceProvider).logSet(
             exercise.id,
             completedSet,
-            workoutId: ref.read(activeWorkoutProvider).valueOrNull?.id,
+            workoutId: workoutId,
           );
       if (!mounted) return;
+      if (_discardedSetIds.contains(setId)) {
+        await ref.read(workoutServiceProvider).deleteSet(
+              exercise.id,
+              setId,
+              workoutId: workoutId,
+            );
+        return;
+      }
       setState(() => _savingSetIds.remove(setId));
       unawaited(_refreshActiveWorkoutAfterSet(setId, exerciseId: exercise.id));
     } catch (e) {
@@ -1233,8 +1269,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   bool get _skipIdleGuard =>
       _isRunnerWorkout ||
       _isHyroxWorkout ||
-      ref.read(tutorialControllerProvider).activeTourId ==
-          TutorialCatalog.workoutSession;
+      TutorialCatalog.opensPracticeWorkout(
+        ref.read(tutorialControllerProvider).activeTourId,
+      );
 
   void _checkIdlePause() {
     if (!mounted || _skipIdleGuard || _completing) return;
@@ -1400,6 +1437,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     TutorialTargets.workoutRest,
     TutorialTargets.workoutAddSet,
     TutorialTargets.workoutRemoveSet,
+    TutorialTargets.workoutSetType,
   };
 
   void _scheduleTutorialWorkoutView(Workout? workout) {
@@ -1411,7 +1449,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
   void _syncTutorialWorkoutView(Workout workout) {
     final tutorial = ref.read(tutorialControllerProvider);
-    if (tutorial.activeTourId != TutorialCatalog.workoutSession) return;
+    if (!TutorialCatalog.opensPracticeWorkout(tutorial.activeTourId)) return;
     final id = tutorial.activeStep?.targetId;
     if (id == null) return;
 
@@ -1616,7 +1654,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   @override
   Widget build(BuildContext context) {
     ref.listen(tutorialControllerProvider, (prev, next) {
-      if (next.activeTourId != TutorialCatalog.workoutSession) return;
+      if (!TutorialCatalog.opensPracticeWorkout(next.activeTourId)) return;
       _scheduleTutorialWorkoutView(ref.read(activeWorkoutProvider).valueOrNull);
     });
     ref.listen(activeWorkoutProvider, (prev, next) {
@@ -1859,7 +1897,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
             final exerciseUnit =
                 _unitOverrides[exercise.exerciseId] ?? unitSystem;
-            final lastSessionLabel = !isCardio && !_isHyroxWorkout
+            final historyValue = !isCardio && !_isHyroxWorkout
                 ? ref
                     .watch(
                       exerciseHistoryProvider(
@@ -1869,15 +1907,19 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                         ),
                       ),
                     )
-                    .maybeWhen(
-                      data: (history) => _lastSessionChipLabel(
-                        history,
-                        exerciseUnit,
-                        l10n,
-                      ),
-                      orElse: () => null,
-                    )
+                    .valueOrNull
                 : null;
+            final lastSessionLabel = historyValue != null
+                ? _lastSessionChipLabel(historyValue, exerciseUnit, l10n)
+                : null;
+            final overloadRec =
+                (historyValue != null && historyValue.isNotEmpty)
+                    ? ProgressiveOverloadEngine.recommendFromHistory(
+                        previousSets: historyValue.first.sets,
+                        unitSystem: exerciseUnit,
+                        lastPerformedAt: historyValue.first.date,
+                      )
+                    : null;
 
             return Column(
               children: [
@@ -1964,6 +2006,46 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                               ),
                               icon: const Icon(Icons.history),
                             ),
+                            if (!isCardio && !_isHyroxWorkout) ...[
+                              const SizedBox(width: 4),
+                              IconButton.filledTonal(
+                                tooltip: Localizations.localeOf(context)
+                                            .languageCode ==
+                                        'en'
+                                    ? 'Plate calculator'
+                                    : 'Calculadora de discos',
+                                onPressed: () {
+                                  final activeWeight = sortedSets
+                                      .firstWhere(
+                                        (s) => !s.completed && s.weight != null,
+                                        orElse: () => sortedSets.isNotEmpty
+                                            ? sortedSets.last
+                                            : const WorkoutSet(
+                                                id: '',
+                                                setNumber: 1,
+                                              ),
+                                      )
+                                      .weight;
+                                  PlateCalculatorSheet.show(
+                                    context,
+                                    initialWeightKg: activeWeight,
+                                    unitSystem: exerciseUnit,
+                                  );
+                                },
+                                icon: const Icon(Icons.album_outlined),
+                              ),
+                              const SizedBox(width: 4),
+                              IconButton.filledTonal(
+                                tooltip: Localizations.localeOf(context)
+                                            .languageCode ==
+                                        'en'
+                                    ? 'Exercise note'
+                                    : 'Nota del ejercicio',
+                                onPressed: () =>
+                                    _editExerciseNotes(exercise),
+                                icon: const Icon(Icons.sticky_note_2_outlined),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1993,6 +2075,114 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                             setState(() =>
                                 _unitOverrides[exercise.exerciseId] = value);
                           },
+                        ),
+                        if ((_exerciseNotesOverrides.containsKey(exercise.id)
+                                ? _exerciseNotesOverrides[exercise.id]
+                                : exercise.notes) !=
+                            null) ...[
+                          const SizedBox(height: 8),
+                          InkWell(
+                            onTap: () => _editExerciseNotes(exercise),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.card,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.push_pin_outlined,
+                                    size: 15,
+                                    color: context.accentColor,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      (_exerciseNotesOverrides
+                                                  .containsKey(exercise.id)
+                                              ? _exerciseNotesOverrides[
+                                                  exercise.id]
+                                              : exercise.notes) ??
+                                          '',
+                                      style: const TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (!sortedSets.any((s) => s.isWarmup) &&
+                            sortedSets.any((s) => (s.weight ?? 0) > 0)) ...[
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: ActionChip(
+                              visualDensity: VisualDensity.compact,
+                              avatar: const Icon(
+                                Icons.whatshot_outlined,
+                                size: 15,
+                                color: AppColors.warning,
+                              ),
+                              label: Text(
+                                Localizations.localeOf(context).languageCode ==
+                                        'en'
+                                    ? '+ Warmup sets'
+                                    : '+ Series de aproximación',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onPressed: () => _prependWarmupSets(
+                                displayWorkout,
+                                exercise,
+                                sortedSets,
+                                exerciseUnit,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                      if (overloadRec?.badge(
+                              Localizations.localeOf(context).languageCode) !=
+                          null) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: Icon(
+                              Icons.trending_up_rounded,
+                              size: 16,
+                              color: context.accentColor,
+                            ),
+                            label: Text(
+                              overloadRec!.badge(
+                                Localizations.localeOf(context).languageCode,
+                              )!,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
+                            backgroundColor:
+                                context.accentColor.withValues(alpha: 0.14),
+                            side: BorderSide(
+                              color: context.accentColor.withValues(alpha: 0.45),
+                            ),
+                            onPressed: () => _applyOverloadRecommendation(
+                              exercise,
+                              sortedSets,
+                              overloadRec,
+                            ),
+                          ),
                         ),
                       ],
                       if (lastSessionLabel != null) ...[
@@ -2057,8 +2247,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                     cardioConfig: cardioConfig,
                                   ),
                                   onDelete: () {
-                                    setState(() =>
-                                        _removedSetIds.add(entry.value.id));
+                                    setState(() => _discardSet(
+                                        exercise.id, entry.value.id));
                                     unawaited(_deleteSet(
                                         displayWorkout, exercise, entry.value));
                                   },
@@ -2107,6 +2297,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                 isSaving:
                                     _savingSetIds.contains(entry.value.id),
                                 requestFocus: _focusSetId == entry.value.id,
+                                setTypeAnchorKey: entry.key == 0
+                                    ? TutorialTargets.workoutSetTypeKey
+                                    : null,
                                 onFocusHandled: () {
                                   if (_focusSetId == entry.value.id) {
                                     setState(() => _focusSetId = null);
@@ -2117,6 +2310,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                     SnackBar(content: Text(message)),
                                   );
                                 },
+                                onSetTypeChanged: (nextType) =>
+                                    _updateSetType(exercise, entry.value, nextType),
                                 onChanged: (updated) => _logSet(
                                   displayWorkout,
                                   exercise,
@@ -2126,8 +2321,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                   isLastSet: entry.key == sortedSets.length - 1,
                                 ),
                                 onDelete: () {
-                                  setState(
-                                      () => _removedSetIds.add(entry.value.id));
+                                  setState(() => _discardSet(
+                                      exercise.id, entry.value.id));
                                   unawaited(_deleteSet(
                                       displayWorkout, exercise, entry.value));
                                 },
@@ -2303,6 +2498,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                   bodyWeightKg: bodyWeightKg,
                   l10n: l10n,
                   highlightRemoveSet: i == 0,
+                  anchorSetType: i == 0,
                 ),
               ],
               const SizedBox(height: 12),
@@ -2364,6 +2560,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     required double? bodyWeightKg,
     required AppLocalizations l10n,
     bool highlightRemoveSet = false,
+    bool anchorSetType = false,
   }) {
     final set = SupersetGroups.setForRound(member, round);
     final letter = SupersetGroups.slotLetter(member.supersetSlot ?? 1);
@@ -2487,11 +2684,16 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                       setState(() => _focusSetId = null);
                     }
                   },
+                  setTypeAnchorKey: anchorSetType
+                      ? TutorialTargets.workoutSetTypeKey
+                      : null,
                   onValidationError: (message) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(message)),
                     );
                   },
+                  onSetTypeChanged: (nextType) =>
+                      _updateSetType(member, set, nextType),
                   onChanged: (updated) => _logSet(
                     displayWorkout,
                     member,
@@ -2827,7 +3029,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     }
 
     int? rir = set.rir;
-    if (!wasAlreadyCompleted && !isCardio && mounted && !_isHyroxWorkout) {
+    final toFailure = set.setType == WorkoutSetType.failure;
+    if (toFailure) {
+      rir = 0;
+    } else if (!wasAlreadyCompleted &&
+        !isCardio &&
+        !set.isWarmup &&
+        mounted &&
+        !_isHyroxWorkout) {
       if (fromWatch) {
         rir = watchRir;
       } else {
@@ -2905,6 +3114,42 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       if (nextExerciseIndex != null) _currentExerciseIndex = nextExerciseIndex;
     });
 
+    // Si sobraron 3+ repeticiones (RIR >= 3) en una serie de trabajo,
+    // auto-ajusta la siguiente serie pendiente con RirWeightAdjustment.
+    if (!wasAlreadyCompleted &&
+        !isCardio &&
+        !completedSet.isWarmup &&
+        rir != null &&
+        rir >= 3 &&
+        completedSet.weight != null &&
+        completedSet.weight! > 0) {
+      final exUnit = _unitOverrides[exercise.exerciseId] ??
+          (ref.read(profileProvider).valueOrNull?.unitSystem ?? 'kg');
+      final ordered = _sortedSets(exercise);
+      WorkoutSet? nextPending;
+      for (final candidate in ordered) {
+        if (candidate.id == completedSet.id) continue;
+        if (!candidate.completed &&
+            !candidate.isWarmup &&
+            candidate.setNumber > completedSet.setNumber) {
+          nextPending = candidate;
+          break;
+        }
+      }
+      if (nextPending != null) {
+        final adjusted = RirWeightAdjustment.apply(
+          baselineKg: nextPending.weight ?? completedSet.weight,
+          rir: rir,
+          unitSystem: exUnit,
+        );
+        if (adjusted != null && adjusted > 0) {
+          final updatedNext = nextPending.copyWith(weight: adjusted);
+          setState(() => _setOverrides[updatedNext.id] = updatedNext);
+          unawaited(_persistSet(exercise, updatedNext, setId: updatedNext.id));
+        }
+      }
+    }
+
     if (startRest) {
       _startRestTimer();
     }
@@ -2925,6 +3170,143 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     }
   }
 
+  void _updateSetType(
+    WorkoutExercise exercise,
+    WorkoutSet set,
+    WorkoutSetType nextType,
+  ) {
+    final updated = set.copyWith(setType: nextType);
+    setState(() {
+      _setOverrides[set.id] = updated;
+    });
+    unawaited(_persistSet(exercise, updated, setId: set.id));
+  }
+
+  void _applyOverloadRecommendation(
+    WorkoutExercise exercise,
+    List<WorkoutSet> currentSets,
+    OverloadRecommendation rec,
+  ) {
+    if (rec.sets.isEmpty) return;
+    final workingTargets = rec.sets.where((s) => !s.isWarmup).toList();
+    if (workingTargets.isEmpty) return;
+    var idx = 0;
+    for (final set in currentSets) {
+      if (set.completed || set.isWarmup) continue;
+      final target = idx < workingTargets.length
+          ? workingTargets[idx]
+          : workingTargets.last;
+      idx++;
+      final updated = set.copyWith(
+        weight: target.weight ?? set.weight,
+        reps: target.reps > 0 ? target.reps : set.reps,
+      );
+      setState(() => _setOverrides[set.id] = updated);
+      unawaited(_persistSet(exercise, updated, setId: set.id));
+    }
+  }
+
+  Future<void> _prependWarmupSets(
+    Workout workout,
+    WorkoutExercise exercise,
+    List<WorkoutSet> currentSets,
+    String unitSystem,
+  ) async {
+    final firstWorking = currentSets.firstWhere(
+      (s) => (s.weight ?? 0) > 0,
+      orElse: () => const WorkoutSet(id: '', setNumber: 1),
+    );
+    if ((firstWorking.weight ?? 0) <= 0) return;
+    final warmups = ProgressiveOverloadEngine.generateWarmupSets(
+      workingWeightKg: firstWorking.weight!,
+      unitSystem: unitSystem,
+    );
+    if (warmups.isEmpty) return;
+
+    final created = <WorkoutSet>[];
+    for (var i = 0; i < warmups.length; i++) {
+      created.add(
+        warmups[i].copyWith(setNumber: i + 1),
+      );
+    }
+
+    final renumberedExisting = <WorkoutSet>[];
+    for (var i = 0; i < currentSets.length; i++) {
+      final shifted = currentSets[i].copyWith(
+        setNumber: warmups.length + i + 1,
+      );
+      renumberedExisting.add(shifted);
+    }
+
+    final materializedWarmups = [
+      for (final w in created)
+        WorkoutSet(
+          id: const Uuid().v4(),
+          setNumber: w.setNumber,
+          weight: w.weight,
+          reps: w.reps,
+          setType: WorkoutSetType.warmup,
+        ),
+    ];
+
+    setState(() {
+      _insertedSets.putIfAbsent(exercise.id, () => []).addAll(materializedWarmups);
+      for (final s in renumberedExisting) {
+        _setOverrides[s.id] = s;
+      }
+    });
+
+    for (final s in renumberedExisting) {
+      unawaited(_persistSet(exercise, s, setId: s.id));
+    }
+    for (final w in materializedWarmups) {
+      unawaited(_persistSet(exercise, w, setId: w.id));
+    }
+  }
+
+  Future<void> _editExerciseNotes(WorkoutExercise exercise) async {
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final initial = _exerciseNotesOverrides.containsKey(exercise.id)
+        ? (_exerciseNotesOverrides[exercise.id] ?? '')
+        : (exercise.notes ?? '');
+    final ctrl = TextEditingController(text: initial);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text(isEn ? 'Exercise Note' : 'Nota del ejercicio'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLines: 3,
+          decoration: InputDecoration(
+            hintText: isEn
+                ? 'e.g. Seat height 4, neutral grip...'
+                : 'Ej. Asiento en nivel 4, agarre neutro...',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(isEn ? 'Cancel' : 'Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: Text(isEn ? 'Save' : 'Guardar'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result == null || !mounted) return;
+    final cleaned = result.trim().isEmpty ? null : result.trim();
+    setState(() => _exerciseNotesOverrides[exercise.id] = cleaned);
+    await ref.read(workoutServiceProvider).updateWorkoutExerciseNotes(
+          workoutExerciseId: exercise.id,
+          notes: cleaned,
+        );
+  }
+
   Future<void> _deleteSet(
     Workout workout,
     WorkoutExercise exercise,
@@ -2940,7 +3322,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       await _syncActiveWorkout();
     } catch (e) {
       if (mounted) {
-        setState(() => _removedSetIds.remove(setId));
+        setState(() {
+          _removedSetIds.remove(setId);
+          _discardedSetIds.remove(setId);
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.setDeleteFailed('$e'))),
         );

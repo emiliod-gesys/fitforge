@@ -26,15 +26,15 @@ class AppConstants {
   ];
 
   static const muscleRecoveryHours = <String, int>{
-    'Pecho': 48,
-    'Espalda': 48,
+    'Pecho': 60,
+    'Espalda': 64,
     'Hombros': 48,
-    'Bíceps': 48,
-    'Tríceps': 48,
-    'Piernas': 48,
-    'Glúteos': 48,
-    'Abdominales': 48,
-    'Antebrazos': 48,
-    'Cardio': 48,
+    'Bíceps': 38,
+    'Tríceps': 42,
+    'Piernas': 78,
+    'Glúteos': 72,
+    'Abdominales': 32,
+    'Antebrazos': 36,
+    'Cardio': 36,
   };
 }

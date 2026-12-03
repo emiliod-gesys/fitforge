@@ -24,7 +24,7 @@ bool tutorialRouteMatches(Uri current, String target) {
 
 abstract final class TutorialNavigation {
   static void start(WidgetRef ref, TutorialTour tour) {
-    if (tour.id == TutorialCatalog.workoutSession) {
+    if (TutorialCatalog.opensPracticeWorkout(tour.id)) {
       final routines = ref.read(routinesProvider).valueOrNull ?? const [];
       if (firstWorkoutTutorialRoutine(routines) == null) return;
     }
@@ -80,8 +80,9 @@ abstract final class TutorialNavigation {
     try {
       await ref.read(tutorialWorkoutSessionProvider.notifier).ensure();
     } catch (_) {}
-    if (ref.read(tutorialControllerProvider).activeTourId !=
-        TutorialCatalog.workoutSession) {
+    if (!TutorialCatalog.opensPracticeWorkout(
+      ref.read(tutorialControllerProvider).activeTourId,
+    )) {
       await ref.read(tutorialWorkoutSessionProvider.notifier).discard();
       return;
     }

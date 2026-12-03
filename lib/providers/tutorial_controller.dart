@@ -173,7 +173,7 @@ class TutorialController extends Notifier<TutorialState> {
 
   void start(String tourId) {
     if (TutorialCatalog.byId(tourId) == null) return;
-    if (tourId != TutorialCatalog.workoutSession) {
+    if (!TutorialCatalog.opensPracticeWorkout(tourId)) {
       unawaited(ref.read(tutorialWorkoutSessionProvider.notifier).discard());
     }
     state = state.copyWith(activeTourId: tourId, stepIndex: 0);

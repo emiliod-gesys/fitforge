@@ -80,8 +80,19 @@ class FoodScreen extends ConsumerWidget {
 
 
     return Scaffold(
-
-      appBar: FitForgeAppBar(title: l10n.foodTitle, showBrandMark: true),
+      appBar: FitForgeAppBar(
+        title: l10n.foodTitle,
+        showBrandMark: true,
+        actions: [
+          IconButton(
+            tooltip: Localizations.localeOf(context).languageCode == 'en'
+                ? 'AI Meal Planner'
+                : 'Menú semanal IA',
+            icon: Icon(Icons.calendar_month_rounded, color: context.accentColor),
+            onPressed: () => context.push('/food/planner'),
+          ),
+        ],
+      ),
 
       body: _FoodBody(
 
@@ -201,7 +212,7 @@ class _FoodBody extends ConsumerWidget {
 
 
 
-    if (summaryAsync.isLoading || !summaryAsync.hasValue) {
+    if (!summaryAsync.hasValue) {
 
       return const FitForgeLoadingScreen();
 
@@ -264,6 +275,8 @@ class _FoodBody extends ConsumerWidget {
           color: context.accentColor,
 
           child: ListView(
+
+            key: const PageStorageKey<String>('food-tab-scroll'),
 
             padding: AppTokens.pagePaddingWithBottomInset(context),
 
@@ -330,6 +343,10 @@ class _FoodBody extends ConsumerWidget {
                 summary: summary,
                 l10n: l10n,
               ),
+
+              const SizedBox(height: 12),
+
+              _FoodSmartQuickBar(selectedDay: normalizedDay),
 
               const SizedBox(height: 16),
 
@@ -499,6 +516,70 @@ class _FoodBody extends ConsumerWidget {
 
   }
 
+}
+
+class _FoodSmartQuickBar extends ConsumerWidget {
+  final DateTime selectedDay;
+
+  const _FoodSmartQuickBar({required this.selectedDay});
+
+  MealType _defaultMealForNow() {
+    final h = DateTime.now().hour;
+    if (h < 11) return MealType.breakfast;
+    if (h < 16) return MealType.lunch;
+    if (h < 21) return MealType.dinner;
+    return MealType.snack;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final accent = context.accentColor;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          ActionChip(
+            avatar: Icon(Icons.mic_rounded, size: 17, color: accent),
+            label: Text(
+              isEn ? 'Dictate meal' : 'Dictar comida',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+            backgroundColor: accent.withValues(alpha: 0.14),
+            side: BorderSide(color: accent.withValues(alpha: 0.45)),
+            onPressed: () {
+              final meal = _defaultMealForNow();
+              ref.read(foodAddRouteArgsProvider.notifier).state = FoodAddRouteArgs(
+                mealType: meal,
+                day: selectedDay,
+                initialMode: FoodAddMode.quick,
+              );
+              context.push(
+                '/food/add',
+                extra: {
+                  'meal': meal,
+                  'day': selectedDay,
+                  'initialMode': FoodAddMode.quick,
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+          ActionChip(
+            avatar: Icon(Icons.auto_awesome_rounded, size: 16, color: accent),
+            label: Text(
+              isEn ? '7-Day Menu & Chef' : 'Menú 7 días y Chef IA',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+            backgroundColor: AppColors.card,
+            side: const BorderSide(color: AppColors.border),
+            onPressed: () => context.push('/food/planner'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 

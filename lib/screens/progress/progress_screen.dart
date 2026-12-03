@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/muscle_inference.dart';
+import '../../core/utils/muscle_rank_calculator.dart';
 import '../../core/utils/player_level.dart';
 import '../../core/utils/progress_stats.dart';
 import '../../core/utils/progress_weekly_volume.dart';
@@ -23,6 +25,8 @@ import '../../widgets/progress/progress_hero_card.dart';
 import '../../widgets/progress/progress_milestones_carousel.dart';
 import '../../widgets/progress/progress_muscle_filter_bar.dart';
 import '../../widgets/progress/progress_stats_grid.dart';
+import '../../widgets/progress/progress_photo_compare_card.dart';
+import '../../widgets/progress/progress_symmetry_ranks_card.dart';
 import '../../widgets/progress/progress_training_calendar.dart';
 import '../../widgets/progress/progress_trainer_card.dart';
 import '../../widgets/progress/progress_volume_chart.dart';
@@ -82,6 +86,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final profileAsync = ref.watch(profileProvider);
     final weeklyStatsAsync = ref.watch(workoutWeeklyStatsProvider);
     final workoutsAsync = ref.watch(workoutHistoryProvider);
+    final rankWorkoutsAsync = ref.watch(weeklyRankWorkoutsProvider);
     final completedDatesAsync = ref.watch(completedWorkoutDatesProvider);
     final bodyAsync = ref.watch(bodyMeasurementsProvider);
     final myTrainerAsync = ref.watch(myTrainerProvider);
@@ -96,6 +101,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       ref.invalidate(completedWorkoutDatesProvider);
       ref.invalidate(workoutWeeklyStatsProvider);
       ref.invalidate(workoutHistoryProvider);
+      ref.invalidate(weeklyRankWorkoutsProvider);
       ref.invalidate(loggedExercisesProvider);
       ref.invalidate(progressExerciseCurveProvider);
       ref.invalidate(bodyMeasurementsProvider);
@@ -103,7 +109,19 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
 
     return Scaffold(
-      appBar: FitForgeAppBar(title: l10n.progressTitle, showBrandMark: true),
+      appBar: FitForgeAppBar(
+        title: l10n.progressTitle,
+        showBrandMark: true,
+        actions: [
+          IconButton(
+            tooltip: Localizations.localeOf(context).languageCode == 'en'
+                ? 'Import Hevy / Strong CSV'
+                : 'Importar Hevy / Strong CSV',
+            onPressed: () => context.push('/profile/import-csv'),
+            icon: const Icon(Icons.upload_file_outlined),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: onRefresh,
         child: ListView(
@@ -192,6 +210,27 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               loading: () => const _ChartSkeleton(),
               error: (_, __) => const SizedBox.shrink(),
             ),
+            const SizedBox(height: 20),
+            Builder(
+              builder: (context) {
+                final profile = profileAsync.valueOrNull;
+                final prs = prsAsync.valueOrNull ?? const <PersonalRecord>[];
+                final rankWorkouts = rankWorkoutsAsync.valueOrNull ?? const [];
+                final symmetry = MuscleRankCalculator.evaluate(
+                  personalRecords: prs,
+                  recentWorkouts: rankWorkouts,
+                  catalog: catalog,
+                  bodyWeightKg: profile?.bodyWeight,
+                  gender: profile?.gender,
+                );
+                return ProgressSymmetryRanksCard(
+                  summary: symmetry,
+                  gender: profile?.gender,
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+            ProgressPhotoCompareCard(unitSystem: unitSystem),
             const SizedBox(height: 20),
             workoutsAsync.when(
               data: (workouts) => Column(

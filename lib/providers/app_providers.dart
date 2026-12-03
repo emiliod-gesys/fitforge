@@ -24,6 +24,7 @@ import '../models/routine.dart';
 import '../models/workout.dart';
 import '../models/workout_summary.dart';
 import '../services/ai_coach_service.dart';
+import '../services/coach_history_store.dart';
 import '../services/auth_service.dart';
 import '../services/billing_service.dart';
 import '../services/custom_exercise_repository.dart';
@@ -210,6 +211,7 @@ final aiCoachServiceProvider = Provider(
   (ref) => AiCoachService(ref.watch(profileServiceProvider)),
 );
 final coachUsageServiceProvider = Provider((ref) => CoachUsageService());
+final coachHistoryStoreProvider = Provider((ref) => CoachHistoryStore());
 final coachNutritionServiceProvider = Provider(
   (ref) => CoachNutritionService(
     foodService: ref.watch(foodServiceProvider),
@@ -349,6 +351,13 @@ final recentWorkoutsProvider = FutureProvider((ref) async {
 final workoutHistoryProvider = FutureProvider((ref) async {
   ref.watch(authStateProvider);
   return ref.watch(workoutServiceProvider).getWorkoutSummaries(limit: 100);
+});
+
+/// Entrenos de la última semana con sus series. El historial resumido no las incluye.
+final weeklyRankWorkoutsProvider = FutureProvider<List<Workout>>((ref) async {
+  ref.watch(authStateProvider);
+  ref.watch(workoutHistoryProvider);
+  return ref.watch(workoutServiceProvider).getRecentCompletedWorkoutsWithSets();
 });
 
 final milestoneTotalsProvider = FutureProvider((ref) async {

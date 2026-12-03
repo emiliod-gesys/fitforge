@@ -484,6 +484,9 @@ abstract final class AiCoachContextBuilder {
         return '${snap.rawValue!.toStringAsFixed(0)} kcal';
       case BodyMetricKind.years:
         return '${snap.rawValue!.toStringAsFixed(0)} años';
+      case BodyMetricKind.length:
+        final unit = unitSystem == 'lb' ? 'in' : 'cm';
+        return '${snap.rawValue!.toStringAsFixed(1)} $unit';
     }
   }
 
@@ -493,6 +496,11 @@ abstract final class AiCoachContextBuilder {
       'bmi' => 'IMC',
       'body_fat' => 'Grasa corporal',
       'bmr' => 'Tasa metabólica basal',
+      'waist' => 'Cintura',
+      'chest' => 'Pecho',
+      'arm' => 'Brazo',
+      'hips' => 'Cadera',
+      'thigh' => 'Muslo',
       _ => key,
     };
   }

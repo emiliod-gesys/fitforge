@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/subscription/subscription_features.dart';
 import '../models/profile.dart';
 import 'profile_service.dart';
+import 'supabase_service.dart';
 
 /// Estado de uso diario del Coach IA.
 class CoachUsageStatus {
@@ -26,7 +29,7 @@ class CoachUsageStatus {
   bool get canSend => isUnlimited || remaining > 0;
 }
 
-/// Cuenta mensajes del Coach IA por día (almacenamiento local).
+/// Cuenta mensajes del Coach IA por día (sincronizado con servidor + espejo local offline).
 class CoachUsageService {
   static const _countKey = 'coach_daily_message_count';
   static const _dateKey = 'coach_daily_message_date';
@@ -60,8 +63,20 @@ class CoachUsageService {
     if (limit == null) {
       return CoachUsageStatus(used: 0, limit: null, hasUserOwnedApiKey: ownsKey);
     }
-    final used = await _todayCount();
-    return CoachUsageStatus(used: used, limit: limit, hasUserOwnedApiKey: ownsKey);
+
+    final localUsed = await _todayCount();
+    final remoteUsed = await _fetchServerCount(increment: false);
+    final effectiveUsed = remoteUsed != null
+        ? math.max(localUsed, remoteUsed)
+        : localUsed;
+    if (effectiveUsed > localUsed) {
+      await _setLocalTodayCount(effectiveUsed);
+    }
+    return CoachUsageStatus(
+      used: effectiveUsed,
+      limit: limit,
+      hasUserOwnedApiKey: ownsKey,
+    );
   }
 
   Future<bool> canSendMessage(
@@ -73,17 +88,35 @@ class CoachUsageService {
   }
 
   Future<void> recordMessage() async {
-    final prefs = await SharedPreferences.getInstance();
-    final today = _todayKey();
-    final storedDate = prefs.getString(_dateKey);
-    var count = prefs.getInt(_countKey) ?? 0;
-
-    if (storedDate != today) {
-      count = 0;
+    final localCount = await _todayCount() + 1;
+    await _setLocalTodayCount(localCount);
+    final remoteCount = await _fetchServerCount(increment: true);
+    if (remoteCount != null && remoteCount > localCount) {
+      await _setLocalTodayCount(remoteCount);
     }
+  }
 
-    await prefs.setString(_dateKey, today);
-    await prefs.setInt(_countKey, count + 1);
+  Future<int?> _fetchServerCount({required bool increment}) async {
+    if (!SupabaseService.isAuthenticated) return null;
+    try {
+      final result = await SupabaseService.client.rpc(
+        'get_or_increment_coach_usage',
+        params: {'p_increment': increment},
+      );
+      if (result is Map) {
+        final used = (result['used'] as num?)?.toInt();
+        return used;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _setLocalTodayCount(int count) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_dateKey, _todayKey());
+    await prefs.setInt(_countKey, count);
   }
 
   Future<int> _todayCount() async {

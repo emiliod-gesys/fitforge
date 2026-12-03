@@ -6,6 +6,32 @@ import '../core/utils/supabase_datetime.dart';
 import '../core/utils/exercise_load.dart';
 import 'exercise_logging.dart';
 
+enum WorkoutSetType {
+  normal('normal'),
+  warmup('warmup'),
+  dropset('dropset'),
+  failure('failure');
+
+  const WorkoutSetType(this.code);
+  final String code;
+
+  static WorkoutSetType fromJson(String? raw) {
+    for (final value in values) {
+      if (value.code == raw) return value;
+    }
+    return WorkoutSetType.normal;
+  }
+
+  WorkoutSetType next() {
+    return switch (this) {
+      WorkoutSetType.normal => WorkoutSetType.warmup,
+      WorkoutSetType.warmup => WorkoutSetType.dropset,
+      WorkoutSetType.dropset => WorkoutSetType.failure,
+      WorkoutSetType.failure => WorkoutSetType.normal,
+    };
+  }
+}
+
 class WorkoutSet {
   final String id;
   final int setNumber;
@@ -19,6 +45,7 @@ class WorkoutSet {
   final double? inclinePercent;
   final int? steps;
   final ExerciseLoggingType loggingType;
+  final WorkoutSetType setType;
 
   const WorkoutSet({
     required this.id,
@@ -33,9 +60,11 @@ class WorkoutSet {
     this.inclinePercent,
     this.steps,
     this.loggingType = ExerciseLoggingType.strength,
+    this.setType = WorkoutSetType.normal,
   });
 
   bool get isCardio => loggingType == ExerciseLoggingType.cardio;
+  bool get isWarmup => setType == WorkoutSetType.warmup;
 
   factory WorkoutSet.fromJson(Map<String, dynamic> json) {
     return WorkoutSet(
@@ -53,6 +82,7 @@ class WorkoutSet {
       inclinePercent: (json['incline_percent'] as num?)?.toDouble(),
       steps: json['steps'] as int?,
       loggingType: ExerciseLoggingType.fromJson(json['logging_type'] as String?),
+      setType: WorkoutSetType.fromJson(json['set_type'] as String?),
     );
   }
 
@@ -68,9 +98,11 @@ class WorkoutSet {
         if (inclinePercent != null) 'incline_percent': inclinePercent,
         if (steps != null) 'steps': steps,
         'logging_type': loggingType.toJson(),
+        'set_type': setType.code,
       };
 
   WorkoutSet copyWith({
+    int? setNumber,
     double? weight,
     int? reps,
     int? rir,
@@ -80,10 +112,11 @@ class WorkoutSet {
     double? inclinePercent,
     int? steps,
     ExerciseLoggingType? loggingType,
+    WorkoutSetType? setType,
   }) {
     return WorkoutSet(
       id: id,
-      setNumber: setNumber,
+      setNumber: setNumber ?? this.setNumber,
       weight: weight ?? this.weight,
       reps: reps ?? this.reps,
       rir: rir ?? this.rir,
@@ -94,6 +127,7 @@ class WorkoutSet {
       inclinePercent: inclinePercent ?? this.inclinePercent,
       steps: steps ?? this.steps,
       loggingType: loggingType ?? this.loggingType,
+      setType: setType ?? this.setType,
     );
   }
 }

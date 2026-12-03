@@ -284,5 +284,9 @@ class OfflineWorkoutSupport {
     await _outbox.clearWorkout(workoutId);
   }
 
+  /// Cierra la sesión en pantalla sin borrar el entreno ya guardado en el teléfono.
+  Future<void> releaseLocalActiveWorkout(String userId) =>
+      _localStore.setActiveWorkoutId(userId, null);
+
   Future<void> clearQueuedOps(String workoutId) => _outbox.clearWorkout(workoutId);
 }
