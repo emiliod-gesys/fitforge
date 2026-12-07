@@ -12,6 +12,7 @@ import '../models/feed_comment.dart';
 import '../models/feed_reaction.dart';
 import '../models/leaderboard.dart';
 import '../models/profile.dart';
+import '../models/routine.dart';
 import '../models/social.dart';
 import 'feed_media_service.dart';
 import 'supabase_service.dart';
@@ -334,13 +335,11 @@ class SocialService {
         .whereType<String>()
         .where((id) => id.isNotEmpty)
         .toList();
-    final reactions = await getFeedReactions(postIds);
-    final commentCounts = await getFeedCommentCounts(postIds);
-    final imagePaths = notifications
-        .map((n) => n.feedImagePath)
-        .whereType<String>()
-        .where((p) => p.isNotEmpty);
-    final signedUrls = await _feedMedia.signedUrlsForPaths(imagePaths);
+    final (reactions, commentCounts, signedUrls) = await (
+      getFeedReactions(postIds),
+      getFeedCommentCounts(postIds),
+      _feedMedia.signedUrlsForPaths(notifications.expand((n) => n.feedImagePaths)),
+    ).wait;
 
     return notifications
         .map(
@@ -349,11 +348,21 @@ class SocialService {
             reactions: n.feedPostId != null
                 ? (reactions[n.feedPostId!] ?? FeedReactionSummary.empty)
                 : FeedReactionSummary.empty,
-            imageUrl: n.feedImagePath != null ? signedUrls[n.feedImagePath!] : null,
+            images: _imagesFor(n, signedUrls),
             commentCount: n.feedPostId != null ? (commentCounts[n.feedPostId!] ?? 0) : 0,
           ),
         )
         .toList();
+  }
+
+  static List<FeedImage> _imagesFor(
+    SocialNotification notification,
+    Map<String, String> signedUrls,
+  ) {
+    return [
+      for (final path in notification.feedImagePaths)
+        if (signedUrls[path] case final url?) FeedImage(path: path, url: url),
+    ];
   }
 
   Future<Map<String, int>> getFeedCommentCounts(List<String> postIds) async {
@@ -581,15 +590,18 @@ class SocialService {
         : (await getFeedReactions([canonicalPostId]))[canonicalPostId] ??
             FeedReactionSummary.empty;
 
-    final imagePath = notification.feedImagePath;
-    final imageUrl = imagePath != null ? await _feedMedia.signedUrlForPath(imagePath) : null;
-    final comments = canonicalPostId != null ? await getFeedComments(canonicalPostId) : const <FeedComment>[];
+    final (signedUrls, comments) = await (
+      _feedMedia.signedUrlsForPaths(notification.feedImagePaths),
+      canonicalPostId != null
+          ? getFeedComments(canonicalPostId)
+          : Future.value(const <FeedComment>[]),
+    ).wait;
 
     return FeedPostDetailData(
       post: FeedPost(
         notification: notification,
         reactions: reactions,
-        imageUrl: imageUrl,
+        images: _imagesFor(notification, signedUrls),
         commentCount: comments.length,
       ),
       comments: comments,
@@ -616,37 +628,60 @@ class SocialService {
     return (list.first as Map)['id'] as String?;
   }
 
-  /// Publicación manual: texto (≤150), imagen opcional y/o PR de los últimos 30 días.
+  /// Publicación a mano, solo con plan de pago: texto, hasta 4 fotos, una
+  /// rutina propia y/o un récord. El servidor copia la rutina al publicar.
   Future<void> createUserPost({
     required String text,
-    File? imageFile,
+    List<File> images = const [],
+    Routine? routine,
     PersonalRecord? personalRecord,
   }) async {
     final uid = _userId;
     if (uid == null) throw StateError('not_authenticated');
 
     final trimmed = text.trim();
-    if (trimmed.length > SocialFeed.maxPostLength) {
+    if (SocialFeed.postLength(trimmed) > SocialFeed.maxPostLength) {
       throw StateError('text_too_long');
     }
-    if (trimmed.isEmpty && imageFile == null && personalRecord == null) {
+    if (images.length > SocialFeed.maxPostPhotos) {
+      throw StateError('too_many_images');
+    }
+    if (trimmed.isEmpty && images.isEmpty && routine == null && personalRecord == null) {
       throw StateError('post_empty');
     }
 
-    String? imagePath;
-    if (imageFile != null) {
-      imagePath = await _feedMedia.uploadFeedImage(imageFile);
+    final attempts = await Future.wait([
+      for (final image in images)
+        _feedMedia.uploadFeedImage(image).then<Object>(
+              (path) => path,
+              onError: (Object error) => error,
+            ),
+    ]);
+    final uploaded = attempts.whereType<String>().toList();
+    for (final attempt in attempts) {
+      if (attempt is! String) {
+        await _feedMedia.removeOwnImages(uploaded);
+        throw attempt;
+      }
     }
 
-    final metadata = <String, dynamic>{
-      if (imagePath != null) 'image_path': imagePath,
-      if (personalRecord != null) 'pr': FeedPersonalRecord.toMetadata(personalRecord),
-    };
-
-    await _client.rpc('create_feed_post', params: {
-      'p_text': trimmed,
-      'p_metadata': metadata,
-    });
+    try {
+      await _client.rpc('create_feed_post', params: {
+        'p_text': trimmed,
+        'p_metadata': {
+          if (uploaded.isNotEmpty) 'image_path': uploaded.first,
+          if (uploaded.isNotEmpty) 'image_paths': uploaded,
+          if (routine != null) 'routine_id': routine.id,
+          if (personalRecord != null) 'pr': FeedPersonalRecord.toMetadata(personalRecord),
+        },
+      });
+    } on PostgrestException catch (e) {
+      await _feedMedia.removeOwnImages(uploaded);
+      if (e.message.contains('feed_post_requires_plan')) {
+        throw StateError('plan_required');
+      }
+      rethrow;
+    }
   }
 
   /// Sube la foto del entreno y la enlaza al resumen y a la publicación de rutina completada.

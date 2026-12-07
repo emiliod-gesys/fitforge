@@ -1,3 +1,4 @@
+import 'package:fitforge/core/runner/runner_models.dart';
 import 'package:fitforge/l10n/app_localizations.dart';
 import 'package:fitforge/models/workout.dart';
 import 'package:fitforge/models/workout_summary.dart';
@@ -36,6 +37,53 @@ WorkoutSummaryData _gymSummary({String? photo}) {
         totalReps: 30,
       ),
     ],
+  );
+}
+
+WorkoutSummaryData _outdoorRunSummary({String? photo}) {
+  return WorkoutSummaryData(
+    workout: Workout(
+      id: 'r1',
+      userId: 'u1',
+      name: 'Salir a correr',
+      startedAt: DateTime.utc(2026, 12, 6, 13),
+      completedAt: DateTime.utc(2026, 12, 6, 13, 40),
+      runnerRoute: const [
+        RunnerRoutePoint(lat: 14.6000, lng: -90.5000, timestampMs: 0),
+        RunnerRoutePoint(lat: 14.6040, lng: -90.4980, timestampMs: 60000),
+        RunnerRoutePoint(lat: 14.6060, lng: -90.4930, timestampMs: 120000),
+        RunnerRoutePoint(lat: 14.6010, lng: -90.4910, timestampMs: 180000),
+      ],
+    ),
+    durationMinutes: 40,
+    totalVolumeKg: 0,
+    totalReps: 0,
+    maxWeightKg: null,
+    exercises: const [],
+    isRunner: true,
+    finishPhotoLocalPath: photo,
+  );
+}
+
+Widget _host(Widget Function(AppLocalizations l10n) builder) {
+  return MaterialApp(
+    locale: const Locale('es'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    home: Scaffold(
+      body: Builder(
+        builder: (context) {
+          final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+          if (l10n == null) return const SizedBox.shrink();
+          return builder(l10n);
+        },
+      ),
+    ),
   );
 }
 
@@ -147,5 +195,28 @@ void main() {
     expect(image.width, 1080);
     expect(image.height, 1920);
     image.dispose();
+  });
+
+  testWidgets('una ruta al aire libre se dibuja como silueta, sin mapa ni red', (tester) async {
+    for (final photo in [null, 'missing.jpg']) {
+      await tester.pumpWidget(
+        _host(
+          (l10n) => Align(
+            alignment: Alignment.topLeft,
+            child: WorkoutShareStory(
+              summary: _outdoorRunSummary(photo: photo),
+              unitSystem: 'metric',
+              l10n: l10n,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Salir a correr'), findsOneWidget);
+      expect(find.text('FORGEN'), findsOneWidget);
+      expect(find.text('Tiempo'), findsOneWidget);
+    }
   });
 }

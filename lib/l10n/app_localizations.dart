@@ -3050,12 +3050,6 @@ abstract class AppLocalizations {
   /// **'Nueva publicación'**
   String get feedComposeTitle;
 
-  /// No description provided for @feedComposeHint.
-  ///
-  /// In es, this message translates to:
-  /// **'¿Qué quieres compartir? (máx. 150 caracteres)'**
-  String get feedComposeHint;
-
   /// No description provided for @feedComposePublish.
   ///
   /// In es, this message translates to:
@@ -3083,7 +3077,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedComposeTextTooLong.
   ///
   /// In es, this message translates to:
-  /// **'El texto debe tener 150 caracteres o menos'**
+  /// **'El texto debe tener 500 caracteres o menos'**
   String get feedComposeTextTooLong;
 
   /// No description provided for @feedComposeImageTooLarge.
@@ -3901,6 +3895,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Cambiar cámara'**
   String get workoutFinishPhotoSwitchCamera;
+
+  /// No description provided for @workoutFinishPhotoRetake.
+  ///
+  /// In es, this message translates to:
+  /// **'Repetir'**
+  String get workoutFinishPhotoRetake;
+
+  /// No description provided for @workoutFinishPhotoUse.
+  ///
+  /// In es, this message translates to:
+  /// **'Usar foto'**
+  String get workoutFinishPhotoUse;
 
   /// No description provided for @workoutFinishPhotoUnavailable.
   ///
@@ -9674,6 +9680,282 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Entrenamientos, publicaciones, niveles y récords.'**
   String get notificationFriendActivitySubtitle;
+
+  /// No description provided for @feedComposerPrompt.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Qué entrenaste hoy?'**
+  String get feedComposerPrompt;
+
+  /// No description provided for @feedComposerLockedSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tus entrenos y logros se comparten solos'**
+  String get feedComposerLockedSubtitle;
+
+  /// No description provided for @feedPlanBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Gymrat'**
+  String get feedPlanBadge;
+
+  /// No description provided for @feedFilterAll.
+  ///
+  /// In es, this message translates to:
+  /// **'Todo'**
+  String get feedFilterAll;
+
+  /// No description provided for @feedFilterWorkouts.
+  ///
+  /// In es, this message translates to:
+  /// **'Entrenos'**
+  String get feedFilterWorkouts;
+
+  /// No description provided for @feedFilterAchievements.
+  ///
+  /// In es, this message translates to:
+  /// **'Logros'**
+  String get feedFilterAchievements;
+
+  /// No description provided for @feedFilterPosts.
+  ///
+  /// In es, this message translates to:
+  /// **'Publicaciones'**
+  String get feedFilterPosts;
+
+  /// No description provided for @feedFilterEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Nada por aquí esta semana.'**
+  String get feedFilterEmpty;
+
+  /// No description provided for @feedWorkoutModeGym.
+  ///
+  /// In es, this message translates to:
+  /// **'Entreno'**
+  String get feedWorkoutModeGym;
+
+  /// No description provided for @feedWorkoutModeRun.
+  ///
+  /// In es, this message translates to:
+  /// **'Carrera'**
+  String get feedWorkoutModeRun;
+
+  /// No description provided for @feedWorkoutModeHyrox.
+  ///
+  /// In es, this message translates to:
+  /// **'Hyrox'**
+  String get feedWorkoutModeHyrox;
+
+  /// No description provided for @feedStatExercises.
+  ///
+  /// In es, this message translates to:
+  /// **'Ejercicios'**
+  String get feedStatExercises;
+
+  /// No description provided for @feedStatSets.
+  ///
+  /// In es, this message translates to:
+  /// **'Series'**
+  String get feedStatSets;
+
+  /// No description provided for @feedStatPace.
+  ///
+  /// In es, this message translates to:
+  /// **'Ritmo'**
+  String get feedStatPace;
+
+  /// No description provided for @feedAchievementMilestone.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva medalla'**
+  String get feedAchievementMilestone;
+
+  /// No description provided for @feedAchievementLevelUp.
+  ///
+  /// In es, this message translates to:
+  /// **'Subió de nivel'**
+  String get feedAchievementLevelUp;
+
+  /// No description provided for @feedAchievementLevelUpSelf.
+  ///
+  /// In es, this message translates to:
+  /// **'Subiste de nivel'**
+  String get feedAchievementLevelUpSelf;
+
+  /// No description provided for @feedAchievementPr.
+  ///
+  /// In es, this message translates to:
+  /// **'Nuevo récord'**
+  String get feedAchievementPr;
+
+  /// No description provided for @feedSeeMore.
+  ///
+  /// In es, this message translates to:
+  /// **'ver más'**
+  String get feedSeeMore;
+
+  /// No description provided for @feedSeeLess.
+  ///
+  /// In es, this message translates to:
+  /// **'ver menos'**
+  String get feedSeeLess;
+
+  /// No description provided for @feedRoutineLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Rutina'**
+  String get feedRoutineLabel;
+
+  /// No description provided for @feedRoutineView.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver rutina'**
+  String get feedRoutineView;
+
+  /// No description provided for @feedRoutineByAuthor.
+  ///
+  /// In es, this message translates to:
+  /// **'Rutina de {name}'**
+  String feedRoutineByAuthor(String name);
+
+  /// No description provided for @feedRoutineMore.
+  ///
+  /// In es, this message translates to:
+  /// **'+{count} más'**
+  String feedRoutineMore(int count);
+
+  /// No description provided for @feedRoutineSave.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar en mis rutinas'**
+  String get feedRoutineSave;
+
+  /// No description provided for @feedRoutineOwnHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Así la ven tus amigos. Pueden guardarla en sus rutinas.'**
+  String get feedRoutineOwnHint;
+
+  /// No description provided for @feedPostMenuTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Opciones'**
+  String get feedPostMenuTooltip;
+
+  /// No description provided for @feedComposeHintRich.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuenta cómo te fue, comparte una rutina o presume tu récord…'**
+  String get feedComposeHintRich;
+
+  /// No description provided for @feedComposeEmptyRich.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe algo o añade fotos, una rutina o un récord'**
+  String get feedComposeEmptyRich;
+
+  /// No description provided for @feedComposeRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Rutina'**
+  String get feedComposeRoutine;
+
+  /// No description provided for @feedComposePhotosLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Máximo {max} fotos por publicación'**
+  String feedComposePhotosLimit(int max);
+
+  /// No description provided for @feedComposePickRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige una rutina'**
+  String get feedComposePickRoutine;
+
+  /// No description provided for @feedComposeNoRoutines.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes rutinas guardadas'**
+  String get feedComposeNoRoutines;
+
+  /// No description provided for @feedComposePickPr.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige un récord'**
+  String get feedComposePickPr;
+
+  /// No description provided for @feedComposeAudience.
+  ///
+  /// In es, this message translates to:
+  /// **'Lo verán tus amigos durante 7 días'**
+  String get feedComposeAudience;
+
+  /// No description provided for @feedComposeDiscardTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Descartar publicación?'**
+  String get feedComposeDiscardTitle;
+
+  /// No description provided for @feedComposeDiscardBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Se perderán el texto y las fotos que elegiste.'**
+  String get feedComposeDiscardBody;
+
+  /// No description provided for @feedComposeDiscard.
+  ///
+  /// In es, this message translates to:
+  /// **'Descartar'**
+  String get feedComposeDiscard;
+
+  /// No description provided for @feedComposeKeepEditing.
+  ///
+  /// In es, this message translates to:
+  /// **'Seguir editando'**
+  String get feedComposeKeepEditing;
+
+  /// No description provided for @feedComposeRemove.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar'**
+  String get feedComposeRemove;
+
+  /// No description provided for @feedPlanGateTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Publica en el feed con Gymrat'**
+  String get feedPlanGateTitle;
+
+  /// No description provided for @feedPlanGateSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Con Gymrat o Gymrat Pro compartes fotos, rutinas y récords con tus amigos. Tus entrenos y logros se publican solos en cualquier plan.'**
+  String get feedPlanGateSubtitle;
+
+  /// No description provided for @feedPlanRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Publicar en el feed es para Gymrat y Gymrat Pro.'**
+  String get feedPlanRequired;
+
+  /// No description provided for @routinePostToFeed.
+  ///
+  /// In es, this message translates to:
+  /// **'Publicar en el feed'**
+  String get routinePostToFeed;
+
+  /// No description provided for @feedLoadFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo cargar el feed'**
+  String get feedLoadFailed;
+
+  /// No description provided for @feedRetry.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar'**
+  String get feedRetry;
 }
 
 class _AppLocalizationsDelegate

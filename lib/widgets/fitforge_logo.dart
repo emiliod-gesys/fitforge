@@ -10,6 +10,7 @@ enum FitForgeLogoVariant { full, icon, wordmark }
 abstract final class ForgenBrandAssets {
   static const brandLockup = 'assets/images/logo_brand.png';
   static const icon = 'assets/images/logo_icon.png';
+  static const iconWhite = 'assets/images/logo_white.png';
 }
 
 class FitForgeLogo extends StatelessWidget {

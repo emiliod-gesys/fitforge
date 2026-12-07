@@ -173,8 +173,13 @@ class _SocialScreenState extends ConsumerState<SocialScreen> with SingleTickerPr
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: context.accentColor,
+          indicatorWeight: 3,
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: AppColors.border.withValues(alpha: 0.6),
           labelColor: context.accentColor,
           unselectedLabelColor: AppColors.textMuted,
+          labelStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+          unselectedLabelStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           tabs: [
             Tab(text: l10n.socialTabFeed),
             Tab(text: l10n.socialTabFriends),

@@ -36,6 +36,7 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
   bool _opening = true;
   bool _capturing = false;
   bool _unavailable = false;
+  File? _shot;
 
   bool get _canSwitch => _front != null && _back != null;
 
@@ -76,7 +77,7 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
   }
 
   Future<void> _toggleCamera() async {
-    if (_capturing || _opening || !_canSwitch) return;
+    if (_capturing || _opening || !_canSwitch || _shot != null) return;
     final next = _active?.lensDirection == CameraLensDirection.front ? _back : _front;
     if (next == null) return;
     await _mountCamera(next);
@@ -90,35 +91,59 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
     await previous?.dispose();
     if (!mounted || generation != _mountGeneration) return;
 
-    try {
-      final controller = CameraController(
+    // 1080p comes out 16:9, which is the story itself once held upright.
+    CameraController? controller;
+    for (final preset in const [
+      ResolutionPreset.veryHigh,
+      ResolutionPreset.high,
+      ResolutionPreset.medium,
+    ]) {
+      final candidate = CameraController(
         description,
-        ResolutionPreset.medium,
+        preset,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
-      await controller.initialize();
       try {
-        await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
-      } catch (_) {}
-      if (!mounted || generation != _mountGeneration) {
-        await controller.dispose();
-        return;
+        await candidate.initialize();
+        controller = candidate;
+        break;
+      } catch (_) {
+        await candidate.dispose();
       }
-      setState(() {
-        _controller = controller;
-        _active = description;
-        _mirrorPreview = description.lensDirection == CameraLensDirection.front;
-        _opening = false;
-        _unavailable = false;
-      });
-    } catch (_) {
+      if (!mounted || generation != _mountGeneration) return;
+    }
+
+    if (controller == null) {
       if (!mounted || generation != _mountGeneration) return;
       setState(() {
         _opening = false;
         _unavailable = true;
       });
+      return;
     }
+
+    try {
+      await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
+    } catch (_) {}
+    final front = description.lensDirection == CameraLensDirection.front;
+    // iOS lights the whole screen as a selfie flash while the mode stays on auto.
+    if (front) {
+      try {
+        await controller.setFlashMode(FlashMode.off);
+      } catch (_) {}
+    }
+    if (!mounted || generation != _mountGeneration) {
+      await controller.dispose();
+      return;
+    }
+    setState(() {
+      _controller = controller;
+      _active = description;
+      _mirrorPreview = front;
+      _opening = false;
+      _unavailable = false;
+    });
   }
 
   Future<void> _capture() async {
@@ -133,11 +158,34 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
       );
       final file = File('${shot.path}.jpg');
       await file.writeAsBytes(cropped, flush: true);
+      try {
+        await controller.pausePreview();
+      } catch (_) {}
       if (!mounted) return;
-      Navigator.of(context).pop(file);
+      setState(() {
+        _shot = file;
+        _capturing = false;
+      });
     } catch (_) {
       if (mounted) setState(() => _capturing = false);
     }
+  }
+
+  Future<void> _retake() async {
+    final shot = _shot;
+    setState(() => _shot = null);
+    try {
+      await _controller?.resumePreview();
+    } catch (_) {}
+    try {
+      await shot?.delete();
+    } catch (_) {}
+  }
+
+  void _usePhoto() {
+    final shot = _shot;
+    if (shot == null) return;
+    Navigator.of(context).pop(shot);
   }
 
   void _skip() {
@@ -156,112 +204,101 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
     final l10n = context.l10n;
     final controller = _controller;
     final ready = controller != null && controller.value.isInitialized && !_unavailable;
+    final shot = _shot;
+
+    final Widget frame;
+    if (shot != null) {
+      frame = Image.file(shot, fit: BoxFit.cover, gaplessPlayback: true);
+    } else if (_opening) {
+      frame = const Center(child: CircularProgressIndicator(color: Colors.white));
+    } else if (!ready) {
+      frame = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            l10n.workoutFinishPhotoUnavailable,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, height: 1.4),
+          ),
+        ),
+      );
+    } else {
+      frame = _CoverCameraPreview(controller: controller);
+    }
 
     return PopScope(
-      canPop: !_capturing,
+      canPop: !_capturing && shot == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _shot != null) _retake();
+      },
       child: Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          child: Column(
-            children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _capturing ? null : _skip,
-                  child: Text(
-                    l10n.workoutFinishPhotoSkip,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: ColoredBox(
-                      color: AppColors.card,
-                      child: _opening
-                          ? const Center(
-                              child: CircularProgressIndicator(color: Colors.white),
-                            )
-                          : _unavailable || !ready
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24),
-                                    child: Text(
-                                      l10n.workoutFinishPhotoUnavailable,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(color: Colors.white, height: 1.4),
-                                    ),
-                                  ),
-                                )
-                              : _CroppedCameraPreview(controller: controller),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 120,
-                child: ready
-                    ? Row(
-                        children: [
-                          const Expanded(child: SizedBox.shrink()),
-                          Semantics(
-                            button: true,
-                            label: l10n.workoutFinishPhotoCapture,
-                            child: GestureDetector(
-                              onTap: _capturing ? null : _capture,
-                              child: Container(
-                                width: 76,
-                                height: 76,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 4),
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: workoutFinishPhotoAspectRatio,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const ColoredBox(color: AppColors.card),
+                    frame,
+                    if (shot == null)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: _EdgeShade(
+                          top: true,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _capturing ? null : _skip,
+                              child: Text(
+                                l10n.workoutFinishPhotoSkip,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
                                 ),
-                                alignment: Alignment.center,
-                                child: _capturing
-                                    ? const SizedBox(
-                                        width: 28,
-                                        height: 28,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.5,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : Container(
-                                        width: 60,
-                                        height: 60,
-                                        decoration: const BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Colors.white,
-                                        ),
-                                      ),
                               ),
                             ),
                           ),
-                          Expanded(
-                            child: _canSwitch
-                                ? IconButton(
-                                    onPressed: _capturing ? null : _toggleCamera,
-                                    tooltip: l10n.workoutFinishPhotoSwitchCamera,
-                                    icon: const Icon(
-                                      Icons.cameraswitch_outlined,
-                                      color: Colors.white,
-                                      size: 32,
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      )
-                    : const SizedBox.shrink(),
+                        ),
+                      ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _EdgeShade(
+                        top: false,
+                        child: SizedBox(
+                          height: 120,
+                          child: shot != null
+                              ? _ReviewActions(
+                                  retakeLabel: l10n.workoutFinishPhotoRetake,
+                                  useLabel: l10n.workoutFinishPhotoUse,
+                                  onRetake: _retake,
+                                  onUse: _usePhoto,
+                                )
+                              : ready
+                                  ? _ShutterRow(
+                                      capturing: _capturing,
+                                      captureLabel: l10n.workoutFinishPhotoCapture,
+                                      switchLabel: l10n.workoutFinishPhotoSwitchCamera,
+                                      canSwitch: _canSwitch,
+                                      onCapture: _capture,
+                                      onSwitch: _toggleCamera,
+                                    )
+                                  : const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -269,14 +306,15 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
   }
 }
 
-class _CroppedCameraPreview extends StatelessWidget {
-  const _CroppedCameraPreview({required this.controller});
+/// Llena el marco 9:16 con la cámara, recortando lo que sobra por igual a cada lado.
+class _CoverCameraPreview extends StatelessWidget {
+  const _CoverCameraPreview({required this.controller});
 
   final CameraController controller;
 
   double get _displayedAspect {
     final raw = controller.value.aspectRatio;
-    if (raw <= 0) return 3 / 4;
+    if (raw <= 0) return 9 / 16;
     final orientation = controller.value.previewPauseOrientation ??
         controller.value.lockedCaptureOrientation ??
         controller.value.deviceOrientation;
@@ -287,78 +325,165 @@ class _CroppedCameraPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxW = constraints.maxWidth;
-        final maxH = constraints.maxHeight;
-        final cameraAspect = _displayedAspect;
-        final double frameW;
-        final double frameH;
-        if (maxW / maxH > cameraAspect) {
-          frameH = maxH;
-          frameW = frameH * cameraAspect;
-        } else {
-          frameW = maxW;
-          frameH = frameW / cameraAspect;
-        }
-        final hole = centeredAspectRect(Size(frameW, frameH), workoutFinishPhotoAspectRatio);
-
-        return Center(
-          child: SizedBox(
-            width: frameW,
-            height: frameH,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CameraPreview(controller),
-                CustomPaint(
-                  painter: _CropWindowPainter(hole: hole),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    final aspect = _displayedAspect;
+    return ClipRect(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: 1000 * aspect,
+          height: 1000,
+          child: CameraPreview(controller),
+        ),
+      ),
     );
   }
 }
 
-class _CropWindowPainter extends CustomPainter {
-  const _CropWindowPainter({required this.hole});
+class _EdgeShade extends StatelessWidget {
+  const _EdgeShade({required this.top, required this.child});
 
-  final Rect hole;
+  final bool top;
+  final Widget child;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final overlay = Path()..addRect(Offset.zero & size);
-    final holePath = Path()..addRect(hole);
-    canvas.drawPath(
-      Path.combine(PathOperation.difference, overlay, holePath),
-      Paint()..color = const Color(0xA6000000),
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+          end: top ? Alignment.bottomCenter : Alignment.topCenter,
+          colors: const [Color(0x8C000000), Color(0x00000000)],
+        ),
+      ),
+      child: child,
     );
-
-    final border = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = Colors.white;
-    canvas.drawRect(hole.deflate(0.75), border);
-
-    const length = 22.0;
-    final corner = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.square
-      ..color = Colors.white;
-    canvas.drawLine(hole.topLeft, hole.topLeft + const Offset(length, 0), corner);
-    canvas.drawLine(hole.topLeft, hole.topLeft + const Offset(0, length), corner);
-    canvas.drawLine(hole.topRight, hole.topRight + const Offset(-length, 0), corner);
-    canvas.drawLine(hole.topRight, hole.topRight + const Offset(0, length), corner);
-    canvas.drawLine(hole.bottomLeft, hole.bottomLeft + const Offset(length, 0), corner);
-    canvas.drawLine(hole.bottomLeft, hole.bottomLeft + const Offset(0, -length), corner);
-    canvas.drawLine(hole.bottomRight, hole.bottomRight + const Offset(-length, 0), corner);
-    canvas.drawLine(hole.bottomRight, hole.bottomRight + const Offset(0, -length), corner);
   }
+}
+
+class _ShutterRow extends StatelessWidget {
+  const _ShutterRow({
+    required this.capturing,
+    required this.captureLabel,
+    required this.switchLabel,
+    required this.canSwitch,
+    required this.onCapture,
+    required this.onSwitch,
+  });
+
+  final bool capturing;
+  final String captureLabel;
+  final String switchLabel;
+  final bool canSwitch;
+  final VoidCallback onCapture;
+  final VoidCallback onSwitch;
 
   @override
-  bool shouldRepaint(covariant _CropWindowPainter oldDelegate) => oldDelegate.hole != hole;
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: SizedBox.shrink()),
+        Semantics(
+          button: true,
+          label: captureLabel,
+          child: GestureDetector(
+            onTap: capturing ? null : onCapture,
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 4),
+              ),
+              alignment: Alignment.center,
+              child: capturing
+                  ? const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Container(
+                      width: 60,
+                      height: 60,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: canSwitch
+              ? IconButton(
+                  onPressed: capturing ? null : onSwitch,
+                  tooltip: switchLabel,
+                  icon: const Icon(
+                    Icons.cameraswitch_outlined,
+                    color: Colors.white,
+                    size: 32,
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReviewActions extends StatelessWidget {
+  const _ReviewActions({
+    required this.retakeLabel,
+    required this.useLabel,
+    required this.onRetake,
+    required this.onUse,
+  });
+
+  final String retakeLabel;
+  final String useLabel;
+  final VoidCallback onRetake;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: onRetake,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(retakeLabel),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white, width: 1.5),
+                backgroundColor: const Color(0x33000000),
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: onUse,
+              icon: const Icon(Icons.check_rounded),
+              label: Text(useLabel),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.cobalt,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

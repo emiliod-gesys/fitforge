@@ -22,6 +22,7 @@ import '../../widgets/ff/ff_empty_state.dart';
 import '../../widgets/fitforge_loading_indicator.dart';
 import '../../widgets/plan_limit_banner.dart';
 import '../../widgets/routine_share_friend_sheet.dart';
+import '../social/feed_composer_screen.dart';
 import '../workouts/workout_start_helper.dart';
 import '../../widgets/train/train_start_sheet.dart';
 import 'smart_routine_screen.dart';
@@ -668,6 +669,7 @@ class _RoutineCard extends ConsumerWidget {
                       PopupMenuItem(value: 'edit', child: Text(l10n.edit)),
                       PopupMenuItem(value: 'duplicate', child: Text(l10n.duplicate)),
                       PopupMenuItem(value: 'share', child: Text(l10n.share)),
+                      PopupMenuItem(value: 'post', child: Text(l10n.routinePostToFeed)),
                       PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
                     ],
                   ),
@@ -712,6 +714,8 @@ class _RoutineCard extends ConsumerWidget {
       }
     } else if (value == 'share') {
       await RoutineShareFriendSheet.show(context, routine);
+    } else if (value == 'post') {
+      await FeedComposerScreen.open(context, ref, routine: routine);
     } else if (value == 'delete') {
       await ref.read(routineServiceProvider).deleteRoutine(routine.id);
       ref.invalidate(routinesProvider);

@@ -20,7 +20,14 @@ abstract final class SocialFeed {
     'trainer_request',
   ];
 
-  static const maxPostLength = 150;
+  /// Publicaciones a mano, solo con plan de pago (lo valida también el servidor).
+  static const maxPostLength = 500;
+
+  /// Longitud como la cuenta Postgres (`char_length`): un emoji compuesto
+  /// suma varios.
+  static int postLength(String text) => text.runes.length;
+
+  static const maxPostPhotos = 4;
 
   static const maxCommentLength = 300;
 

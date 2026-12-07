@@ -1,13 +1,11 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
-import 'package:latlong2/latlong.dart';
 
 import '../core/theme/app_colors.dart';
-import '../core/utils/center_aspect_crop.dart';
 import '../core/utils/cardio_format.dart';
 import '../core/utils/quantity_format.dart';
 import '../core/utils/unit_converter.dart';
@@ -17,6 +15,7 @@ import '../models/workout.dart';
 import '../models/workout_summary.dart';
 import '../services/feed_media_service.dart';
 import 'fitforge_logo.dart';
+import 'route_silhouette.dart';
 import 'runner_surface_picker.dart';
 
 /// Lienzo lógico 9:16. Con [workoutShareStoryPixelRatio] la captura es 1080×1920.
@@ -74,6 +73,10 @@ class WorkoutShareStory extends StatelessWidget {
   }
 }
 
+const _textShadows = [
+  Shadow(color: Color(0x99000000), blurRadius: 10),
+];
+
 class _StoryCanvas extends StatelessWidget {
   final WorkoutSummaryData summary;
   final String unitSystem;
@@ -90,14 +93,13 @@ class _StoryCanvas extends StatelessWidget {
     final when = (summary.workout.completedAt ?? summary.workout.startedAt).toLocal();
     final dateLabel = DateFormat('d MMM', l10n.localeName).format(when);
     final mode = _modeLabel(summary, l10n);
+    final overline = [dateLabel, if (mode != null) mode].join(' · ').toUpperCase();
     final stats = _storyStats(summary, unitSystem, l10n);
     final highlight = _storyHighlight(summary, unitSystem, l10n);
-    final calories = _calorieLine(summary, stats);
     final subtitle = _subtitle(summary, l10n);
     final hasPhoto = summary.hasFinishPhoto;
-    final routePoints =
-        summary.workout.runnerRoute.map((p) => LatLng(p.lat, p.lng)).toList();
-    final showRoute = routePoints.length >= 2;
+    final route = summary.workout.runnerRoute;
+    final showRoute = route.length >= 2;
 
     return ClipRect(
       child: ColoredBox(
@@ -105,127 +107,110 @@ class _StoryCanvas extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (!hasPhoto) const _StoryScrim(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 36, 24, 28),
+            if (hasPhoto)
+              _StoryFinishPhoto(summary: summary)
+            else ...[
+              const _StoryScrim(),
+              Align(
+                alignment: const Alignment(0, -0.35),
+                child: showRoute
+                    ? SizedBox(
+                        width: 240,
+                        height: 240,
+                        child: RouteSilhouette.fromRoute(route, strokeWidth: 5),
+                      )
+                    : Opacity(
+                        opacity: 0.07,
+                        child: Image.asset(
+                          ForgenBrandAssets.iconWhite,
+                          height: 220,
+                          filterQuality: FilterQuality.high,
+                        ),
+                      ),
+              ),
+            ],
+            const _StoryShade(),
+            if (hasPhoto && showRoute)
+              Positioned(
+                top: 64,
+                right: 20,
+                width: 96,
+                height: 96,
+                child: RouteSilhouette.fromRoute(route, strokeWidth: 3),
+              ),
+            // Leaves room for the reply bar Instagram draws over the bottom of a story.
+            Positioned(
+              left: 22,
+              right: 22,
+              bottom: 76,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      const FitForgeLogo.icon(height: 26),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'FORGEN',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        dateLabel,
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (mode != null) ...[
-                    const SizedBox(height: 12),
-                    _ModeChip(label: mode),
-                  ],
-                  if (showRoute) ...[
-                    const SizedBox(height: 14),
-                    Flexible(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: _RouteMiniMap(
-                          points: routePoints,
-                          accent: AppColors.cobalt,
-                        ),
-                      ),
+                  Text(
+                    overline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xD9FFFFFF),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                      shadows: _textShadows,
                     ),
-                  ] else if (hasPhoto) ...[
-                    const SizedBox(height: 14),
-                    Flexible(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: ColoredBox(
-                          color: AppColors.card,
-                          child: AspectRatio(
-                            aspectRatio: workoutFinishPhotoAspectRatio,
-                            child: _StoryFinishPhoto(summary: summary),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _activityIcon(summary),
+                        color: Colors.white,
+                        size: 22,
+                        shadows: _textShadows,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.workoutDisplayName(summary.workout.name),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 21,
+                            height: 1.15,
+                            fontWeight: FontWeight.w800,
+                            shadows: _textShadows,
                           ),
                         ),
                       ),
-                    ),
-                  ] else
-                    const Spacer(),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: 36,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: AppColors.cobalt,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.workoutDisplayName(summary.workout.name),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 32,
-                      height: 1.05,
-                      fontWeight: FontWeight.w800,
-                    ),
+                      const SizedBox(width: 12),
+                      const _BrandLockup(),
+                    ],
                   ),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 15),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  _StatRow(
-                    stats: stats,
-                    calories: calories,
-                    calorieLabel: calories == null ? null : l10n.caloriesBurned,
-                  ),
-                  if (highlight != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      highlight.text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: highlight.color,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 30),
+                      child: Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xD9FFFFFF),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          shadows: _textShadows,
+                        ),
                       ),
                     ),
                   ],
-                  if (!hasPhoto && !showRoute) const Spacer(),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'forgen.app',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  const SizedBox(height: 18),
+                  _StoryStatsRow(stats: stats),
+                  if (highlight != null) ...[
+                    const SizedBox(height: 14),
+                    _HighlightPill(highlight: highlight),
+                  ],
                 ],
               ),
             ),
@@ -236,125 +221,144 @@ class _StoryCanvas extends StatelessWidget {
   }
 }
 
-class _ModeChip extends StatelessWidget {
-  final String label;
+class _BrandLockup extends StatelessWidget {
+  const _BrandLockup();
 
-  const _ModeChip({required this.label});
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          ForgenBrandAssets.iconWhite,
+          height: 18,
+          filterQuality: FilterQuality.high,
+        ),
+        const SizedBox(width: 6),
+        const Text(
+          'FORGEN',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.6,
+            shadows: _textShadows,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StoryStatsRow extends StatelessWidget {
+  final List<_StoryStat> stats;
+
+  const _StoryStatsRow({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < stats.length; i++) ...[
+          if (i > 0) const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stats[i].label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xD9FFFFFF),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    shadows: _textShadows,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    stats[i].value,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                      shadows: _textShadows,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _HighlightPill extends StatelessWidget {
+  final _StoryHighlight highlight;
+
+  const _HighlightPill({required this.highlight});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.cobalt.withValues(alpha: 0.16),
+        color: const Color(0x59000000),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.cobalt.withValues(alpha: 0.55)),
+        border: Border.all(color: highlight.color.withValues(alpha: 0.8)),
       ),
-      child: Text(
-        label.toUpperCase(),
-        style: const TextStyle(
-          color: AppColors.cobalt,
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
-          letterSpacing: 1.1,
-        ),
-      ),
-    );
-  }
-}
-
-class _StatRow extends StatelessWidget {
-  final List<_StoryStat> stats;
-  final String? calories;
-  final String? calorieLabel;
-
-  const _StatRow({required this.stats, this.calories, this.calorieLabel});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                for (var i = 0; i < stats.length; i++) ...[
-                  if (i > 0)
-                    const SizedBox(
-                      width: 1,
-                      height: 36,
-                      child: ColoredBox(color: AppColors.border),
-                    ),
-                  Expanded(child: _StatCell(stat: stats[i])),
-                ],
-              ],
-            ),
-            if (calories != null) ...[
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: Divider(height: 1, thickness: 1, color: AppColors.border),
-              ),
-              Text(
-                calorieLabel ?? '',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                calories!,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatCell extends StatelessWidget {
-  final _StoryStat stat;
-
-  const _StatCell({required this.stat});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
+          Icon(highlight.icon, size: 14, color: highlight.color),
+          const SizedBox(width: 6),
+          Flexible(
             child: Text(
-              stat.value,
+              highlight.text,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                fontFeatures: [FontFeature.tabularFigures()],
+                color: Colors.white,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            stat.label,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.2),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Oscurece arriba y, sobre todo, abajo para que el texto se lea sobre cualquier foto.
+class _StoryShade extends StatelessWidget {
+  const _StoryShade();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0x66000000),
+            Color(0x00000000),
+            Color(0x00000000),
+            Color(0x8C000000),
+            Color(0xD9000000),
+          ],
+          stops: [0, 0.2, 0.42, 0.7, 1],
+        ),
       ),
     );
   }
@@ -368,7 +372,7 @@ class _StoryScrim extends StatelessWidget {
     return const DecoratedBox(
       decoration: BoxDecoration(
         gradient: RadialGradient(
-          center: Alignment(0, -0.2),
+          center: Alignment(0, -0.35),
           radius: 0.95,
           colors: [Color(0x474A9EFF), Color(0x00000000)],
         ),
@@ -404,64 +408,44 @@ class _StoryFinishPhotoState extends State<_StoryFinishPhoto> {
   @override
   Widget build(BuildContext context) {
     final local = widget.summary.finishPhotoLocalPath;
-    final Widget image;
     if (local != null && local.isNotEmpty) {
-      image = Image.file(
+      return Image.file(
         File(local),
-        fit: BoxFit.contain,
-        alignment: Alignment.center,
+        fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
       );
-    } else if (_url != null) {
-      image = CachedNetworkImage(
+    }
+    if (_url != null) {
+      return CachedNetworkImage(
         imageUrl: _url!,
-        fit: BoxFit.contain,
-        alignment: Alignment.center,
+        fit: BoxFit.cover,
         placeholder: (_, __) => const SizedBox.shrink(),
         errorWidget: (_, __, ___) => const SizedBox.shrink(),
       );
-    } else {
-      image = const SizedBox.shrink();
     }
-
-    return SizedBox.expand(
-      child: ColoredBox(
-        color: AppColors.black,
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) {
-            return const RadialGradient(
-              radius: 0.95,
-              colors: [
-                Color(0xFFFFFFFF),
-                Color(0xFFFFFFFF),
-                Color(0x00FFFFFF),
-              ],
-              stops: [0.72, 0.84, 1],
-            ).createShader(bounds);
-          },
-          child: image,
-        ),
-      ),
-    );
+    return const SizedBox.shrink();
   }
 }
-
-enum _StoryStatKind { calories }
 
 class _StoryStat {
   final String label;
   final String value;
-  final _StoryStatKind? kind;
 
-  const _StoryStat(this.label, this.value, {this.kind});
+  const _StoryStat(this.label, this.value);
 }
 
 class _StoryHighlight {
   final String text;
   final Color color;
+  final IconData icon;
 
-  const _StoryHighlight(this.text, this.color);
+  const _StoryHighlight(this.text, this.color, this.icon);
+}
+
+IconData _activityIcon(WorkoutSummaryData summary) {
+  if (summary.hasHyroxSplits) return Icons.bolt_rounded;
+  if (summary.isRunner) return Icons.directions_run_rounded;
+  return Icons.fitness_center_rounded;
 }
 
 String? _modeLabel(WorkoutSummaryData summary, AppLocalizations l10n) {
@@ -481,12 +465,6 @@ String? _subtitle(WorkoutSummaryData summary, AppLocalizations l10n) {
   return l10n.shareStoryExerciseCount(count);
 }
 
-String? _calorieLine(WorkoutSummaryData summary, List<_StoryStat> stats) {
-  if (!summary.hasCalorieEstimate) return null;
-  if (stats.any((stat) => stat.kind == _StoryStatKind.calories)) return null;
-  return QuantityFormat.kcal(summary.calorieEstimate.caloriesKcal!);
-}
-
 WorkoutSet? _cardioSet(WorkoutSummaryData summary) {
   for (final ex in summary.workout.exercises) {
     for (final set in ex.sets) {
@@ -496,13 +474,25 @@ WorkoutSet? _cardioSet(WorkoutSummaryData summary) {
   return null;
 }
 
-String _clock(WorkoutSummaryData summary, {int? seconds}) {
-  final value = seconds ?? (_cardioSet(summary)?.durationSeconds);
-  if (value != null && value > 0) return CardioFormat.duration(value);
-  if (summary.durationMinutes > 0) {
-    return CardioFormat.duration(summary.durationMinutes * 60);
+/// "1 h 4 min" para pesas; con [precise], reloj con segundos para correr o Hyrox.
+String _storyDuration(int seconds, {bool precise = false}) {
+  if (seconds <= 0) return '—';
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  final s = seconds % 60;
+  if (precise) {
+    final mm = m.toString().padLeft(2, '0');
+    final ss = s.toString().padLeft(2, '0');
+    return h > 0 ? '$h:$mm:$ss' : '$m:$ss';
   }
-  return '—';
+  if (h > 0) return m > 0 ? '$h h $m min' : '$h h';
+  return '${math.max(m, 1)} min';
+}
+
+int _storySeconds(WorkoutSummaryData summary, {int? seconds}) {
+  final value = seconds ?? _cardioSet(summary)?.durationSeconds;
+  if (value != null && value > 0) return value;
+  return summary.durationMinutes * 60;
 }
 
 List<_StoryStat> _storyStats(
@@ -510,18 +500,24 @@ List<_StoryStat> _storyStats(
   String unitSystem,
   AppLocalizations l10n,
 ) {
+  final calories = summary.hasCalorieEstimate
+      ? _StoryStat(
+          l10n.caloriesBurned,
+          QuantityFormat.kcal(summary.calorieEstimate.caloriesKcal!),
+        )
+      : null;
+
   if (summary.hasHyroxSplits) {
     return [
-      _StoryStat(l10n.runnerTime, _clock(summary, seconds: summary.hyroxTotalSeconds)),
+      _StoryStat(
+        l10n.runnerTime,
+        _storyDuration(
+          _storySeconds(summary, seconds: summary.hyroxTotalSeconds),
+          precise: true,
+        ),
+      ),
       _StoryStat(l10n.shareStoryStations, '${summary.hyroxSplits.length}'),
-      if (summary.hasCalorieEstimate)
-        _StoryStat(
-          l10n.caloriesBurned,
-          QuantityFormat.integer(summary.calorieEstimate.caloriesKcal!),
-          kind: _StoryStatKind.calories,
-        )
-      else
-        _StoryStat(l10n.minutes, '${summary.durationMinutes}'),
+      if (calories != null) calories,
     ];
   }
 
@@ -536,17 +532,18 @@ List<_StoryStat> _storyStats(
         l10n.runnerAvgPace,
         CardioFormat.pace(summary.workout.runnerAvgPaceSecPerKm, unitSystem),
       ),
-      _StoryStat(l10n.runnerTime, _clock(summary)),
+      _StoryStat(l10n.runnerTime, _storyDuration(_storySeconds(summary), precise: true)),
     ];
   }
 
   final maxWeight = summary.maxWeightKg;
-  final third = maxWeight != null && maxWeight > 0
-      ? _StoryStat(l10n.maxWeight, UnitConverter.formatGymMass(maxWeight, unitSystem))
-      : _StoryStat(l10n.reps, QuantityFormat.integer(summary.totalReps));
+  final third = calories ??
+      (maxWeight != null && maxWeight > 0
+          ? _StoryStat(l10n.maxWeight, UnitConverter.formatGymMass(maxWeight, unitSystem))
+          : _StoryStat(l10n.reps, QuantityFormat.integer(summary.totalReps)));
 
   return [
-    _StoryStat(l10n.minutes, '${summary.durationMinutes}'),
+    _StoryStat(l10n.runnerTime, _storyDuration(summary.durationMinutes * 60)),
     _StoryStat(l10n.volume, UnitConverter.formatVolume(summary.totalVolumeKg, unitSystem)),
     third,
   ];
@@ -565,6 +562,7 @@ _StoryHighlight? _storyHighlight(
       return _StoryHighlight(
         l10n.summaryVolumeUp(percent.toStringAsFixed(0)),
         AppColors.cobalt,
+        Icons.trending_up_rounded,
       );
     }
   }
@@ -573,6 +571,7 @@ _StoryHighlight? _storyHighlight(
     return _StoryHighlight(
       l10n.shareStoryNewRecords(summary.newPersonalRecords.length),
       AppColors.prHighlight,
+      Icons.emoji_events_rounded,
     );
   }
 
@@ -583,45 +582,10 @@ _StoryHighlight? _storyHighlight(
       return _StoryHighlight(
         '${l10n.runnerElevationGain} · ${CardioFormat.elevation(gain, unitSystem)}',
         AppColors.cobalt,
+        Icons.terrain_rounded,
       );
     }
   }
 
   return null;
-}
-
-class _RouteMiniMap extends StatelessWidget {
-  final List<LatLng> points;
-  final Color accent;
-
-  const _RouteMiniMap({required this.points, required this.accent});
-
-  @override
-  Widget build(BuildContext context) {
-    if (points.length < 2) return const SizedBox.shrink();
-
-    return ColoredBox(
-      color: AppColors.card,
-      child: FlutterMap(
-        options: MapOptions(
-          initialCameraFit: CameraFit.bounds(
-            bounds: LatLngBounds.fromPoints(points),
-            padding: const EdgeInsets.all(28),
-          ),
-          interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
-        ),
-        children: [
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'forgen.app',
-          ),
-          PolylineLayer(
-            polylines: [
-              Polyline(points: points, strokeWidth: 4, color: accent),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }

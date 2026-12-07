@@ -1,4 +1,6 @@
+import 'feed_post_content.dart';
 import 'profile.dart';
+import 'routine.dart';
 import '../core/utils/milestones.dart';
 import '../core/constants/social_feed.dart';
 import '../core/utils/feed_personal_record.dart';
@@ -147,14 +149,46 @@ class SocialNotification {
     return FeedPersonalRecord.fromMetadata(metadata);
   }
 
+  /// Texto escrito por el autor. Las copias de los amigos guardan en `message`
+  /// el aviso ("X publicó una foto"), así que solo se usa `message` si la
+  /// publicación es anterior a que existiera `metadata.text`.
   String? get feedPostText {
-    final fromMeta = metadata?['text'] as String?;
-    if (fromMeta != null && fromMeta.trim().isNotEmpty) return fromMeta.trim();
+    final meta = metadata;
+    if (meta != null && meta.containsKey('text')) {
+      final text = (meta['text'] as String?)?.trim() ?? '';
+      return text.isEmpty ? null : text;
+    }
     if (isUserPost && message.trim().isNotEmpty) return message.trim();
     return null;
   }
 
   String? get feedImagePath => metadata?['image_path'] as String?;
+
+  /// Fotos en el orden en que se publicaron. Las antiguas solo traen `image_path`.
+  List<String> get feedImagePaths {
+    final paths = <String>[];
+    final raw = metadata?['image_paths'];
+    if (raw is List) {
+      for (final path in raw) {
+        if (path is String && path.trim().isNotEmpty && !paths.contains(path)) {
+          paths.add(path);
+        }
+      }
+    }
+    final single = feedImagePath;
+    if (single != null && single.trim().isNotEmpty && !paths.contains(single)) {
+      paths.insert(0, single);
+    }
+    return paths;
+  }
+
+  FeedWorkoutStats get feedWorkoutStats => FeedWorkoutStats.fromMetadata(metadata);
+
+  Routine? get feedRoutine => FeedRoutineSnapshot.fromMetadata(
+        metadata,
+        ownerId: actorId,
+        publishedAt: createdAt,
+      );
 
   String? get feedPostId => metadata?['post_id'] as String?;
 

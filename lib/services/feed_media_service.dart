@@ -40,26 +40,57 @@ class FeedMediaService {
 
   Future<String?> signedUrlForPath(String? objectPath) async {
     if (objectPath == null || objectPath.trim().isEmpty) return null;
-
-    return _client.storage.from(_bucket).createSignedUrl(
-          objectPath,
-          _signedUrlTtl.inSeconds,
-        );
+    final urls = await signedUrlsForPaths([objectPath]);
+    return urls[objectPath];
   }
 
+  /// Firma en una sola petición y reutiliza las URLs vigentes, así la misma
+  /// foto conserva su URL entre recargas del feed.
   Future<Map<String, String>> signedUrlsForPaths(Iterable<String> paths) async {
     final unique = paths.where((p) => p.trim().isNotEmpty).toSet();
     if (unique.isEmpty) return {};
 
+    final now = DateTime.now();
     final result = <String, String>{};
+    final missing = <String>[];
     for (final path in unique) {
-      try {
-        final url = await signedUrlForPath(path);
-        if (url != null) result[path] = url;
-      } catch (_) {
-        // Ignorar objetos expirados o eliminados.
+      final cached = _signedUrlCache[path];
+      if (cached != null && cached.expiresAt.isAfter(now.add(_signedUrlReuseMargin))) {
+        result[path] = cached.url;
+      } else {
+        missing.add(path);
       }
+    }
+    if (missing.isEmpty) return result;
+
+    try {
+      final signed = await _client.storage
+          .from(_bucket)
+          .createSignedUrlsResult(missing, _signedUrlTtl.inSeconds);
+      final expiresAt = now.add(_signedUrlTtl);
+      for (var i = 0; i < signed.length; i++) {
+        final item = signed[i];
+        if (item is! SignedUrlSuccess) continue;
+        final path = item.path.isNotEmpty ? item.path : missing[i];
+        _signedUrlCache[path] = (url: item.signedUrl, expiresAt: expiresAt);
+        result[path] = item.signedUrl;
+      }
+    } catch (_) {
+      // Sin URL, la tarjeta se muestra sin foto.
     }
     return result;
   }
+
+  /// Borra fotos propias que no llegaron a publicarse.
+  Future<void> removeOwnImages(List<String> paths) async {
+    if (paths.isEmpty) return;
+    try {
+      await _client.storage.from(_bucket).remove(paths);
+    } catch (_) {
+      // El servidor barre las fotos huérfanas a los 7 días.
+    }
+  }
+
+  static final _signedUrlCache = <String, ({String url, DateTime expiresAt})>{};
+  static const _signedUrlReuseMargin = Duration(hours: 12);
 }

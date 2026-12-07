@@ -6,6 +6,8 @@ UserProfile _profile({
   SubscriptionTier tier = SubscriptionTier.free,
   AiProvider aiProvider = AiProvider.none,
   bool hasAiKey = false,
+  SubscriptionSource source = SubscriptionSource.none,
+  DateTime? expiresAt,
 }) {
   return UserProfile(
     id: 'u1',
@@ -13,6 +15,8 @@ UserProfile _profile({
     aiProvider: aiProvider,
     hasAiKey: hasAiKey,
     subscriptionTier: tier,
+    subscriptionSource: source,
+    subscriptionExpiresAt: expiresAt,
   );
 }
 
@@ -59,6 +63,35 @@ void main() {
       expect(profile.canUseProactiveAi, isTrue);
       expect(profile.canUseFoodPhotoAi, isTrue);
       expect(profile.canUseFoodBarcode, isTrue);
+    });
+  });
+
+  group('canCreateFeedPosts', () {
+    test('free only shares automatic cards', () {
+      expect(_profile().canCreateFeedPosts, isFalse);
+    });
+
+    test('paid plans can post', () {
+      expect(_profile(tier: SubscriptionTier.gymrat).canCreateFeedPosts, isTrue);
+      expect(_profile(tier: SubscriptionTier.gymratPro).canCreateFeedPosts, isTrue);
+    });
+
+    test('active courtesy can post', () {
+      final profile = _profile(
+        tier: SubscriptionTier.gymrat,
+        source: SubscriptionSource.courtesy,
+        expiresAt: DateTime.now().toUtc().add(const Duration(days: 3)),
+      );
+      expect(profile.canCreateFeedPosts, isTrue);
+    });
+
+    test('expired courtesy counts as free', () {
+      final profile = _profile(
+        tier: SubscriptionTier.gymratPro,
+        source: SubscriptionSource.courtesy,
+        expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+      );
+      expect(profile.canCreateFeedPosts, isFalse);
     });
   });
 }

@@ -11,14 +11,17 @@ abstract final class FeedImageCompressor {
   static const maxDimension = 1280;
   static const initialQuality = 78;
 
+  static var _sequence = 0;
+
   /// Comprime [source] a JPEG en caché temporal listo para subir.
   static Future<File?> compressForUpload(File source) async {
     if (kIsWeb) return source;
 
     final tempDir = await getTemporaryDirectory();
+    // Varias fotos se comprimen a la vez: el milisegundo solo no basta como nombre.
     final targetPath = p.join(
       tempDir.path,
-      'feed_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      'feed_${DateTime.now().millisecondsSinceEpoch}_${_sequence++}.jpg',
     );
 
     var quality = initialQuality;

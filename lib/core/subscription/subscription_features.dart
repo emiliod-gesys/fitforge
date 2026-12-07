@@ -34,6 +34,10 @@ extension SubscriptionFeatures on SubscriptionTier {
         SubscriptionTier.gymratPro => null,
       };
 
+  /// Publicaciones propias en el feed (texto, fotos, rutinas, récords). En
+  /// gratis solo se comparten solas la tarjeta del entreno y los logros.
+  bool get hasCustomFeedPosts => !isFree;
+
   /// Rutinas guardadas en la biblioteca del usuario.
   int get maxSavedRoutines => switch (this) {
         SubscriptionTier.free => 10,
@@ -62,4 +66,8 @@ extension ProfileSubscriptionAccess on UserProfile {
 
   /// Asistente de voz. No se enciende con clave propia en el plan gratis.
   bool get canUseVoiceAssistant => subscriptionTier.hasVoiceAssistant;
+
+  /// Igual que `create_feed_post` en el servidor: la cortesía vencida cuenta como gratis.
+  bool get canCreateFeedPosts =>
+      subscriptionTier.hasCustomFeedPosts && !courtesyHasEnded;
 }

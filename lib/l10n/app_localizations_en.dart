@@ -1664,9 +1664,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedComposeTitle => 'New post';
 
   @override
-  String get feedComposeHint => 'What\'s on your mind? (150 characters max)';
-
-  @override
   String get feedComposePublish => 'Post';
 
   @override
@@ -1681,7 +1678,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedComposeEmpty => 'Add text, a photo, or a recent PR';
 
   @override
-  String get feedComposeTextTooLong => 'Text must be 150 characters or less';
+  String get feedComposeTextTooLong => 'Text must be 500 characters or less';
 
   @override
   String get feedComposeImageTooLarge => 'Image is too large after compression';
@@ -2177,6 +2174,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workoutFinishPhotoSwitchCamera => 'Switch camera';
+
+  @override
+  String get workoutFinishPhotoRetake => 'Retake';
+
+  @override
+  String get workoutFinishPhotoUse => 'Use photo';
 
   @override
   String get workoutFinishPhotoUnavailable =>
@@ -5654,4 +5657,155 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notificationFriendActivitySubtitle =>
       'Workouts, posts, levels, and records.';
+
+  @override
+  String get feedComposerPrompt => 'What did you train today?';
+
+  @override
+  String get feedComposerLockedSubtitle =>
+      'Your workouts and achievements are shared automatically';
+
+  @override
+  String get feedPlanBadge => 'Gymrat';
+
+  @override
+  String get feedFilterAll => 'All';
+
+  @override
+  String get feedFilterWorkouts => 'Workouts';
+
+  @override
+  String get feedFilterAchievements => 'Achievements';
+
+  @override
+  String get feedFilterPosts => 'Posts';
+
+  @override
+  String get feedFilterEmpty => 'Nothing here this week.';
+
+  @override
+  String get feedWorkoutModeGym => 'Workout';
+
+  @override
+  String get feedWorkoutModeRun => 'Run';
+
+  @override
+  String get feedWorkoutModeHyrox => 'Hyrox';
+
+  @override
+  String get feedStatExercises => 'Exercises';
+
+  @override
+  String get feedStatSets => 'Sets';
+
+  @override
+  String get feedStatPace => 'Pace';
+
+  @override
+  String get feedAchievementMilestone => 'New badge';
+
+  @override
+  String get feedAchievementLevelUp => 'Leveled up';
+
+  @override
+  String get feedAchievementLevelUpSelf => 'You leveled up';
+
+  @override
+  String get feedAchievementPr => 'New record';
+
+  @override
+  String get feedSeeMore => 'more';
+
+  @override
+  String get feedSeeLess => 'less';
+
+  @override
+  String get feedRoutineLabel => 'Routine';
+
+  @override
+  String get feedRoutineView => 'View routine';
+
+  @override
+  String feedRoutineByAuthor(String name) {
+    return '$name\'s routine';
+  }
+
+  @override
+  String feedRoutineMore(int count) {
+    return '+$count more';
+  }
+
+  @override
+  String get feedRoutineSave => 'Save to my routines';
+
+  @override
+  String get feedRoutineOwnHint =>
+      'This is how your friends see it. They can save it to their routines.';
+
+  @override
+  String get feedPostMenuTooltip => 'Options';
+
+  @override
+  String get feedComposeHintRich =>
+      'Tell how it went, share a routine or show off a record…';
+
+  @override
+  String get feedComposeEmptyRich =>
+      'Write something or add photos, a routine or a record';
+
+  @override
+  String get feedComposeRoutine => 'Routine';
+
+  @override
+  String feedComposePhotosLimit(int max) {
+    return 'Up to $max photos per post';
+  }
+
+  @override
+  String get feedComposePickRoutine => 'Choose a routine';
+
+  @override
+  String get feedComposeNoRoutines => 'You don\'t have saved routines yet';
+
+  @override
+  String get feedComposePickPr => 'Choose a record';
+
+  @override
+  String get feedComposeAudience => 'Your friends will see it for 7 days';
+
+  @override
+  String get feedComposeDiscardTitle => 'Discard post?';
+
+  @override
+  String get feedComposeDiscardBody =>
+      'Your text and selected photos will be lost.';
+
+  @override
+  String get feedComposeDiscard => 'Discard';
+
+  @override
+  String get feedComposeKeepEditing => 'Keep editing';
+
+  @override
+  String get feedComposeRemove => 'Remove';
+
+  @override
+  String get feedPlanGateTitle => 'Post to the feed with Gymrat';
+
+  @override
+  String get feedPlanGateSubtitle =>
+      'With Gymrat or Gymrat Pro you can share photos, routines and records with your friends. Your workouts and achievements are shared automatically on every plan.';
+
+  @override
+  String get feedPlanRequired =>
+      'Posting to the feed is for Gymrat and Gymrat Pro.';
+
+  @override
+  String get routinePostToFeed => 'Post to feed';
+
+  @override
+  String get feedLoadFailed => 'Couldn\'t load the feed';
+
+  @override
+  String get feedRetry => 'Try again';
 }

@@ -7,21 +7,11 @@ import '../../core/theme/app_colors.dart';
 import '../../providers/app_providers.dart';
 
 abstract final class FeedReactionPicker {
-  static Future<void> show(
-    BuildContext context,
-    WidgetRef ref, {
-    String? postId,
-    String? commentId,
-    String? selectedEmoji,
-    String? refreshPostDetailId,
-  }) async {
-    assert(
-      (postId != null) ^ (commentId != null),
-      'Provide postId or commentId',
-    );
-
-    final emoji = await showModalBottomSheet<String>(
+  /// Solo elige: quien llama decide cómo aplicar la reacción.
+  static Future<String?> pick(BuildContext context, {String? selectedEmoji}) {
+    return showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: AppColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -55,6 +45,22 @@ abstract final class FeedReactionPicker {
         ),
       ),
     );
+  }
+
+  static Future<void> show(
+    BuildContext context,
+    WidgetRef ref, {
+    String? postId,
+    String? commentId,
+    String? selectedEmoji,
+    String? refreshPostDetailId,
+  }) async {
+    assert(
+      (postId != null) ^ (commentId != null),
+      'Provide postId or commentId',
+    );
+
+    final emoji = await pick(context, selectedEmoji: selectedEmoji);
 
     if (emoji == null || !context.mounted) return;
 

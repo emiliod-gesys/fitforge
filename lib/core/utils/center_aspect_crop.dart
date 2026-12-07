@@ -3,8 +3,8 @@ import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:image/image.dart' as img;
 
-/// Relación de la foto del entreno, igual que la tarjeta del feed.
-const workoutFinishPhotoAspectRatio = 4 / 3;
+/// Relación de la foto del entreno: la historia 9:16 completa.
+const workoutFinishPhotoAspectRatio = 9 / 16;
 
 /// Recorte centrado de [frame] con [aspect] (ancho / alto).
 Rect centeredAspectRect(Size frame, double aspect) {

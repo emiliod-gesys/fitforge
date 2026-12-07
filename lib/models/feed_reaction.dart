@@ -54,6 +54,29 @@ class FeedReactionSummary {
 
   bool get hasAny => counts.values.any((c) => c > 0);
 
+  int get total => counts.values.fold(0, (sum, c) => sum + (c > 0 ? c : 0));
+
+  /// Lo que se ve justo después de tocar [emoji], antes de que responda el servidor.
+  FeedReactionSummary toggled(String emoji) {
+    final next = Map<String, int>.from(counts);
+    void bump(String key, int delta) {
+      final value = (next[key] ?? 0) + delta;
+      if (value > 0) {
+        next[key] = value;
+      } else {
+        next.remove(key);
+      }
+    }
+
+    if (myEmoji == emoji) {
+      bump(emoji, -1);
+      return FeedReactionSummary(counts: next);
+    }
+    if (myEmoji != null) bump(myEmoji!, -1);
+    bump(emoji, 1);
+    return FeedReactionSummary(counts: next, myEmoji: emoji);
+  }
+
   List<MapEntry<String, int>> get sortedEntries {
     final entries = counts.entries.where((e) => e.value > 0).toList();
     entries.sort((a, b) {
@@ -129,16 +152,24 @@ class FeedReactionSummary {
   }
 }
 
+/// Foto de una publicación. La ruta sirve de clave de caché: la URL firmada cambia.
+class FeedImage {
+  final String path;
+  final String url;
+
+  const FeedImage({required this.path, required this.url});
+}
+
 class FeedPost {
   final SocialNotification notification;
   final FeedReactionSummary reactions;
-  final String? imageUrl;
+  final List<FeedImage> images;
   final int commentCount;
 
   const FeedPost({
     required this.notification,
     required this.reactions,
-    this.imageUrl,
+    this.images = const [],
     this.commentCount = 0,
   });
 }

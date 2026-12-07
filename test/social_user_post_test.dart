@@ -32,6 +32,6 @@ void main() {
 
   test('SocialFeed includes user_post and post length limit', () {
     expect(SocialFeed.feedTypes, contains('user_post'));
-    expect(SocialFeed.maxPostLength, 150);
+    expect(SocialFeed.maxPostLength, 500);
   });
 }
