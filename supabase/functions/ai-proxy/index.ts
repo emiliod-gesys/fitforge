@@ -18,6 +18,10 @@ function resolveOpenAiModel(task: string): string {
   return "gpt-4o-mini";
 }
 
+function resolveVisionModel(task: string): string {
+  return task === "food_vision" ? "gpt-4.1" : "gpt-4o";
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", {
@@ -47,6 +51,8 @@ Deno.serve(async (req: Request) => {
   }
 
   if (!openAiKey || openAiKey.trim().length === 0) {
+    // An unread multi-MB photo body stalls the reply until the client times out.
+    await req.arrayBuffer().catch(() => null);
     return json({ error: "proxy_not_configured" }, 503);
   }
 
@@ -122,8 +128,9 @@ Deno.serve(async (req: Request) => {
       return json({ error: "missing_vision_input" }, 400);
     }
 
+    const visionModel = resolveVisionModel(task);
     const payload: Record<string, unknown> = {
-      model: "gpt-4o",
+      model: visionModel,
       messages: [
         {
           role: "user",
@@ -157,7 +164,7 @@ Deno.serve(async (req: Request) => {
     }
     const data = await resp.json();
     const content = data?.choices?.[0]?.message?.content ?? "";
-    return json({ content, model: "gpt-4o" }, 200);
+    return json({ content, model: visionModel }, 200);
   }
 
   // Standard or structured chat completion

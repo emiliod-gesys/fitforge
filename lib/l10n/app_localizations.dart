@@ -8337,6 +8337,24 @@ abstract class AppLocalizations {
   /// **'Tu plan'**
   String get planUpgradeCurrentBadge;
 
+  /// No description provided for @trialEndedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu Gymrat Pro terminó'**
+  String get trialEndedTitle;
+
+  /// No description provided for @trialEndedSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Volviste al plan gratis. Sigue con Gymrat Pro para no perder el Coach IA ilimitado, la foto de comida con IA y el asistente Hey Forgen.'**
+  String get trialEndedSubtitle;
+
+  /// No description provided for @trialEndedSubtitleWorkouts.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{Con Pro completaste 1 entrenamiento.} other{Con Pro completaste {count} entrenamientos.}} Sigue con Gymrat Pro para no perder el Coach IA ilimitado, la foto de comida con IA y el asistente Hey Forgen.'**
+  String trialEndedSubtitleWorkouts(int count);
+
   /// No description provided for @planUpgradeCoachFree.
   ///
   /// In es, this message translates to:

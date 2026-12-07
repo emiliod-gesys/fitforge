@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/utils/center_aspect_crop.dart';
@@ -93,6 +95,9 @@ class _StoryCanvas extends StatelessWidget {
     final calories = _calorieLine(summary, stats);
     final subtitle = _subtitle(summary, l10n);
     final hasPhoto = summary.hasFinishPhoto;
+    final routePoints =
+        summary.workout.runnerRoute.map((p) => LatLng(p.lat, p.lng)).toList();
+    final showRoute = routePoints.length >= 2;
 
     return ClipRect(
       child: ColoredBox(
@@ -134,7 +139,18 @@ class _StoryCanvas extends StatelessWidget {
                     const SizedBox(height: 12),
                     _ModeChip(label: mode),
                   ],
-                  if (hasPhoto) ...[
+                  if (showRoute) ...[
+                    const SizedBox(height: 14),
+                    Flexible(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: _RouteMiniMap(
+                          points: routePoints,
+                          accent: AppColors.cobalt,
+                        ),
+                      ),
+                    ),
+                  ] else if (hasPhoto) ...[
                     const SizedBox(height: 14),
                     Flexible(
                       child: ClipRRect(
@@ -199,7 +215,7 @@ class _StoryCanvas extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (!hasPhoto) const Spacer(),
+                  if (!hasPhoto && !showRoute) const Spacer(),
                   const SizedBox(height: 14),
                   const Text(
                     'forgen.app',
@@ -572,4 +588,40 @@ _StoryHighlight? _storyHighlight(
   }
 
   return null;
+}
+
+class _RouteMiniMap extends StatelessWidget {
+  final List<LatLng> points;
+  final Color accent;
+
+  const _RouteMiniMap({required this.points, required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.length < 2) return const SizedBox.shrink();
+
+    return ColoredBox(
+      color: AppColors.card,
+      child: FlutterMap(
+        options: MapOptions(
+          initialCameraFit: CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(points),
+            padding: const EdgeInsets.all(28),
+          ),
+          interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'forgen.app',
+          ),
+          PolylineLayer(
+            polylines: [
+              Polyline(points: points, strokeWidth: 4, color: accent),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

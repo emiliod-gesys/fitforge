@@ -4877,6 +4877,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planUpgradeCurrentBadge => 'Your plan';
 
   @override
+  String get trialEndedTitle => 'Your Gymrat Pro has ended';
+
+  @override
+  String get trialEndedSubtitle =>
+      'You\'re back on the free plan. Keep Gymrat Pro to hold on to unlimited AI Coach, AI food photos and the Hey Forgen assistant.';
+
+  @override
+  String trialEndedSubtitleWorkouts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'With Pro you finished $count workouts.',
+      one: 'With Pro you finished 1 workout.',
+    );
+    return '$_temp0 Keep Gymrat Pro to hold on to unlimited AI Coach, AI food photos and the Hey Forgen assistant.';
+  }
+
+  @override
   String planUpgradeCoachFree(int limit) {
     return 'You\'ve reached today\'s limit of $limit AI Coach messages. Upgrade to Gymrat for 30 a day, or Gymrat Pro for unlimited.';
   }

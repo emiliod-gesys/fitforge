@@ -8,6 +8,7 @@ import '../models/body_metric.dart';
 import '../models/profile.dart';
 import 'offline/profile_cache_store.dart';
 import 'supabase_service.dart';
+import 'trial_end_offer_store.dart';
 
 class ProfileService {
   ProfileService({ProfileCacheStore? profileCache}) : _profileCache = profileCache;
@@ -43,6 +44,8 @@ class ProfileService {
 
       final row = Map<String, dynamic>.from(response);
       if (_courtesyHasEnded(row)) {
+        final expiredAt =
+            DateTime.parse(row['subscription_expires_at'] as String);
         row['subscription_tier'] = SubscriptionTier.free.code;
         row['subscription_source'] = null;
         row['subscription_product_id'] = null;
@@ -55,6 +58,7 @@ class ProfileService {
             'subscription_expires_at': null,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           }).eq('id', user.id);
+          await TrialEndOfferStore.markPending(user.id, expiredAt);
         } catch (_) {}
       }
 
@@ -123,6 +127,22 @@ class ProfileService {
     if (user == null) return false;
     final result = await _client.rpc('claim_onboarding_pro_trial');
     return result != null;
+  }
+
+  /// Entrenamientos terminados en los 7 días previos a [end].
+  Future<int> completedWorkoutsInWeekBefore(DateTime end) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return 0;
+    final rows = await _client
+        .from('workouts')
+        .select('id')
+        .eq('user_id', user.id)
+        .gte(
+          'completed_at',
+          end.subtract(const Duration(days: 7)).toUtc().toIso8601String(),
+        )
+        .lte('completed_at', end.toUtc().toIso8601String());
+    return (rows as List).length;
   }
 
   Future<void> saveApiKey(AiProvider provider, String apiKey) async {

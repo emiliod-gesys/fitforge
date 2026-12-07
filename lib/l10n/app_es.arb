@@ -1823,6 +1823,14 @@
   "subscriptionSeePlans": "Ver planes",
   "planUpgradeSheetSubtitle": "Compara lo que incluye cada plan. Puedes suscribirte sin salir de esta pantalla.",
   "planUpgradeCurrentBadge": "Tu plan",
+  "trialEndedTitle": "Tu Gymrat Pro terminó",
+  "trialEndedSubtitle": "Volviste al plan gratis. Sigue con Gymrat Pro para no perder el Coach IA ilimitado, la foto de comida con IA y el asistente Hey Forgen.",
+  "trialEndedSubtitleWorkouts": "{count, plural, =1{Con Pro completaste 1 entrenamiento.} other{Con Pro completaste {count} entrenamientos.}} Sigue con Gymrat Pro para no perder el Coach IA ilimitado, la foto de comida con IA y el asistente Hey Forgen.",
+  "@trialEndedSubtitleWorkouts": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "planUpgradeCoachFree": "Has alcanzado el límite diario de {limit} mensajes del Coach IA. Pasa a Gymrat para 30 al día, o a Gymrat Pro para ilimitados.",
   "@planUpgradeCoachFree": {
     "placeholders": {

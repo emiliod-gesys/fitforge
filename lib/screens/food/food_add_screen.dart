@@ -399,7 +399,13 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
   }
 
   Future<void> _pickFoodImage(ImageSource source) async {
-    final image = await ImagePicker().pickImage(source: source, imageQuality: 85);
+    // The vision model downsizes to a 768 px short side, so more pixels only slow the upload.
+    final image = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1280,
+      maxHeight: 1280,
+      imageQuality: 82,
+    );
     if (image == null || !mounted) return;
     await _processFoodImage(image);
   }

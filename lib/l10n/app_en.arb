@@ -1784,6 +1784,14 @@
   "subscriptionSeePlans": "See plans",
   "planUpgradeSheetSubtitle": "Compare what each plan includes. You can subscribe without leaving this screen.",
   "planUpgradeCurrentBadge": "Your plan",
+  "trialEndedTitle": "Your Gymrat Pro has ended",
+  "trialEndedSubtitle": "You're back on the free plan. Keep Gymrat Pro to hold on to unlimited AI Coach, AI food photos and the Hey Forgen assistant.",
+  "trialEndedSubtitleWorkouts": "{count, plural, =1{With Pro you finished 1 workout.} other{With Pro you finished {count} workouts.}} Keep Gymrat Pro to hold on to unlimited AI Coach, AI food photos and the Hey Forgen assistant.",
+  "@trialEndedSubtitleWorkouts": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "planUpgradeCoachFree": "You've reached today's limit of {limit} AI Coach messages. Upgrade to Gymrat for 30 a day, or Gymrat Pro for unlimited.",
   "@planUpgradeCoachFree": {
     "placeholders": {

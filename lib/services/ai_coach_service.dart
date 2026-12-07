@@ -34,7 +34,7 @@ enum OpenAiTask {
   weeklyReview('weekly_review', model: 'gpt-4o'),
   mealPlan('meal_plan', model: 'gpt-4o', jsonMode: true),
   pantryRecipe('pantry_recipe', model: 'gpt-4o', jsonMode: true),
-  foodVision('food_vision', model: 'gpt-4o', jsonMode: true),
+  foodVision('food_vision', model: 'gpt-4.1', jsonMode: true),
   foodRevision('food_revision', model: 'gpt-4o', jsonMode: true),
   bodyVision('body_vision', model: 'gpt-4o', jsonMode: true),
   quickFoodText('quick_food_text', model: 'gpt-4o-mini', jsonMode: true),
@@ -2163,7 +2163,7 @@ JSON:
         'Content-Type': 'application/json',
       },
       body: jsonEncode({
-        'model': 'gpt-4o',
+        'model': task.model,
         'messages': [
           {
             'role': 'user',

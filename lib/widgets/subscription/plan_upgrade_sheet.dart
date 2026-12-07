@@ -16,7 +16,11 @@ import 'plan_offer_card.dart';
 
 /// Popup de planes. No cambia de ruta: la pantalla de debajo sigue abierta.
 class PlanUpgradeSheet {
-  static Future<void> show(BuildContext context) {
+  static Future<void> show(
+    BuildContext context, {
+    String? title,
+    String? subtitle,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -30,7 +34,11 @@ class PlanUpgradeSheet {
         final height = MediaQuery.sizeOf(ctx).height * 0.92;
         return SizedBox(
           height: height,
-          child: const PlanOfferBody(presentedAsSheet: true),
+          child: PlanOfferBody(
+            presentedAsSheet: true,
+            title: title,
+            subtitle: subtitle,
+          ),
         );
       },
     );
@@ -41,11 +49,15 @@ class PlanUpgradeSheet {
 class PlanOfferBody extends ConsumerStatefulWidget {
   final UserProfile? fallbackProfile;
   final bool presentedAsSheet;
+  final String? title;
+  final String? subtitle;
 
   const PlanOfferBody({
     super.key,
     this.fallbackProfile,
     this.presentedAsSheet = false,
+    this.title,
+    this.subtitle,
   });
 
   @override
@@ -240,7 +252,7 @@ class _PlanOfferBodyState extends ConsumerState<PlanOfferBody> {
               const SizedBox(width: 40),
               Expanded(
                 child: Text(
-                  l10n.onboardingPlanTitle,
+                  widget.title ?? l10n.onboardingPlanTitle,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
@@ -266,7 +278,7 @@ class _PlanOfferBodyState extends ConsumerState<PlanOfferBody> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  l10n.planUpgradeSheetSubtitle,
+                  widget.subtitle ?? l10n.planUpgradeSheetSubtitle,
                   style: const TextStyle(
                     color: AppColors.textMuted,
                     height: 1.45,

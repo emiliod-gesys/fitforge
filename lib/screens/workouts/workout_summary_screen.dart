@@ -646,8 +646,10 @@ class _RunnerSummarySection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 child: FlutterMap(
                   options: MapOptions(
-                    initialCenter: points.last,
-                    initialZoom: 14,
+                    initialCameraFit: CameraFit.bounds(
+                      bounds: LatLngBounds.fromPoints(points),
+                      padding: const EdgeInsets.all(24),
+                    ),
                     interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
                   ),
                   children: [
