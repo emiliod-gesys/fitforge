@@ -1360,7 +1360,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartExerciseSearchLabel => 'Smart search';
 
   @override
-  String get smartExerciseSearchHint => 'Example: front delts with dumbbells';
+  String get smartExerciseSearchHint =>
+      'Example: the front of my shoulders, with weights';
+
+  @override
+  String get smartExerciseSearching => 'Looking up exercises…';
 
   @override
   String get smartExerciseRecommendations => 'Recommendations';
@@ -5316,6 +5320,104 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tutorialFoodLogModesBody =>
       'Quick add describes the plate with AI. Photo and barcode are on paid plans. Manual is by macros.';
+
+  @override
+  String get tutorialMealPlannerTitle => '7-day menu and AI chef';
+
+  @override
+  String get tutorialMealPlannerSubtitle =>
+      'Build the week, the grocery list, and a plate from what you already have';
+
+  @override
+  String get tutorialMealPlannerEntryTitle => 'Open the menu and chef';
+
+  @override
+  String get tutorialMealPlannerEntryBody =>
+      'This opens the 7-day plan and the chef that cooks from what is already in your kitchen.';
+
+  @override
+  String get tutorialMealPlannerTabsTitle => 'Two modes';
+
+  @override
+  String get tutorialMealPlannerTabsBody =>
+      '7-day plan builds the week and the grocery list. Fridge chef invents one plate from what you already have.';
+
+  @override
+  String get tutorialMealPlannerTargetTitle => 'Uses today\'s goal';
+
+  @override
+  String get tutorialMealPlannerTargetBody =>
+      'The menu uses your calories and protein. Change the goal in Food and the next menu follows those numbers.';
+
+  @override
+  String get tutorialMealPlannerPrefsTitle => 'Tastes and limits';
+
+  @override
+  String get tutorialMealPlannerPrefsBody =>
+      'Optional. Ask for lactose-free, cheap, home cooking, or no fish. Leave it empty for a general menu.';
+
+  @override
+  String get tutorialMealPlannerGenerateTitle => 'Generate the week';
+
+  @override
+  String get tutorialMealPlannerGenerateBody =>
+      'It creates 7 days of meals and a grocery list. It does not log them by itself. If you already have a menu, this replaces it. The free plan needs your own AI key.';
+
+  @override
+  String get tutorialMealPlannerDayTitle => 'Days and meals';
+
+  @override
+  String get tutorialMealPlannerDayBody =>
+      'Each day lists its plates with calories and protein. If you have not generated yours yet, this is a sample in the same format.';
+
+  @override
+  String get tutorialMealPlannerRecipeTitle => 'Open the recipe';
+
+  @override
+  String get tutorialMealPlannerRecipeBody =>
+      'View details shows ingredients and steps. The first time, AI writes them. After that they stay on that menu.';
+
+  @override
+  String get tutorialMealPlannerLogTitle => 'Log it today';
+
+  @override
+  String get tutorialMealPlannerLogBody =>
+      'The + writes that plate into today\'s diary, in the breakfast, lunch, dinner, or snack it belongs to.';
+
+  @override
+  String get tutorialMealPlannerShoppingTitle => 'Grocery list';
+
+  @override
+  String get tutorialMealPlannerShoppingBody =>
+      'It groups what to buy. Check items while you shop. Those checks clear when you leave or regenerate the menu.';
+
+  @override
+  String get tutorialMealPlannerChefTitle => 'Chef with your pantry';
+
+  @override
+  String get tutorialMealPlannerChefBody =>
+      'Use this when you do not want the full week, just one plate from what is already in the fridge or cupboard.';
+
+  @override
+  String get tutorialMealPlannerPantryTitle => 'Write what you have';
+
+  @override
+  String get tutorialMealPlannerPantryBody =>
+      'List loose ingredients: tuna, eggs, tortillas, avocado. The more specific you are, the better the recipe.';
+
+  @override
+  String get tutorialMealPlannerCookTitle => 'Create the recipe';
+
+  @override
+  String get tutorialMealPlannerCookBody =>
+      'It suggests a plate that fits the calories you still have today and aims for a solid serving of protein.';
+
+  @override
+  String get tutorialMealPlannerSaveTitle => 'Save it to the diary';
+
+  @override
+  String get tutorialMealPlannerSaveBody =>
+      'Log this meal today records it as lunch. Ask the chef again whenever the ingredients change.';
 
   @override
   String get tutorialWorkoutSessionTitle => 'During the workout';

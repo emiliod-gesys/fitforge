@@ -26,6 +26,19 @@ abstract final class TutorialTargets {
   static const foodBudgetEdit = 'foodBudgetEdit';
   static const foodAddSearch = 'foodAddSearch';
   static const foodAddModes = 'foodAddModes';
+  static const mealPlannerEntry = 'mealPlannerEntry';
+  static const mealPlannerTabs = 'mealPlannerTabs';
+  static const mealPlannerTarget = 'mealPlannerTarget';
+  static const mealPlannerPrefs = 'mealPlannerPrefs';
+  static const mealPlannerGenerate = 'mealPlannerGenerate';
+  static const mealPlannerDay = 'mealPlannerDay';
+  static const mealPlannerRecipe = 'mealPlannerRecipe';
+  static const mealPlannerLogMeal = 'mealPlannerLogMeal';
+  static const mealPlannerShopping = 'mealPlannerShopping';
+  static const mealPlannerChefTab = 'mealPlannerChefTab';
+  static const mealPlannerPantry = 'mealPlannerPantry';
+  static const mealPlannerCook = 'mealPlannerCook';
+  static const mealPlannerLogRecipe = 'mealPlannerLogRecipe';
   static const workoutAddExercise = 'workoutAddExercise';
   static const workoutSwap = 'workoutSwap';
   static const workoutReorder = 'workoutReorder';
@@ -69,6 +82,32 @@ abstract final class TutorialTargets {
   static final foodAddSearchKey =
       GlobalKey(debugLabel: 'tutorial_foodAddSearch');
   static final foodAddModesKey = GlobalKey(debugLabel: 'tutorial_foodAddModes');
+  static final mealPlannerEntryKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerEntry');
+  static final mealPlannerTabsKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerTabs');
+  static final mealPlannerTargetKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerTarget');
+  static final mealPlannerPrefsKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerPrefs');
+  static final mealPlannerGenerateKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerGenerate');
+  static final mealPlannerDayKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerDay');
+  static final mealPlannerRecipeKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerRecipe');
+  static final mealPlannerLogMealKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerLogMeal');
+  static final mealPlannerShoppingKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerShopping');
+  static final mealPlannerChefTabKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerChefTab');
+  static final mealPlannerPantryKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerPantry');
+  static final mealPlannerCookKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerCook');
+  static final mealPlannerLogRecipeKey =
+      GlobalKey(debugLabel: 'tutorial_mealPlannerLogRecipe');
   static final workoutAddExerciseKey =
       GlobalKey(debugLabel: 'tutorial_workoutAddExercise');
   static final workoutSwapKey = GlobalKey(debugLabel: 'tutorial_workoutSwap');
@@ -108,6 +147,19 @@ abstract final class TutorialTargets {
       foodBudgetEdit => foodBudgetEditKey,
       foodAddSearch => foodAddSearchKey,
       foodAddModes => foodAddModesKey,
+      mealPlannerEntry => mealPlannerEntryKey,
+      mealPlannerTabs => mealPlannerTabsKey,
+      mealPlannerTarget => mealPlannerTargetKey,
+      mealPlannerPrefs => mealPlannerPrefsKey,
+      mealPlannerGenerate => mealPlannerGenerateKey,
+      mealPlannerDay => mealPlannerDayKey,
+      mealPlannerRecipe => mealPlannerRecipeKey,
+      mealPlannerLogMeal => mealPlannerLogMealKey,
+      mealPlannerShopping => mealPlannerShoppingKey,
+      mealPlannerChefTab => mealPlannerChefTabKey,
+      mealPlannerPantry => mealPlannerPantryKey,
+      mealPlannerCook => mealPlannerCookKey,
+      mealPlannerLogRecipe => mealPlannerLogRecipeKey,
       workoutAddExercise => workoutAddExerciseKey,
       workoutSwap => workoutSwapKey,
       workoutReorder => workoutReorderKey,

@@ -51,6 +51,7 @@ abstract final class TutorialCatalog {
   static const smartRoutine = 'smartRoutine';
   static const supersets = 'supersets';
   static const foodLog = 'foodLog';
+  static const mealPlanner = 'mealPlanner';
   static const workoutSession = 'workoutSession';
   static const setWarmup = 'setWarmup';
   static const setDropset = 'setDropset';
@@ -288,6 +289,111 @@ abstract final class TutorialCatalog {
           targetId: TutorialTargets.foodAddModes,
           title: (l10n) => l10n.tutorialFoodLogModesTitle,
           body: (l10n) => l10n.tutorialFoodLogModesBody,
+        ),
+      ],
+    ),
+    TutorialTour(
+      id: mealPlanner,
+      route: '/food',
+      icon: Icons.auto_awesome_outlined,
+      advanced: true,
+      title: (l10n) => l10n.tutorialMealPlannerTitle,
+      subtitle: (l10n) => l10n.tutorialMealPlannerSubtitle,
+      steps: [
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerEntry,
+          route: '/food',
+          title: (l10n) => l10n.tutorialMealPlannerEntryTitle,
+          body: (l10n) => l10n.tutorialMealPlannerEntryBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerTabs,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          title: (l10n) => l10n.tutorialMealPlannerTabsTitle,
+          body: (l10n) => l10n.tutorialMealPlannerTabsBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerTarget,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          title: (l10n) => l10n.tutorialMealPlannerTargetTitle,
+          body: (l10n) => l10n.tutorialMealPlannerTargetBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerPrefs,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          title: (l10n) => l10n.tutorialMealPlannerPrefsTitle,
+          body: (l10n) => l10n.tutorialMealPlannerPrefsBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerGenerate,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          title: (l10n) => l10n.tutorialMealPlannerGenerateTitle,
+          body: (l10n) => l10n.tutorialMealPlannerGenerateBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerDay,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          optional: true,
+          title: (l10n) => l10n.tutorialMealPlannerDayTitle,
+          body: (l10n) => l10n.tutorialMealPlannerDayBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerRecipe,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          optional: true,
+          title: (l10n) => l10n.tutorialMealPlannerRecipeTitle,
+          body: (l10n) => l10n.tutorialMealPlannerRecipeBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerLogMeal,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          optional: true,
+          title: (l10n) => l10n.tutorialMealPlannerLogTitle,
+          body: (l10n) => l10n.tutorialMealPlannerLogBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerShopping,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          optional: true,
+          title: (l10n) => l10n.tutorialMealPlannerShoppingTitle,
+          body: (l10n) => l10n.tutorialMealPlannerShoppingBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerChefTab,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          title: (l10n) => l10n.tutorialMealPlannerChefTitle,
+          body: (l10n) => l10n.tutorialMealPlannerChefBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerPantry,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          title: (l10n) => l10n.tutorialMealPlannerPantryTitle,
+          body: (l10n) => l10n.tutorialMealPlannerPantryBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerCook,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          title: (l10n) => l10n.tutorialMealPlannerCookTitle,
+          body: (l10n) => l10n.tutorialMealPlannerCookBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.mealPlannerLogRecipe,
+          route: '/food/planner',
+          nav: TutorialNav.push,
+          optional: true,
+          title: (l10n) => l10n.tutorialMealPlannerSaveTitle,
+          body: (l10n) => l10n.tutorialMealPlannerSaveBody,
         ),
       ],
     ),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/cloud_exercise_catalog.dart';
+import '../core/subscription/subscription_features.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/exercise_picker_merge.dart';
+import '../core/utils/exercise_smart_search.dart';
 import '../core/utils/exercise_text_search.dart';
 import '../core/utils/muscle_subcategory.dart';
 import '../core/utils/similar_exercises.dart';
@@ -15,6 +17,7 @@ import '../providers/recent_exercise_ids_provider.dart';
 import 'cloud_exercise_load_more_footer.dart';
 import 'exercise_card.dart';
 import 'fitforge_loading_indicator.dart';
+import 'smart_exercise_search_field.dart';
 
 class SimilarExercisePickerSheet extends ConsumerWidget {
   final WorkoutExercise current;
@@ -119,19 +122,6 @@ class SimilarExercisePickerSheet extends ConsumerWidget {
                 catalogMatch: source,
               );
 
-              if (primaryMuscleKey == null && primaryGroup == null) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      l10n.noSimilarFound,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textMuted),
-                    ),
-                  ),
-                );
-              }
-
               return _SimilarExerciseResults(
                 catalog: catalog,
                 current: current,
@@ -171,22 +161,96 @@ class _SimilarExerciseResults extends ConsumerStatefulWidget {
 
 class _SimilarExerciseResultsState extends ConsumerState<_SimilarExerciseResults> {
   final _searchController = TextEditingController();
+  final _smartController = TextEditingController();
   String _search = '';
+  String _smartQuery = '';
+  List<String> _smartIds = const [];
+  String _smartCloudQuery = '';
+  bool _smartLoading = false;
+  bool _smartUsedModel = false;
+  int _smartRequest = 0;
 
   @override
   void dispose() {
     _searchController.dispose();
+    _smartController.dispose();
     super.dispose();
   }
+
+  Future<void> _submitSmartSearch(String value) async {
+    final query = value.trim();
+    if (query.isEmpty || _smartLoading) return;
+    final request = ++_smartRequest;
+    setState(() {
+      _smartQuery = query;
+      _smartIds = const [];
+      _smartCloudQuery = '';
+      _smartLoading = true;
+      _smartUsedModel = false;
+    });
+    final catalog = ref.read(exercisesProvider).valueOrNull ?? widget.catalog;
+    try {
+      final pick = await ref.read(aiCoachServiceProvider).searchExercises(
+            query: query,
+            catalog: catalog,
+          );
+      if (!mounted || request != _smartRequest) return;
+      if (pick.isEmpty) {
+        setState(() => _smartLoading = false);
+        return;
+      }
+      setState(() {
+        _smartLoading = false;
+        _smartUsedModel = true;
+        _smartIds = pick.ids;
+        _smartCloudQuery = pick.cloudQuery;
+      });
+    } catch (_) {
+      if (!mounted || request != _smartRequest) return;
+      setState(() => _smartLoading = false);
+    }
+  }
+
+  void _clearSmartSearch() {
+    _smartRequest++;
+    _smartController.clear();
+    setState(() {
+      _smartQuery = '';
+      _smartIds = const [];
+      _smartCloudQuery = '';
+      _smartLoading = false;
+      _smartUsedModel = false;
+    });
+  }
+
+  Set<String> get _excludedIds => {
+        widget.current.exerciseId,
+        ...widget.excludeExerciseIds,
+      };
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final sourceCategory = widget.sourceExercise?.category ?? '';
     final hasSearch = _search.trim().isNotEmpty;
+    final smartAllowed =
+        ref.watch(profileProvider).valueOrNull?.subscriptionTier.hasSmartExerciseSearch ??
+            false;
+    final smartActive = _smartQuery.isNotEmpty && smartAllowed;
+    final smartIntent = smartActive && !_smartUsedModel && !_smartLoading
+        ? ExerciseSmartSearch.interpret(_smartQuery)
+        : ExerciseSmartIntent.empty;
+    final smartCloud = _smartUsedModel ? _smartCloudQuery : smartIntent.cloudQuery;
 
-    final String cloudKey;
-    if (hasSearch) {
+    final String? cloudKey;
+    if (smartActive) {
+      cloudKey = cloudExerciseCatalogNotifierKey(
+        search: smartCloud,
+        cloudDisabled: _smartLoading || smartCloud.trim().length < 2,
+      );
+    } else if (widget.primaryGroup.trim().isEmpty) {
+      cloudKey = null;
+    } else if (hasSearch) {
       cloudKey = cloudExerciseCatalogNotifierKey(
             search: _search,
             muscleFilter: widget.primaryGroup,
@@ -196,10 +260,34 @@ class _SimilarExerciseResultsState extends ConsumerState<_SimilarExerciseResults
       cloudKey = SimilarExercises.cloudSearchQueryForPrimaryGroup(widget.primaryGroup);
     }
 
-    final cloudState = ref.watch(cloudExerciseSearchNotifierProvider(cloudKey));
+    final cloudState = cloudKey == null
+        ? const CloudExerciseSearchState()
+        : ref.watch(cloudExerciseSearchNotifierProvider(cloudKey));
 
-    List<Exercise> similar;
-    if (hasSearch) {
+    final List<Exercise> results;
+    if (smartActive) {
+      final bundled = filterBundledPickerExercises(
+        exercises: widget.catalog,
+        search: '',
+        excludeExerciseIds: _excludedIds,
+      );
+      final cloud = filterCloudPickerExercises(
+        exercises: cloudState.exercises,
+        excludeExerciseIds: _excludedIds,
+      );
+      results = _smartLoading
+          ? const <Exercise>[]
+          : _smartUsedModel
+              ? ExerciseSmartSearch.arrangeModelPicks(
+                  bundled: bundled,
+                  cloud: cloud,
+                  ids: _smartIds,
+                )
+              : ExerciseSmartSearch.rank(
+                  mergeBundledAndCloudExercises(bundled: bundled, cloud: cloud),
+                  smartIntent,
+                );
+    } else if (hasSearch) {
       final bundledMatches = SimilarExercises.searchInPrimaryGroup(
         catalog: widget.catalog,
         primaryGroup: widget.primaryGroup,
@@ -216,12 +304,16 @@ class _SimilarExerciseResultsState extends ConsumerState<_SimilarExerciseResults
         excludeIds: widget.excludeExerciseIds,
         sourceCategory: sourceCategory,
       ).where((e) => exerciseMatchesTextFilter(e, _search)).toList();
-      similar = ExerciseTextSearch.rank(
-        mergeBundledAndCloudExercises(
-          bundled: bundledMatches,
-          cloud: cloudMatches,
+      results = sortPickerExercises(
+        exercises: ExerciseTextSearch.rank(
+          mergeBundledAndCloudExercises(
+            bundled: bundledMatches,
+            cloud: cloudMatches,
+          ),
+          _search,
         ),
-        _search,
+        recentIds: ref.watch(recentExerciseIdsProvider),
+        search: _search,
       );
     } else {
       final bundledSimilar = SimilarExercises.find(
@@ -229,57 +321,38 @@ class _SimilarExerciseResultsState extends ConsumerState<_SimilarExerciseResults
         exerciseId: widget.current.exerciseId,
         catalog: widget.catalog,
         excludeIds: widget.excludeExerciseIds,
-        primaryGroup: widget.primaryGroup,
+        primaryGroup: widget.primaryGroup.isEmpty ? null : widget.primaryGroup,
         sourceExercise: widget.sourceExercise,
       );
-      final cloudSimilar = SimilarExercises.filterCloudCandidates(
-        cloud: cloudState.exercises,
-        primaryGroup: widget.primaryGroup,
-        primaryMuscleKey: widget.primaryMuscleKey,
-        exerciseId: widget.current.exerciseId,
-        excludeIds: widget.excludeExerciseIds,
-        sourceCategory: sourceCategory,
-      );
-      similar = mergeBundledAndCloudExercises(
+      final cloudSimilar = widget.primaryGroup.trim().isEmpty
+          ? const <Exercise>[]
+          : SimilarExercises.filterCloudCandidates(
+              cloud: cloudState.exercises,
+              primaryGroup: widget.primaryGroup,
+              primaryMuscleKey: widget.primaryMuscleKey,
+              exerciseId: widget.current.exerciseId,
+              excludeIds: widget.excludeExerciseIds,
+              sourceCategory: sourceCategory,
+            );
+      final similar = mergeBundledAndCloudExercises(
         bundled: bundledSimilar,
         cloud: cloudSimilar,
       );
       SimilarExercises.sortByRelevance(similar, sourceCategory: sourceCategory);
-    }
-
-    similar = sortPickerExercises(
-      exercises: similar,
-      recentIds: ref.watch(recentExerciseIdsProvider),
-      search: _search,
-    );
-
-    if (similar.isEmpty && !cloudState.isLoading) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildSearchField(),
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  l10n.noSimilarFound,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textMuted),
-                ),
-              ),
-            ),
-          ),
-        ],
+      results = sortPickerExercises(
+        exercises: similar,
+        recentIds: ref.watch(recentExerciseIdsProvider),
+        search: _search,
       );
     }
 
-    final showLoadMore = cloudState.hasMore;
+    final showLoadMore = cloudKey != null && cloudState.hasMore;
+    final waiting = _smartLoading || (smartActive && cloudState.isLoading);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSearchField(),
+        _buildSearchField(smartAllowed),
         CloudExerciseSearchStatus(
           isLoading: cloudState.isLoading,
           error: cloudState.error,
@@ -287,59 +360,95 @@ class _SimilarExerciseResultsState extends ConsumerState<_SimilarExerciseResults
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
-            l10n.exerciseCount(similar.length),
+            _smartLoading
+                ? l10n.smartExerciseSearching
+                : smartActive
+                    ? l10n.smartExerciseRecommendations
+                    : l10n.exerciseCount(results.length),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: similar.length + (showLoadMore ? 1 : 0),
-            itemBuilder: (_, i) {
-              if (showLoadMore && i == similar.length) {
-                return CloudExerciseLoadMoreFooter(
-                  isLoadingMore: cloudState.isLoadingMore,
-                  onLoadMore: () => ref
-                      .read(cloudExerciseSearchNotifierProvider(cloudKey).notifier)
-                      .loadMore(),
-                );
-              }
-              final exercise = similar[i];
-              return ExerciseCard(
-                exercise: exercise,
-                onTap: () {
-                  ref.read(recentPickerExerciseIdsProvider.notifier).record(exercise.id);
-                  Navigator.pop(context, exercise);
-                },
-              );
-            },
-          ),
+          child: results.isEmpty
+              ? Center(
+                  child: waiting
+                      ? const FitForgeLoadingIndicator(size: 36)
+                      : Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            smartActive ? l10n.smartExerciseSearchEmpty : l10n.noSimilarFound,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: AppColors.textMuted),
+                          ),
+                        ),
+                )
+              : ListView.builder(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: results.length + (showLoadMore ? 1 : 0),
+                  itemBuilder: (_, i) {
+                    if (showLoadMore && i == results.length) {
+                      final key = cloudKey;
+                      if (key == null) return const SizedBox.shrink();
+                      return CloudExerciseLoadMoreFooter(
+                        isLoadingMore: cloudState.isLoadingMore,
+                        onLoadMore: () => ref
+                            .read(cloudExerciseSearchNotifierProvider(key).notifier)
+                            .loadMore(),
+                      );
+                    }
+                    final exercise = results[i];
+                    return ExerciseCard(
+                      exercise: exercise,
+                      onTap: () {
+                        ref.read(recentPickerExerciseIdsProvider.notifier).record(exercise.id);
+                        Navigator.pop(context, exercise);
+                      },
+                    );
+                  },
+                ),
         ),
       ],
     );
   }
 
-  Widget _buildSearchField() {
+  Widget _buildSearchField(bool smartAllowed) {
     final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: TextField(
-        controller: _searchController,
-        decoration: InputDecoration(
-          hintText: l10n.searchExercises,
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: _search.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _search = '');
-                  },
-                )
-              : null,
-        ),
-        onChanged: (value) => setState(() => _search = value),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: l10n.searchExercises,
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _search.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _search = '');
+                      },
+                    )
+                  : null,
+            ),
+            onChanged: (value) => setState(() => _search = value),
+          ),
+          if (smartAllowed) ...[
+            const SizedBox(height: 10),
+            SmartExerciseSearchField(
+              controller: _smartController,
+              activeQuery: _smartQuery,
+              label: l10n.smartExerciseSearchLabel,
+              hint: l10n.smartExerciseSearchHint,
+              onSubmit: _submitSmartSearch,
+              onClear: _clearSmartSearch,
+              busy: _smartLoading,
+            ),
+          ],
+        ],
       ),
     );
   }

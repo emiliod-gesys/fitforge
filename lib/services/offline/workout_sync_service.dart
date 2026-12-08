@@ -6,6 +6,8 @@ import '../../core/runner/runner_tracking.dart';
 import '../../core/utils/supabase_datetime.dart';
 import '../../models/workout.dart';
 import '../supabase_service.dart';
+import '../user_exercise_note_remote.dart';
+import '../../core/utils/user_exercise_note_text.dart';
 import 'connectivity_service.dart';
 import 'local_workout_store.dart';
 import 'sync_outbox.dart';
@@ -265,9 +267,10 @@ class WorkoutSyncService {
     final local = await _localStore.getWorkout(op.workoutId);
     if (local != null) {
       for (final exercise in local.exercises) {
-        final cleaned = exercise.notes?.trim();
+        final cleaned = UserExerciseNoteText.clean(exercise.notes);
+        await _pushUserExerciseNote(exercise.exerciseId, cleaned);
         await _client.from('workout_exercises').update({
-          'notes': (cleaned == null || cleaned.isEmpty) ? null : cleaned,
+          'notes': cleaned,
         }).eq('id', exercise.id);
       }
     }
@@ -285,11 +288,23 @@ class WorkoutSyncService {
     await _ensureWorkoutFromLocal(op.workoutId);
     final workoutExerciseId = op.payload['workout_exercise_id'] as String?;
     if (workoutExerciseId == null || workoutExerciseId.isEmpty) return;
-    final raw = op.payload['notes'] as String?;
-    final cleaned = raw?.trim();
+    final cleaned = UserExerciseNoteText.clean(op.payload['notes'] as String?);
+    final exerciseId = op.payload['exercise_id'] as String?;
+    await _pushUserExerciseNote(exerciseId ?? '', cleaned);
     await _client.from('workout_exercises').update({
-      'notes': (cleaned == null || cleaned.isEmpty) ? null : cleaned,
+      'notes': cleaned,
     }).eq('id', workoutExerciseId);
+  }
+
+  Future<void> _pushUserExerciseNote(String exerciseId, String? notes) async {
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null || exerciseId.isEmpty) return;
+    await UserExerciseNoteRemote.push(
+      _client,
+      userId: userId,
+      exerciseId: exerciseId,
+      notes: notes,
+    );
   }
 
   Future<void> _syncRunnerSession(SyncOperation op) async {

@@ -10,6 +10,7 @@ class SmartExerciseSearchField extends StatelessWidget {
   final String hint;
   final ValueChanged<String> onSubmit;
   final VoidCallback onClear;
+  final bool busy;
 
   const SmartExerciseSearchField({
     super.key,
@@ -19,6 +20,7 @@ class SmartExerciseSearchField extends StatelessWidget {
     required this.hint,
     required this.onSubmit,
     required this.onClear,
+    this.busy = false,
   });
 
   @override
@@ -43,17 +45,26 @@ class SmartExerciseSearchField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: const Icon(Icons.auto_awesome_outlined),
-            suffixIcon: active
-                ? IconButton(
-                    onPressed: onClear,
-                    icon: const Icon(Icons.close),
+            suffixIcon: busy
+                ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                   )
-                : IconButton(
-                    onPressed: () => onSubmit(controller.text),
-                    icon: const Icon(Icons.arrow_forward),
-                  ),
+                : active
+                    ? IconButton(
+                        onPressed: onClear,
+                        icon: const Icon(Icons.close),
+                      )
+                    : IconButton(
+                        onPressed: () => onSubmit(controller.text),
+                        icon: const Icon(Icons.arrow_forward),
+                      ),
           ),
-          onSubmitted: onSubmit,
+          onSubmitted: busy ? null : onSubmit,
         ),
       ],
     );

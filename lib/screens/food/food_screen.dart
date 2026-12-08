@@ -567,6 +567,7 @@ class _FoodSmartQuickBar extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           ActionChip(
+            key: TutorialTargets.mealPlannerEntryKey,
             avatar: Icon(Icons.auto_awesome_rounded, size: 16, color: accent),
             label: Text(
               isEn ? '7-Day Menu & Chef' : 'Menú 7 días y Chef IA',

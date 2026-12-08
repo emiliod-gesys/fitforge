@@ -31,7 +31,7 @@ abstract final class SmartRoutineBuilder {
     required List<Exercise> catalog,
     required List<RecentExerciseRef> recent,
     required String languageCode,
-    required String namePrefix,
+    String? name,
     DateTime? now,
   }) {
     final timestamp = now ?? DateTime.now();
@@ -64,13 +64,68 @@ abstract final class SmartRoutineBuilder {
     return Routine(
       id: '',
       userId: '',
-      name: labels.isEmpty ? namePrefix : '$namePrefix · ${labels.join(' · ')}',
+      name: (name != null && name.trim().isNotEmpty)
+          ? name.trim()
+          : routineName(targets, languageCode),
       description: labels.join(', '),
       targetMuscles: labels,
       exercises: exercises,
       createdAt: timestamp,
       updatedAt: timestamp,
     );
+  }
+
+  /// Nombre corto a partir de los grupos, sin listar cada músculo.
+  static String routineName(List<SmartMuscleTarget> targets, String languageCode) {
+    final english = languageCode == 'en';
+    if (targets.isEmpty) return english ? 'Workout' : 'Entreno';
+
+    final groups = <String>[];
+    final counts = <String, int>{};
+    final onlyLabel = <String, String>{};
+    for (final target in targets) {
+      final group = target.groupLabel(languageCode);
+      counts[group] = (counts[group] ?? 0) + 1;
+      onlyLabel[group] = target.label(languageCode);
+      if (!groups.contains(group)) groups.add(group);
+    }
+
+    const upperEs = {'Pecho', 'Espalda', 'Hombros', 'Brazos'};
+    const upperEn = {'Chest', 'Back', 'Shoulders', 'Arms'};
+    final upper = english ? upperEn : upperEs;
+    final legs = english ? 'Legs' : 'Piernas';
+    if (groups.length >= 4 && groups.every(upper.contains)) {
+      return english ? 'Upper body' : 'Tren superior';
+    }
+    if (groups.length >= 4 && groups.any(upper.contains) && groups.contains(legs)) {
+      return english ? 'Full body' : 'Cuerpo completo';
+    }
+
+    final parts = [
+      for (final group in groups)
+        (counts[group] == 1 ? onlyLabel[group] : group) ?? group,
+    ];
+    return _joinName(parts, english);
+  }
+
+  static String _joinName(List<String> parts, bool english) {
+    if (parts.length <= 1) return parts.isEmpty ? (english ? 'Workout' : 'Entreno') : parts.first;
+    String tail(String value) {
+      if (value.length <= 1) return value.toLowerCase();
+      return value[0].toLowerCase() + value.substring(1);
+    }
+
+    final head = parts.first;
+    final rest = parts.skip(1).map(tail).toList();
+    if (rest.length == 1) {
+      return english ? '$head and ${rest.first}' : '$head y ${rest.first}';
+    }
+    if (rest.length == 2) {
+      return english
+          ? '$head, ${rest[0]} and ${rest[1]}'
+          : '$head, ${rest[0]} y ${rest[1]}';
+    }
+    return english ? '$head, ${rest[0]} and more' : '$head, ${rest[0]} y más';
   }
 
   static List<int> _quotas(int muscleCount) {

@@ -2501,8 +2501,14 @@ abstract class AppLocalizations {
   /// No description provided for @smartExerciseSearchHint.
   ///
   /// In es, this message translates to:
-  /// **'Ejemplo: para hombro frontal con mancuernas'**
+  /// **'Ejemplo: la parte de enfrente del hombro, con pesas'**
   String get smartExerciseSearchHint;
+
+  /// No description provided for @smartExerciseSearching.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscando ejercicios…'**
+  String get smartExerciseSearching;
 
   /// No description provided for @smartExerciseRecommendations.
   ///
@@ -9080,6 +9086,174 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Rápido describe el plato con IA. Foto y código de barras están en planes de pago. Manual es por macros.'**
   String get tutorialFoodLogModesBody;
+
+  /// No description provided for @tutorialMealPlannerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Menú 7 días y Chef IA'**
+  String get tutorialMealPlannerTitle;
+
+  /// No description provided for @tutorialMealPlannerSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Arma la semana, la lista del súper y un plato con lo que ya tienes'**
+  String get tutorialMealPlannerSubtitle;
+
+  /// No description provided for @tutorialMealPlannerEntryTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Abre el menú y el chef'**
+  String get tutorialMealPlannerEntryTitle;
+
+  /// No description provided for @tutorialMealPlannerEntryBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Este botón entra al plan de 7 días y al chef que cocina con lo que hay en tu despensa.'**
+  String get tutorialMealPlannerEntryBody;
+
+  /// No description provided for @tutorialMealPlannerTabsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Dos modos'**
+  String get tutorialMealPlannerTabsTitle;
+
+  /// No description provided for @tutorialMealPlannerTabsBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Menú 7 días arma la semana y la lista del súper. Chef con mi despensa improvisa un plato con lo que ya tienes.'**
+  String get tutorialMealPlannerTabsBody;
+
+  /// No description provided for @tutorialMealPlannerTargetTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Usa tu meta de hoy'**
+  String get tutorialMealPlannerTargetTitle;
+
+  /// No description provided for @tutorialMealPlannerTargetBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El menú se calcula con tus calorías y tu proteína. Si cambias la meta en Comida, el siguiente menú sale con esos números.'**
+  String get tutorialMealPlannerTargetBody;
+
+  /// No description provided for @tutorialMealPlannerPrefsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Gustos y restricciones'**
+  String get tutorialMealPlannerPrefsTitle;
+
+  /// No description provided for @tutorialMealPlannerPrefsBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Es opcional. Puedes pedir sin lactosa, económico, comida casera o sin pescado. Si lo dejas vacío, propone un menú general.'**
+  String get tutorialMealPlannerPrefsBody;
+
+  /// No description provided for @tutorialMealPlannerGenerateTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Genera la semana'**
+  String get tutorialMealPlannerGenerateTitle;
+
+  /// No description provided for @tutorialMealPlannerGenerateBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Crea 7 días de comidas y la lista del súper. No las anota solas en el diario. Si ya tienes un menú, este botón lo reemplaza. En el plan gratis hace falta tu propia clave de IA.'**
+  String get tutorialMealPlannerGenerateBody;
+
+  /// No description provided for @tutorialMealPlannerDayTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Los días y sus comidas'**
+  String get tutorialMealPlannerDayTitle;
+
+  /// No description provided for @tutorialMealPlannerDayBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Cada día lista sus platos con calorías y proteína. Si todavía no generaste el tuyo, ves un ejemplo con el mismo formato.'**
+  String get tutorialMealPlannerDayBody;
+
+  /// No description provided for @tutorialMealPlannerRecipeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver la receta'**
+  String get tutorialMealPlannerRecipeTitle;
+
+  /// No description provided for @tutorialMealPlannerRecipeBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver detalles abre ingredientes y pasos. La primera vez los pide a la IA y después quedan guardados en ese menú.'**
+  String get tutorialMealPlannerRecipeBody;
+
+  /// No description provided for @tutorialMealPlannerLogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Registrar en el día'**
+  String get tutorialMealPlannerLogTitle;
+
+  /// No description provided for @tutorialMealPlannerLogBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El + anota ese plato en el diario de hoy, en el desayuno, la comida, la cena o el snack que le corresponde.'**
+  String get tutorialMealPlannerLogBody;
+
+  /// No description provided for @tutorialMealPlannerShoppingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Lista del súper'**
+  String get tutorialMealPlannerShoppingTitle;
+
+  /// No description provided for @tutorialMealPlannerShoppingBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Agrupa lo que hay que comprar. Márcalo mientras armas el súper. Esas marcas se borran al salir o al regenerar el menú.'**
+  String get tutorialMealPlannerShoppingBody;
+
+  /// No description provided for @tutorialMealPlannerChefTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Chef con tu despensa'**
+  String get tutorialMealPlannerChefTitle;
+
+  /// No description provided for @tutorialMealPlannerChefBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Úsalo cuando no quieres la semana completa, sino un plato con lo que ya tienes en el refri o la alacena.'**
+  String get tutorialMealPlannerChefBody;
+
+  /// No description provided for @tutorialMealPlannerPantryTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe lo que tienes'**
+  String get tutorialMealPlannerPantryTitle;
+
+  /// No description provided for @tutorialMealPlannerPantryBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Lista ingredientes sueltos: atún, huevos, tortillas, aguacate. Mientras más concreto, mejor sale la receta.'**
+  String get tutorialMealPlannerPantryBody;
+
+  /// No description provided for @tutorialMealPlannerCookTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Crea la receta'**
+  String get tutorialMealPlannerCookTitle;
+
+  /// No description provided for @tutorialMealPlannerCookBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Propone un plato que cabe en las calorías que te faltan hoy y apunta a una buena porción de proteína.'**
+  String get tutorialMealPlannerCookBody;
+
+  /// No description provided for @tutorialMealPlannerSaveTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Guárdalo en el diario'**
+  String get tutorialMealPlannerSaveTitle;
+
+  /// No description provided for @tutorialMealPlannerSaveBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Registrar este plato hoy lo anota como comida. Puedes volver a pedirle al chef cuando cambien los ingredientes.'**
+  String get tutorialMealPlannerSaveBody;
 
   /// No description provided for @tutorialWorkoutSessionTitle.
   ///

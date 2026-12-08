@@ -21,16 +21,20 @@ import '../core/hyrox/hyrox_validation.dart';
 import '../core/workout/workout_validation.dart';
 import '../core/utils/connection_error.dart';
 import '../core/utils/supabase_datetime.dart';
+import '../core/utils/user_exercise_note_text.dart';
 import '../models/workout.dart';
 import 'supabase_service.dart';
 import 'offline/offline_workout_support.dart';
 import 'offline/routine_cache_store.dart';
 import 'offline/sync_outbox.dart';
+import 'offline/user_exercise_note_store.dart';
 import 'offline/workout_local_serializer.dart';
+import 'user_exercise_note_remote.dart';
 
 class WorkoutService {
   final _client = SupabaseService.client;
   final _uuid = const Uuid();
+  final _userNotes = UserExerciseNoteStore();
   final OfflineWorkoutSupport? _offline;
   final PreviousSetsCache? _previousSetsCache;
   Future<void>? _restoreTask;
@@ -2268,13 +2272,35 @@ class WorkoutService {
     return imported;
   }
 
+  Future<String?> getUserExerciseNote(String exerciseId) async {
+    if (exerciseId.isEmpty) return null;
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null) return null;
+    try {
+      final notes = await UserExerciseNoteRemote.fetch(
+        _client,
+        userId: userId,
+        exerciseId: exerciseId,
+      );
+      await _userNotes.write(userId, exerciseId, notes);
+      return notes;
+    } catch (_) {
+      return _userNotes.read(userId, exerciseId);
+    }
+  }
+
   Future<void> updateWorkoutExerciseNotes({
     required String workoutExerciseId,
     required String? notes,
     String? workoutId,
+    String? exerciseId,
   }) async {
-    final cleaned = notes?.trim();
-    final value = (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+    final value = UserExerciseNoteText.clean(notes);
+    final catalogId = exerciseId?.trim() ?? '';
+    final userId = SupabaseService.currentUser?.id;
+    if (userId != null && catalogId.isNotEmpty) {
+      await _userNotes.write(userId, catalogId, value);
+    }
     final offline = _offline;
     if (offline != null && workoutId != null && workoutId.isNotEmpty) {
       await offline.updateLocalExerciseNotes(
@@ -2283,22 +2309,38 @@ class WorkoutService {
         notes: value,
       );
       await offline.runRemoteOrQueue(
-        () => _client.from('workout_exercises').update({
-          'notes': value,
-        }).eq('id', workoutExerciseId),
+        () async {
+          await _pushUserExerciseNote(catalogId, value);
+          await _client.from('workout_exercises').update({
+            'notes': value,
+          }).eq('id', workoutExerciseId);
+        },
         fallbackType: SyncOperationType.updateExerciseNotes,
         workoutId: workoutId,
         payload: {
           'workout_exercise_id': workoutExerciseId,
+          if (catalogId.isNotEmpty) 'exercise_id': catalogId,
           'notes': value,
         },
       );
       return;
     }
 
+    await _pushUserExerciseNote(catalogId, value);
     await _client.from('workout_exercises').update({
       'notes': value,
     }).eq('id', workoutExerciseId);
+  }
+
+  Future<void> _pushUserExerciseNote(String exerciseId, String? notes) async {
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null || exerciseId.isEmpty) return;
+    await UserExerciseNoteRemote.push(
+      _client,
+      userId: userId,
+      exerciseId: exerciseId,
+      notes: notes,
+    );
   }
 
   Future<void> _pushStoredExerciseNotes(String workoutId) async {
@@ -2307,9 +2349,10 @@ class WorkoutService {
     final local = await offline.localWorkout(workoutId);
     if (local == null) return;
     for (final exercise in local.exercises) {
-      final cleaned = exercise.notes?.trim();
+      final cleaned = UserExerciseNoteText.clean(exercise.notes);
+      await _pushUserExerciseNote(exercise.exerciseId, cleaned);
       await _client.from('workout_exercises').update({
-        'notes': (cleaned == null || cleaned.isEmpty) ? null : cleaned,
+        'notes': cleaned,
       }).eq('id', exercise.id);
     }
   }

@@ -17,6 +17,7 @@ void main() {
         'smartRoutine',
         'supersets',
         'foodLog',
+        'mealPlanner',
         'workoutSession',
         'setWarmup',
         'setDropset',
@@ -35,6 +36,7 @@ void main() {
         'smartRoutine',
         'supersets',
         'foodLog',
+        'mealPlanner',
         'workoutSession',
         'setWarmup',
         'setDropset',
@@ -80,6 +82,32 @@ void main() {
         (s) => s.route == '/food/add' && s.nav == TutorialNav.push,
       ),
       isTrue,
+    );
+
+    final mealPlanner = TutorialCatalog.byId('mealPlanner')!;
+    expect(mealPlanner.advanced, isTrue);
+    expect(mealPlanner.route, '/food');
+    expect(
+      mealPlanner.steps.map((step) => step.targetId).toList(),
+      [
+        TutorialTargets.mealPlannerEntry,
+        TutorialTargets.mealPlannerTabs,
+        TutorialTargets.mealPlannerTarget,
+        TutorialTargets.mealPlannerPrefs,
+        TutorialTargets.mealPlannerGenerate,
+        TutorialTargets.mealPlannerDay,
+        TutorialTargets.mealPlannerRecipe,
+        TutorialTargets.mealPlannerLogMeal,
+        TutorialTargets.mealPlannerShopping,
+        TutorialTargets.mealPlannerChefTab,
+        TutorialTargets.mealPlannerPantry,
+        TutorialTargets.mealPlannerCook,
+        TutorialTargets.mealPlannerLogRecipe,
+      ],
+    );
+    expect(
+      mealPlanner.steps.where((step) => step.route == '/food/planner').length,
+      mealPlanner.steps.length - 1,
     );
 
     final workoutSession = TutorialCatalog.byId('workoutSession')!;

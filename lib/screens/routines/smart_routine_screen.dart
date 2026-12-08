@@ -13,10 +13,12 @@ import '../../core/workout/smart_routine_builder.dart';
 import '../../core/workout/smart_routine_catalog.dart';
 import '../../core/tutorials/tutorial_targets.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../models/profile.dart';
 import '../../models/routine.dart';
 import '../../models/workout.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/fitforge_app_bar.dart';
+import '../../widgets/smart_routine_body_picker.dart';
 
 class SmartRoutineScreen extends ConsumerStatefulWidget {
   /// When set, the caller shows the preview. Otherwise the routine is popped.
@@ -83,7 +85,6 @@ class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
         catalog: catalog,
         recent: _recentExercises(workouts),
         languageCode: lang,
-        namePrefix: l10n.smartRoutine,
       );
       if (!mounted) return;
       if (routine.exercises.isEmpty) {
@@ -133,7 +134,7 @@ class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final lang = ref.watch(preferredLanguageProvider);
-    final groups = SmartRoutineCatalog.groupOrder(lang);
+    final gender = ref.watch(profileProvider).valueOrNull?.gender;
 
     return Scaffold(
       appBar: FitForgeAppBar(title: l10n.smartRoutine),
@@ -169,25 +170,21 @@ class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                for (var index = 0; index < groups.length; index++)
-                  _MuscleGroup(
-                    key: index == 0
-                        ? TutorialTargets.smartRoutineMusclesKey
-                        : null,
-                    title: groups[index],
-                    targets: SmartRoutineCatalog.inGroup(groups[index], lang),
-                    languageCode: lang,
-                    selected: _selected,
-                    onToggle: (id, selected) {
-                      setState(() {
-                        if (selected) {
-                          _selected.add(id);
-                        } else {
-                          _selected.remove(id);
-                        }
-                      });
-                    },
-                  ),
+                SmartRoutineBodyPicker(
+                  key: TutorialTargets.smartRoutineMusclesKey,
+                  languageCode: lang,
+                  gender: gender,
+                  selected: _selected,
+                  onToggle: (id, selected) {
+                    setState(() {
+                      if (selected) {
+                        _selected.add(id);
+                      } else {
+                        _selected.remove(id);
+                      }
+                    });
+                  },
+                ),
               ],
             ),
           ),
@@ -218,50 +215,3 @@ class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
   }
 }
 
-class _MuscleGroup extends StatelessWidget {
-  final String title;
-  final List<SmartMuscleTarget> targets;
-  final String languageCode;
-  final Set<String> selected;
-  final void Function(String id, bool selected) onToggle;
-
-  const _MuscleGroup({
-    super.key,
-    required this.title,
-    required this.targets,
-    required this.languageCode,
-    required this.selected,
-    required this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final target in targets)
-                FilterChip(
-                  label: Text(target.label(languageCode)),
-                  selected: selected.contains(target.id),
-                  selectedColor: context.accentColor.withValues(alpha: 0.22),
-                  checkmarkColor: context.accentColor,
-                  onSelected: (value) => onToggle(target.id, value),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}

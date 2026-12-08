@@ -285,4 +285,34 @@ void main() {
       lessThan(3),
     );
   });
+
+  test('model pick keeps the chosen order and adds cloud matches', () {
+    final pick = ExerciseSmartAiPick.parse(
+      'listo {"ids":["Press de hombros con mancuernas","Elevación frontal con mancuernas"],"cloud_query":"dumbbell front raise"}',
+    );
+    final ranked = ExerciseSmartSearch.arrangeModelPicks(
+      bundled: catalog,
+      cloud: const [
+        Exercise(
+          name: 'Front raise',
+          category: 'Shoulders',
+          muscles: ['Anterior deltoid'],
+          equipment: ['Dumbbell'],
+        ),
+      ],
+      ids: pick.ids,
+    );
+
+    expect(pick.cloudQuery, 'dumbbell front raise');
+    expect(ranked.map((e) => e.name), [
+      'Press de hombros con mancuernas',
+      'Elevación frontal con mancuernas',
+      'Front raise',
+    ]);
+  });
+
+  test('a model reply without exercises is empty', () {
+    expect(ExerciseSmartAiPick.parse('{"ids":[],"cloud_query":""}').isEmpty, isTrue);
+    expect(ExerciseSmartAiPick.parse('no es json').isEmpty, isTrue);
+  });
 }

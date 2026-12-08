@@ -1371,7 +1371,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get smartExerciseSearchHint =>
-      'Ejemplo: para hombro frontal con mancuernas';
+      'Ejemplo: la parte de enfrente del hombro, con pesas';
+
+  @override
+  String get smartExerciseSearching => 'Buscando ejercicios…';
 
   @override
   String get smartExerciseRecommendations => 'Recomendaciones';
@@ -5362,6 +5365,104 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get tutorialFoodLogModesBody =>
       'Rápido describe el plato con IA. Foto y código de barras están en planes de pago. Manual es por macros.';
+
+  @override
+  String get tutorialMealPlannerTitle => 'Menú 7 días y Chef IA';
+
+  @override
+  String get tutorialMealPlannerSubtitle =>
+      'Arma la semana, la lista del súper y un plato con lo que ya tienes';
+
+  @override
+  String get tutorialMealPlannerEntryTitle => 'Abre el menú y el chef';
+
+  @override
+  String get tutorialMealPlannerEntryBody =>
+      'Este botón entra al plan de 7 días y al chef que cocina con lo que hay en tu despensa.';
+
+  @override
+  String get tutorialMealPlannerTabsTitle => 'Dos modos';
+
+  @override
+  String get tutorialMealPlannerTabsBody =>
+      'Menú 7 días arma la semana y la lista del súper. Chef con mi despensa improvisa un plato con lo que ya tienes.';
+
+  @override
+  String get tutorialMealPlannerTargetTitle => 'Usa tu meta de hoy';
+
+  @override
+  String get tutorialMealPlannerTargetBody =>
+      'El menú se calcula con tus calorías y tu proteína. Si cambias la meta en Comida, el siguiente menú sale con esos números.';
+
+  @override
+  String get tutorialMealPlannerPrefsTitle => 'Gustos y restricciones';
+
+  @override
+  String get tutorialMealPlannerPrefsBody =>
+      'Es opcional. Puedes pedir sin lactosa, económico, comida casera o sin pescado. Si lo dejas vacío, propone un menú general.';
+
+  @override
+  String get tutorialMealPlannerGenerateTitle => 'Genera la semana';
+
+  @override
+  String get tutorialMealPlannerGenerateBody =>
+      'Crea 7 días de comidas y la lista del súper. No las anota solas en el diario. Si ya tienes un menú, este botón lo reemplaza. En el plan gratis hace falta tu propia clave de IA.';
+
+  @override
+  String get tutorialMealPlannerDayTitle => 'Los días y sus comidas';
+
+  @override
+  String get tutorialMealPlannerDayBody =>
+      'Cada día lista sus platos con calorías y proteína. Si todavía no generaste el tuyo, ves un ejemplo con el mismo formato.';
+
+  @override
+  String get tutorialMealPlannerRecipeTitle => 'Ver la receta';
+
+  @override
+  String get tutorialMealPlannerRecipeBody =>
+      'Ver detalles abre ingredientes y pasos. La primera vez los pide a la IA y después quedan guardados en ese menú.';
+
+  @override
+  String get tutorialMealPlannerLogTitle => 'Registrar en el día';
+
+  @override
+  String get tutorialMealPlannerLogBody =>
+      'El + anota ese plato en el diario de hoy, en el desayuno, la comida, la cena o el snack que le corresponde.';
+
+  @override
+  String get tutorialMealPlannerShoppingTitle => 'Lista del súper';
+
+  @override
+  String get tutorialMealPlannerShoppingBody =>
+      'Agrupa lo que hay que comprar. Márcalo mientras armas el súper. Esas marcas se borran al salir o al regenerar el menú.';
+
+  @override
+  String get tutorialMealPlannerChefTitle => 'Chef con tu despensa';
+
+  @override
+  String get tutorialMealPlannerChefBody =>
+      'Úsalo cuando no quieres la semana completa, sino un plato con lo que ya tienes en el refri o la alacena.';
+
+  @override
+  String get tutorialMealPlannerPantryTitle => 'Escribe lo que tienes';
+
+  @override
+  String get tutorialMealPlannerPantryBody =>
+      'Lista ingredientes sueltos: atún, huevos, tortillas, aguacate. Mientras más concreto, mejor sale la receta.';
+
+  @override
+  String get tutorialMealPlannerCookTitle => 'Crea la receta';
+
+  @override
+  String get tutorialMealPlannerCookBody =>
+      'Propone un plato que cabe en las calorías que te faltan hoy y apunta a una buena porción de proteína.';
+
+  @override
+  String get tutorialMealPlannerSaveTitle => 'Guárdalo en el diario';
+
+  @override
+  String get tutorialMealPlannerSaveBody =>
+      'Registrar este plato hoy lo anota como comida. Puedes volver a pedirle al chef cuando cambien los ingredientes.';
 
   @override
   String get tutorialWorkoutSessionTitle => 'Durante el entreno';

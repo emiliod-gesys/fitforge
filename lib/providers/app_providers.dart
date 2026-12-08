@@ -414,6 +414,13 @@ final progressExerciseCurveProvider =
   return ref.watch(workoutServiceProvider).getExerciseHistory(exerciseId, limit: 12);
 });
 
+final userExerciseNoteProvider =
+    FutureProvider.family<String?, String>((ref, exerciseId) {
+  ref.watch(authStateProvider);
+  if (exerciseId.isEmpty) return Future.value(null);
+  return ref.watch(workoutServiceProvider).getUserExerciseNote(exerciseId);
+});
+
 final exerciseHistoryProvider =
     FutureProvider.family<List<ExerciseSessionHistory>, ExerciseHistoryQuery>(
   (ref, query) async {

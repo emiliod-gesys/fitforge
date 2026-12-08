@@ -35,7 +35,6 @@ void main() {
         RecentExerciseRef(id: 'ff_custom_quad', name: 'Extensión rara'),
       ],
       languageCode: 'es',
-      namePrefix: 'Rutina inteligente',
     );
 
     expect(routine.exercises.first.exerciseId, 'ff_custom_quad');
@@ -49,7 +48,6 @@ void main() {
       catalog: catalog,
       recent: const [],
       languageCode: 'es',
-      namePrefix: 'Rutina inteligente',
     );
 
     expect(routine.exercises.single.exerciseId, 'ff_chest_barbell_bench_press');
@@ -113,7 +111,6 @@ void main() {
         RecentExerciseRef(id: 'ff_triceps_parallel_bar_dip', name: 'Fondos en paralelas'),
       ],
       languageCode: 'es',
-      namePrefix: 'Rutina inteligente',
     );
 
     final byId = {for (final exercise in routine.exercises) exercise.exerciseId: exercise};
@@ -143,7 +140,6 @@ void main() {
         ),
       ],
       languageCode: 'es',
-      namePrefix: 'Rutina inteligente',
     );
 
     expect(routine.exercises.map((e) => e.exerciseId), [
@@ -160,11 +156,52 @@ void main() {
       catalog: catalog,
       recent: const [],
       languageCode: 'en',
-      namePrefix: 'Smart routine',
     );
 
     expect(routine.exercises.single.exerciseId, 'ff_chest_incline_barbell_bench_press');
-    expect(routine.name, 'Smart routine · Upper chest');
+    expect(routine.name, 'Upper chest');
+  });
+
+  test('el nombre agrupa músculos y no dice rutina inteligente', () {
+    final many = SmartRoutineBuilder.routineName([
+      _target('pecho'),
+      _target('pecho_superior'),
+      _target('pecho_inferior'),
+      _target('dorsales'),
+      _target('espalda_alta'),
+      _target('deltoides_anterior'),
+      _target('deltoides_lateral'),
+      _target('deltoides_posterior'),
+      _target('biceps'),
+      _target('triceps'),
+    ], 'es');
+    expect(many, 'Tren superior');
+    expect(many.toLowerCase(), isNot(contains('rutina inteligente')));
+
+    expect(
+      SmartRoutineBuilder.routineName([
+        _target('pecho'),
+        _target('biceps'),
+      ], 'es'),
+      'Pecho y bíceps',
+    );
+    expect(
+      SmartRoutineBuilder.routineName([
+        _target('pecho_superior'),
+        _target('pecho_inferior'),
+      ], 'es'),
+      'Pecho',
+    );
+    expect(
+      SmartRoutineBuilder.routineName([
+        _target('cuadriceps'),
+        _target('pecho'),
+        _target('dorsales'),
+        _target('deltoides_lateral'),
+        _target('biceps'),
+      ], 'en'),
+      'Full body',
+    );
   });
 
   test('varios músculos no repiten ejercicios y respetan el tope', () {
@@ -179,7 +216,6 @@ void main() {
       catalog: bigCatalog,
       recent: const [],
       languageCode: 'es',
-      namePrefix: 'Rutina inteligente',
     );
 
     final ids = routine.exercises.map((e) => e.exerciseId).toList();
@@ -200,7 +236,6 @@ void main() {
       catalog: catalog,
       recent: const [],
       languageCode: 'es',
-      namePrefix: 'Rutina inteligente',
     );
 
     expect(routine.exercises.length, 9);

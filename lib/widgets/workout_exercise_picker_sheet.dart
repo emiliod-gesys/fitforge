@@ -74,6 +74,11 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
   final _smartController = TextEditingController();
   late String _search;
   String _smartQuery = '';
+  List<String> _smartIds = const [];
+  String _smartCloudQuery = '';
+  bool _smartLoading = false;
+  bool _smartUsedModel = false;
+  int _smartRequest = 0;
   String? _muscleFilter;
   bool _customOnly = false;
   QuickEquipmentFilter _equipmentFilter = QuickEquipmentFilter.all;
@@ -93,13 +98,50 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
     super.dispose();
   }
 
-  void _submitSmartSearch(String value) {
-    setState(() => _smartQuery = value.trim());
+  Future<void> _submitSmartSearch(String value) async {
+    final query = value.trim();
+    if (query.isEmpty || _smartLoading) return;
+    final request = ++_smartRequest;
+    setState(() {
+      _smartQuery = query;
+      _smartIds = const [];
+      _smartCloudQuery = '';
+      _smartLoading = true;
+      _smartUsedModel = false;
+    });
+    final catalog = ref.read(exercisesProvider).valueOrNull ?? const <Exercise>[];
+    try {
+      final pick = await ref.read(aiCoachServiceProvider).searchExercises(
+            query: query,
+            catalog: catalog,
+          );
+      if (!mounted || request != _smartRequest) return;
+      if (pick.isEmpty) {
+        setState(() => _smartLoading = false);
+        return;
+      }
+      setState(() {
+        _smartLoading = false;
+        _smartUsedModel = true;
+        _smartIds = pick.ids;
+        _smartCloudQuery = pick.cloudQuery;
+      });
+    } catch (_) {
+      if (!mounted || request != _smartRequest) return;
+      setState(() => _smartLoading = false);
+    }
   }
 
   void _clearSmartSearch() {
+    _smartRequest++;
     _smartController.clear();
-    setState(() => _smartQuery = '');
+    setState(() {
+      _smartQuery = '';
+      _smartIds = const [];
+      _smartCloudQuery = '';
+      _smartLoading = false;
+      _smartUsedModel = false;
+    });
   }
 
   @override
@@ -109,16 +151,15 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
     final smartAllowed =
         ref.watch(profileProvider).valueOrNull?.subscriptionTier.hasSmartExerciseSearch ??
             false;
-    final smartIntent = smartAllowed && _smartQuery.isNotEmpty
+    final smartActive = _smartQuery.isNotEmpty && smartAllowed;
+    final smartIntent = smartActive && !_smartUsedModel && !_smartLoading
         ? ExerciseSmartSearch.interpret(_smartQuery)
         : ExerciseSmartIntent.empty;
-    final smartActive = _smartQuery.isNotEmpty && smartAllowed;
+    final smartCloud = _smartUsedModel ? _smartCloudQuery : smartIntent.cloudQuery;
     final cloudKey = cloudExerciseCatalogNotifierKey(
-      search: smartActive ? smartIntent.cloudQuery : _search,
+      search: smartActive ? smartCloud : _search,
       muscleFilter: smartActive ? null : _muscleFilter,
-      cloudDisabled: smartActive
-          ? smartIntent.cloudQuery.trim().length < 2
-          : _customOnly,
+      cloudDisabled: smartActive ? _smartLoading || smartCloud.trim().length < 2 : _customOnly,
     );
     final cloudState = cloudKey != null
         ? ref.watch(cloudExerciseSearchNotifierProvider(cloudKey))
@@ -182,8 +223,9 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
                   activeQuery: _smartQuery,
                   label: l10n.smartExerciseSearchLabel,
                   hint: l10n.smartExerciseSearchHint,
-                  onSubmit: _submitSmartSearch,
+                  onSubmit: (value) => _submitSmartSearch(value),
                   onClear: _clearSmartSearch,
+                  busy: _smartLoading,
                 ),
               ],
               if (cloudKey == null && !smartActive) ...[
@@ -223,9 +265,17 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
               bundled: filteredBundled,
               cloud: filteredCloud,
             ).where((ex) => smartActive || _equipmentFilter.matches(ex)).toList();
-            final filtered = smartActive
-                ? ExerciseSmartSearch.rank(merged, smartIntent)
-                : sortPickerExercises(
+            final filtered = _smartLoading
+                ? const <Exercise>[]
+                : smartActive && _smartUsedModel
+                    ? ExerciseSmartSearch.arrangeModelPicks(
+                        bundled: filteredBundled,
+                        cloud: filteredCloud,
+                        ids: _smartIds,
+                      )
+                    : smartActive
+                        ? ExerciseSmartSearch.rank(merged, smartIntent)
+                        : sortPickerExercises(
                     exercises: merged,
                     recentIds: ref.watch(recentExerciseIdsProvider),
                     search: _search,
@@ -238,9 +288,11 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
-                      smartActive
-                          ? l10n.smartExerciseRecommendations
-                          : l10n.exerciseCount(filtered.length),
+                      _smartLoading
+                          ? l10n.smartExerciseSearching
+                          : smartActive
+                              ? l10n.smartExerciseRecommendations
+                              : l10n.exerciseCount(filtered.length),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
                     ),
                   ),
@@ -314,7 +366,7 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
                   Expanded(
                     child: filtered.isEmpty
                         ? Center(
-                            child: smartActive && cloudState.isLoading
+                            child: _smartLoading || (smartActive && cloudState.isLoading)
                                 ? const FitForgeLoadingIndicator(size: 36)
                                 : Text(
                                     smartActive

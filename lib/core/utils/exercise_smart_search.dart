@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../models/exercise.dart';
 import '../workout/smart_routine_catalog.dart';
 
@@ -92,9 +94,102 @@ class ExerciseSmartGear {
   List<String> get cloudTerms => [cloudTerm];
 }
 
+/// Lo que el modelo eligió dentro del catálogo, más una consulta en inglés
+/// para traer ejercicios parecidos del banco extendido.
+class ExerciseSmartAiPick {
+  final List<String> ids;
+  final String cloudQuery;
+
+  const ExerciseSmartAiPick({
+    this.ids = const [],
+    this.cloudQuery = '',
+  });
+
+  static const empty = ExerciseSmartAiPick();
+
+  bool get isEmpty => ids.isEmpty && cloudQuery.trim().length < 2;
+
+  static ExerciseSmartAiPick parse(String raw) {
+    final start = raw.indexOf('{');
+    final end = raw.lastIndexOf('}');
+    if (start < 0 || end <= start) return empty;
+    try {
+      final decoded = jsonDecode(raw.substring(start, end + 1));
+      if (decoded is! Map) return empty;
+      final ids = <String>[];
+      final rawIds = decoded['ids'];
+      if (rawIds is List) {
+        for (final item in rawIds) {
+          final id = item?.toString().trim() ?? '';
+          if (id.isEmpty || ids.contains(id)) continue;
+          ids.add(id);
+          if (ids.length >= 12) break;
+        }
+      }
+      final cloud = (decoded['cloud_query'] ?? '').toString().trim();
+      return ExerciseSmartAiPick(ids: ids, cloudQuery: cloud);
+    } catch (_) {
+      return empty;
+    }
+  }
+}
+
 /// Recomienda ejercicios del catálogo a partir de una frase en español o inglés.
 abstract final class ExerciseSmartSearch {
   static const resultLimit = 20;
+
+  /// Líneas cortas para que el modelo elija ids reales, no nombres inventados.
+  static String catalogBrief(Iterable<Exercise> exercises, {int limit = 320}) {
+    final list = exercises.where((exercise) => exercise.name.trim().isNotEmpty).toList();
+    list.sort((a, b) {
+      if (a.isBundled != b.isBundled) return a.isBundled ? -1 : 1;
+      return a.name.compareTo(b.name);
+    });
+    final lines = <String>[];
+    final seen = <String>{};
+    for (final exercise in list) {
+      if (!seen.add(exercise.id)) continue;
+      final name = exercise.name.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final muscle = (exercise.muscles.isEmpty ? exercise.category : exercise.muscles.first)
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      final gear = exercise.equipment.take(2).join('/');
+      lines.add('${exercise.id} | $name | $muscle | $gear');
+      if (lines.length >= limit) break;
+    }
+    return lines.join('\n');
+  }
+
+  /// Primero los ids que eligió el modelo. Después, ejercicios del banco
+  /// extendido que todavía no están en esa lista.
+  static List<Exercise> arrangeModelPicks({
+    required Iterable<Exercise> bundled,
+    required Iterable<Exercise> cloud,
+    required List<String> ids,
+    int limit = resultLimit,
+  }) {
+    final byId = <String, Exercise>{};
+    for (final exercise in bundled) {
+      byId.putIfAbsent(exercise.id, () => exercise);
+    }
+    for (final exercise in cloud) {
+      byId.putIfAbsent(exercise.id, () => exercise);
+    }
+    final out = <Exercise>[];
+    final seenNames = <String>{};
+    for (final id in ids) {
+      final exercise = byId[id];
+      if (exercise == null || !seenNames.add(normalize(exercise.name))) continue;
+      out.add(exercise);
+      if (out.length >= limit) return out;
+    }
+    for (final exercise in cloud) {
+      if (out.length >= limit) break;
+      if (!seenNames.add(normalize(exercise.name))) continue;
+      out.add(exercise);
+    }
+    return out;
+  }
 
   static ExerciseSmartIntent interpret(String raw) {
     final query = normalize(raw);

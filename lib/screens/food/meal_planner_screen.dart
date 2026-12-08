@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/subscription/plan_upgrade.dart';
-import '../../core/subscription/subscription_features.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/tutorials/tutorial_catalog.dart';
+import '../../core/tutorials/tutorial_targets.dart';
+import '../../providers/tutorial_controller.dart';
 import '../../models/food_entry.dart';
 import '../../models/profile.dart';
 import '../../providers/app_providers.dart';
@@ -18,6 +20,12 @@ import '../../widgets/ff/ff_surface.dart';
 import '../../widgets/fitforge_app_bar.dart';
 
 enum _PlannerTab { weeklyMenu, pantryChef }
+
+const _chefTutorialSteps = {
+  TutorialTargets.mealPlannerPantry,
+  TutorialTargets.mealPlannerCook,
+  TutorialTargets.mealPlannerLogRecipe,
+};
 
 class MealPlannerScreen extends ConsumerStatefulWidget {
   const MealPlannerScreen({super.key});
@@ -297,6 +305,16 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final accent = context.accentColor;
     final summary = ref.watch(dailyNutritionProvider).valueOrNull;
+    final tutorial = ref.watch(tutorialControllerProvider);
+    final inTutorial = tutorial.activeTourId == TutorialCatalog.mealPlanner;
+    final chefStep = inTutorial &&
+        _chefTutorialSteps.contains(tutorial.activeStep?.targetId);
+    final tab = inTutorial
+        ? (chefStep ? _PlannerTab.pantryChef : _PlannerTab.weeklyMenu)
+        : _tab;
+    final plan = _activePlan ?? (inTutorial ? _sampleMealPlan(isEn) : null);
+    final recipe = _pantryRecipe ??
+        (inTutorial && chefStep ? _samplePantryRecipe(isEn) : null);
 
     return Scaffold(
       appBar: FitForgeAppBar(
@@ -306,6 +324,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
         padding: AppTokens.pagePaddingWithBottomInset(context),
         children: [
           Container(
+            key: TutorialTargets.mealPlannerTabsKey,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: AppColors.card,
@@ -317,15 +336,16 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                 Expanded(
                   child: _PlannerTabButton(
                     label: isEn ? '7-Day Plan & Grocery' : 'Menú 7 días + Súper',
-                    selected: _tab == _PlannerTab.weeklyMenu,
+                    selected: tab == _PlannerTab.weeklyMenu,
                     accent: accent,
                     onTap: () => setState(() => _tab = _PlannerTab.weeklyMenu),
                   ),
                 ),
                 Expanded(
                   child: _PlannerTabButton(
+                    key: TutorialTargets.mealPlannerChefTabKey,
                     label: isEn ? 'Fridge Chef' : 'Chef con mi despensa',
-                    selected: _tab == _PlannerTab.pantryChef,
+                    selected: tab == _PlannerTab.pantryChef,
                     accent: accent,
                     onTap: () => setState(() => _tab = _PlannerTab.pantryChef),
                   ),
@@ -334,12 +354,13 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          if (_tab == _PlannerTab.weeklyMenu) ...[
+          if (tab == _PlannerTab.weeklyMenu) ...[
             FfSurface(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
+                    key: TutorialTargets.mealPlannerTargetKey,
                     isEn
                         ? 'Target: ${summary?.calorieBudget ?? 2200} kcal · ${summary?.targets.proteinG.round() ?? 150}g protein/day'
                         : 'Meta diaria: ${summary?.calorieBudget ?? 2200} kcal · ${summary?.targets.proteinG.round() ?? 150}g proteína',
@@ -351,6 +372,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                    key: TutorialTargets.mealPlannerPrefsKey,
                     controller: _prefsController,
                     maxLines: 2,
                     decoration: InputDecoration(
@@ -360,21 +382,22 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (_loadingPlan)
-                    FfAiThinkingStage(
-                      compact: true,
-                      stages: isEn
-                          ? const [
-                              'Balancing 7 days of protein & calories with GPT-4o...',
-                              'Consolidating your grocery shopping list...',
-                            ]
-                          : const [
-                              'Cuadrando 7 días de calorías y proteína con GPT-4o...',
-                              'Agrupando tu lista de compras del súper...',
-                            ],
-                    )
-                  else
-                    FilledButton.icon(
+                  KeyedSubtree(
+                    key: TutorialTargets.mealPlannerGenerateKey,
+                    child: _loadingPlan
+                        ? FfAiThinkingStage(
+                            compact: true,
+                            stages: isEn
+                                ? const [
+                                    'Balancing 7 days of protein & calories with GPT-4o...',
+                                    'Consolidating your grocery shopping list...',
+                                  ]
+                                : const [
+                                    'Cuadrando 7 días de calorías y proteína con GPT-4o...',
+                                    'Agrupando tu lista de compras del súper...',
+                                  ],
+                          )
+                        : FilledButton.icon(
                       onPressed: _generateWeeklyPlan,
                       icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                       label: Text(
@@ -383,14 +406,15 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                             : (isEn ? 'Regenerate Plan' : 'Regenerar menú'),
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
-            if (_activePlan != null) ...[
+            if (plan != null) ...[
               const SizedBox(height: 18),
-              _buildPlanDays(context, _activePlan!, isEn, accent),
+              _buildPlanDays(context, plan, isEn, accent),
               const SizedBox(height: 18),
-              _buildShoppingList(context, _activePlan!, isEn, accent),
+              _buildShoppingList(context, plan, isEn, accent),
             ],
           ] else ...[
             FfSurface(
@@ -405,6 +429,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                    key: TutorialTargets.mealPlannerPantryKey,
                     controller: _pantryController,
                     maxLines: 3,
                     decoration: InputDecoration(
@@ -414,27 +439,29 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (_loadingRecipe)
-                    FfAiThinkingStage(
-                      compact: true,
-                      stages: isEn
-                          ? const ['Creating a high-protein recipe from your fridge...']
-                          : const ['Creando receta alta en proteína con tus ingredientes...'],
-                    )
-                  else
-                    FilledButton.icon(
+                  KeyedSubtree(
+                    key: TutorialTargets.mealPlannerCookKey,
+                    child: _loadingRecipe
+                        ? FfAiThinkingStage(
+                            compact: true,
+                            stages: isEn
+                                ? const ['Creating a high-protein recipe from your fridge...']
+                                : const ['Creando receta alta en proteína con tus ingredientes...'],
+                          )
+                        : FilledButton.icon(
                       onPressed: _generatePantryRecipe,
                       icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
                       label: Text(
                         isEn ? 'Create Recipe Now' : 'Crear receta macro-amigable',
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
-            if (_pantryRecipe != null) ...[
+            if (recipe != null) ...[
               const SizedBox(height: 16),
-              _buildPantryRecipeCard(context, _pantryRecipe!, isEn, accent),
+              _buildPantryRecipeCard(context, recipe, isEn, accent),
             ],
           ],
         ],
@@ -449,6 +476,8 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
     Color accent,
   ) {
     final days = (plan['days'] as List?) ?? const [];
+    var keyedDay = false;
+    var keyedMeal = false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -462,6 +491,9 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
         for (final rawDay in days)
           if (rawDay is Map)
             Padding(
+              key: !keyedDay && (keyedDay = true)
+                  ? TutorialTargets.mealPlannerDayKey
+                  : null,
               padding: const EdgeInsets.only(bottom: 12),
               child: FfSurface(
                 child: Column(
@@ -503,6 +535,9 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                                     Align(
                                       alignment: Alignment.centerLeft,
                                       child: TextButton.icon(
+                                        key: !keyedMeal
+                                            ? TutorialTargets.mealPlannerRecipeKey
+                                            : null,
                                         style: TextButton.styleFrom(
                                           foregroundColor: accent,
                                           visualDensity: VisualDensity.compact,
@@ -529,6 +564,9 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                                 ),
                               ),
                               IconButton(
+                                key: !keyedMeal && (keyedMeal = true)
+                                    ? TutorialTargets.mealPlannerLogMealKey
+                                    : null,
                                 tooltip: isEn ? 'Log today' : 'Registrar hoy',
                                 onPressed: () => _logMealItem(
                                   Map<String, dynamic>.from(rawMeal),
@@ -558,6 +596,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
     final groups = (plan['shopping_list'] as List?) ?? const [];
     if (groups.isEmpty) return const SizedBox.shrink();
     return FfSurface(
+      key: TutorialTargets.mealPlannerShoppingKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -654,6 +693,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
           ],
           const SizedBox(height: 12),
           SizedBox(
+            key: TutorialTargets.mealPlannerLogRecipeKey,
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: () => _logMealItem({
@@ -952,6 +992,55 @@ int? _readGrams(dynamic value) {
   return (name: text, grams: null);
 }
 
+Map<String, dynamic> _sampleMealPlan(bool isEn) {
+  return {
+    'title': isEn ? 'Sample menu' : 'Menú de ejemplo',
+    'days': [
+      {
+        'day_label': isEn ? 'Monday' : 'Lunes',
+        'meals': [
+          {
+            'meal_type': 'breakfast',
+            'name': isEn ? 'Oats, egg whites and fruit' : 'Avena con claras y fruta',
+            'calories_kcal': 420,
+            'protein_g': 32,
+          },
+          {
+            'meal_type': 'lunch',
+            'name': isEn ? 'Chicken, rice and salad' : 'Pollo, arroz y ensalada',
+            'calories_kcal': 640,
+            'protein_g': 48,
+          },
+        ],
+      },
+    ],
+    'shopping_list': [
+      {
+        'category': isEn ? 'Protein' : 'Proteína',
+        'items': isEn
+            ? ['Chicken breast', 'Egg whites']
+            : ['Pechuga de pollo', 'Claras de huevo'],
+      },
+    ],
+  };
+}
+
+Map<String, dynamic> _samplePantryRecipe(bool isEn) {
+  return {
+    'name': isEn ? 'Tuna and avocado tostadas' : 'Tostadas de atún y aguacate',
+    'calories_kcal': 480,
+    'protein_g': 38,
+    'prep_minutes': 12,
+    'meal_type': 'lunch',
+    'ingredients': isEn
+        ? ['1 can of tuna', '2 corn tortillas', '1/2 avocado']
+        : ['1 lata de atún', '2 tortillas de maíz', '1/2 aguacate'],
+    'steps': isEn
+        ? ['Mix the tuna.', 'Serve it on the tortillas with the avocado.']
+        : ['Mezcla el atún.', 'Sírvelo sobre las tortillas con el aguacate.'],
+  };
+}
+
 class _PlannerTabButton extends StatelessWidget {
   final String label;
   final bool selected;
@@ -959,6 +1048,7 @@ class _PlannerTabButton extends StatelessWidget {
   final VoidCallback onTap;
 
   const _PlannerTabButton({
+    super.key,
     required this.label,
     required this.selected,
     required this.accent,

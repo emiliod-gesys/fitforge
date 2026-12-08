@@ -6,6 +6,7 @@ import '../core/utils/ai_coach_context.dart';
 import '../core/utils/ai_coach_routine_prompt.dart';
 import '../core/utils/ai_routine_sanitizer.dart';
 import '../core/utils/exercise_matcher.dart';
+import '../core/utils/exercise_smart_search.dart';
 import '../core/utils/food_estimate_parser.dart';
 import '../core/utils/food_query_hints.dart';
 import '../core/utils/gym_weight.dart';
@@ -38,7 +39,8 @@ enum OpenAiTask {
   foodRevision('food_revision', model: 'gpt-4o', jsonMode: true),
   bodyVision('body_vision', model: 'gpt-4o', jsonMode: true),
   quickFoodText('quick_food_text', model: 'gpt-4o-mini', jsonMode: true),
-  workoutSuggest('workout_suggest', model: 'gpt-4o-mini', jsonMode: true);
+  workoutSuggest('workout_suggest', model: 'gpt-4o-mini', jsonMode: true),
+  exerciseSearch('exercise_search', model: 'gpt-4o-mini', jsonMode: true);
 
   const OpenAiTask(this.code, {required this.model, this.jsonMode = false});
   final String code;
@@ -981,6 +983,35 @@ $_routineRules
     return filtered.isEmpty ? catalog : filtered;
   }
 
+  /// Elige ejercicios del catálogo a partir de una frase libre.
+  Future<ExerciseSmartAiPick> searchExercises({
+    required String query,
+    required List<Exercise> catalog,
+  }) async {
+    final phrase = query.trim();
+    if (phrase.isEmpty) return ExerciseSmartAiPick.empty;
+    final clipped = phrase.length > 200 ? phrase.substring(0, 200) : phrase;
+    final apiKey = await _profileService.getApiKey(AiProvider.openai);
+    if (apiKey == null || apiKey.isEmpty) return ExerciseSmartAiPick.empty;
+
+    final content = await _callOpenAI(
+      apiKey,
+      '''
+Eres el buscador de ejercicios de FORGEN. La persona describe lo que quiere entrenar en español o en inglés, con sus palabras, sin el nombre exacto del ejercicio.
+Elige solo ids que aparecen en el catálogo. No inventes ids ni nombres.
+Responde únicamente JSON con esta forma:
+{"ids":["id1","id2"],"cloud_query":"english keywords"}
+ids: hasta 12 ejercicios que de verdad encajan, del más acertado al menos. Si no hay ninguno, lista vacía.
+cloud_query: de 2 a 6 palabras en inglés (músculo, gesto y equipo) para buscar ejercicios parecidos. Vacío si la frase no pide un ejercicio.
+''',
+      'Frase: $clipped\n\nCatálogo (id | nombre | músculo | equipo):\n${ExerciseSmartSearch.catalogBrief(catalog)}',
+      temperature: 0.1,
+      task: OpenAiTask.exerciseSearch,
+      maxTokens: 400,
+    );
+    return ExerciseSmartAiPick.parse(content);
+  }
+
   Future<String> _complete({
     required UserProfile? profile,
     required String systemPrompt,
@@ -1065,6 +1096,7 @@ $_routineRules
     List<CoachChatTurn> history = const [],
     double temperature = 0.7,
     OpenAiTask task = OpenAiTask.coachChat,
+    int maxTokens = 2400,
   }) async {
     final messages = [
       {'role': 'system', 'content': system},
@@ -1084,7 +1116,7 @@ $_routineRules
                 'task': task.code,
                 'messages': messages,
                 'temperature': temperature,
-                'max_tokens': 2400,
+                'max_tokens': maxTokens,
                 'json_mode': task.jsonMode,
               },
             )
@@ -1106,7 +1138,7 @@ $_routineRules
     final payload = <String, dynamic>{
       'model': task.model,
       'messages': messages,
-      'max_tokens': 2400,
+      'max_tokens': maxTokens,
       'temperature': temperature,
       if (task.jsonMode) 'response_format': {'type': 'json_object'},
     };

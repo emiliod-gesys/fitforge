@@ -565,7 +565,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         catalog: catalog,
         recent: const [],
         languageCode: lang,
-        namePrefix: lang == 'en' ? 'Day 1 Full Body' : 'Día 1 Cuerpo Completo',
+        name: lang == 'en' ? 'Day 1 Full Body' : 'Día 1 Cuerpo Completo',
       );
       if (starter.exercises.isNotEmpty) {
         await ref.read(routineServiceProvider).createRoutine(starter);

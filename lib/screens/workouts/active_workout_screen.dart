@@ -112,6 +112,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
   /// Unidad por ejercicio en la sesión (`kg`/`lb`); no persiste ni cambia el perfil.
   final Map<String, String> _unitOverrides = {};
+  /// Nota permanente del ejercicio, por id de catálogo. Null: el usuario la borró.
   final Map<String, String?> _exerciseNotesOverrides = {};
   String? _rirSuggestExerciseId;
   String? _rirSuggestSetId;
@@ -2088,51 +2089,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                 _unitOverrides[exercise.exerciseId] = value);
                           },
                         ),
-                        if ((_exerciseNotesOverrides.containsKey(exercise.id)
-                                ? _exerciseNotesOverrides[exercise.id]
-                                : exercise.notes) !=
-                            null) ...[
-                          const SizedBox(height: 8),
-                          InkWell(
-                            onTap: () => _editExerciseNotes(exercise),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.card,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.push_pin_outlined,
-                                    size: 15,
-                                    color: context.accentColor,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      (_exerciseNotesOverrides
-                                                  .containsKey(exercise.id)
-                                              ? _exerciseNotesOverrides[
-                                                  exercise.id]
-                                              : exercise.notes) ??
-                                          '',
-                                      style: const TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 12.5,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                        if (_exerciseNoteBanner(exercise) case final noteBanner?)
+                          noteBanner,
                         if (!sortedSets.any((s) => s.isWarmup) &&
                             sortedSets.any((s) => (s.weight ?? 0) > 0)) ...[
                           const SizedBox(height: 8),
@@ -2662,6 +2620,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                   ),
                   icon: const Icon(Icons.history, size: 20),
                 ),
+                IconButton(
+                  tooltip: Localizations.localeOf(context).languageCode == 'en'
+                      ? 'Exercise note'
+                      : 'Nota del ejercicio',
+                  onPressed: () => _editExerciseNotes(member),
+                  icon: const Icon(Icons.sticky_note_2_outlined, size: 20),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -2679,6 +2644,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                 setState(() => _unitOverrides[member.exerciseId] = value);
               },
             ),
+            if (_exerciseNoteBanner(member) case final noteBanner?) noteBanner,
             if (_rirSuggestionFor(member.exerciseId, set == null ? const [] : [set]) !=
                 null) ...[
               const SizedBox(height: 8),
@@ -3394,24 +3360,98 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     }
   }
 
+  String? _visibleExerciseNote(WorkoutExercise exercise) {
+    final exerciseId = exercise.exerciseId;
+    if (_exerciseNotesOverrides.containsKey(exerciseId)) {
+      final override = _exerciseNotesOverrides[exerciseId]?.trim();
+      if (override == null || override.isEmpty) return null;
+      return override;
+    }
+    if (exerciseId.isEmpty) {
+      final session = exercise.notes?.trim();
+      if (session == null || session.isEmpty) return null;
+      return session;
+    }
+    final saved = ref.watch(userExerciseNoteProvider(exerciseId));
+    final permanent = saved.valueOrNull?.trim();
+    if (permanent != null && permanent.isNotEmpty) return permanent;
+    final session = exercise.notes?.trim();
+    if (session == null || session.isEmpty) return null;
+    return session;
+  }
+
+  Widget? _exerciseNoteBanner(WorkoutExercise exercise) {
+    final note = _visibleExerciseNote(exercise);
+    if (note == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: InkWell(
+        onTap: () => _editExerciseNotes(exercise),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.push_pin_outlined,
+                size: 15,
+                color: context.accentColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  note,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _editExerciseNotes(WorkoutExercise exercise) async {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
-    final initial = _exerciseNotesOverrides.containsKey(exercise.id)
-        ? (_exerciseNotesOverrides[exercise.id] ?? '')
-        : (exercise.notes ?? '');
+    final exerciseId = exercise.exerciseId;
+    final String initial;
+    if (_exerciseNotesOverrides.containsKey(exerciseId)) {
+      initial = _exerciseNotesOverrides[exerciseId] ?? '';
+    } else if (exerciseId.isEmpty) {
+      initial = exercise.notes ?? '';
+    } else {
+      final saved = await ref
+          .read(workoutServiceProvider)
+          .getUserExerciseNote(exerciseId);
+      if (!mounted) return;
+      initial = (saved != null && saved.isNotEmpty) ? saved : (exercise.notes ?? '');
+    }
+    if (!mounted) return;
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => _ExerciseNoteDialog(initial: initial, isEn: isEn),
     );
     if (result == null || !mounted) return;
     final cleaned = result.trim().isEmpty ? null : result.trim();
-    setState(() => _exerciseNotesOverrides[exercise.id] = cleaned);
+    setState(() => _exerciseNotesOverrides[exerciseId] = cleaned);
     final workoutId = ref.read(activeWorkoutProvider).valueOrNull?.id;
     await ref.read(workoutServiceProvider).updateWorkoutExerciseNotes(
           workoutExerciseId: exercise.id,
+          exerciseId: exerciseId,
           notes: cleaned,
           workoutId: workoutId,
         );
+    if (exerciseId.isNotEmpty) {
+      ref.invalidate(userExerciseNoteProvider(exerciseId));
+    }
   }
 
   Future<void> _deleteSet(
@@ -3631,6 +3671,7 @@ class _ExerciseNoteDialogState extends State<_ExerciseNoteDialog> {
         controller: _controller,
         autofocus: true,
         maxLines: 3,
+        maxLength: 500,
         decoration: InputDecoration(
           hintText: isEn
               ? 'e.g. Seat height 4, neutral grip...'
