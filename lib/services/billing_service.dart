@@ -6,6 +6,7 @@ import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 
 import '../core/subscription/billing_products.dart';
+import '../core/subscription/store_entitlement.dart';
 import '../models/profile.dart';
 import 'profile_service.dart';
 
@@ -29,6 +30,7 @@ class BillingFlowResult {
 
 /// Play Billing / StoreKit. Las cortesías (`courtesy`) no se pisan.
 /// Un Pro por referidos (`referral`) sí lo reemplaza una compra de tienda.
+/// Una compra del teléfono solo marca la cuenta que la compró.
 class BillingService {
   BillingService(this._profileService);
 
@@ -59,16 +61,13 @@ class BillingService {
     await _syncIosEntitlements();
   }
 
-  Future<BillingFlowResult> purchase(
-    SubscriptionTier tier, {
-    BillingCycle cycle = BillingCycle.monthly,
-  }) async {
+  Future<BillingFlowResult> purchase(SubscriptionTier tier) async {
     if (!isSupported) {
       return const BillingFlowResult(BillingOutcome.unavailable);
     }
     ensureListening();
-    final primaryId = BillingProducts.productIdFor(tier, cycle: cycle);
-    if (primaryId == null) {
+    final targetId = BillingProducts.productIdFor(tier);
+    if (targetId == null) {
       return const BillingFlowResult(BillingOutcome.error);
     }
 
@@ -77,18 +76,7 @@ class BillingService {
       return const BillingFlowResult(BillingOutcome.unavailable);
     }
 
-    var targetId = primaryId;
-    var response = await InAppPurchase.instance.queryProductDetails({targetId});
-    // Si el SKU anual aún no fue publicado en la tienda, cae de forma limpia al mensual.
-    if (response.productDetails.isEmpty && cycle == BillingCycle.annual) {
-      final monthlyFallback =
-          BillingProducts.productIdFor(tier, cycle: BillingCycle.monthly);
-      if (monthlyFallback != null) {
-        targetId = monthlyFallback;
-        response =
-            await InAppPurchase.instance.queryProductDetails({targetId});
-      }
-    }
+    final response = await InAppPurchase.instance.queryProductDetails({targetId});
 
     if (response.productDetails.isEmpty) {
       return const BillingFlowResult(
@@ -139,15 +127,16 @@ class BillingService {
   }
 
   Future<PurchaseParam> _purchaseParam(ProductDetails details) async {
+    final profile = await _profileService.getProfile();
     if (defaultTargetPlatform == TargetPlatform.android &&
         details is GooglePlayProductDetails) {
       return GooglePlayPurchaseParam(
         productDetails: details,
+        applicationUserName: profile?.id,
         offerToken: details.offerToken,
       );
     }
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      final profile = await _profileService.getProfile();
       return AppStorePurchaseParam(
         productDetails: details,
         applicationUserName: profile?.id,
@@ -186,9 +175,7 @@ class BillingService {
   }
 
   Future<void> _onPurchases(List<PurchaseDetails> purchases) async {
-    SubscriptionTier? best;
-    String? bestProduct;
-    String? bestTransactionDate;
+    final profile = await _profileService.getProfile();
 
     for (final purchase in purchases) {
       final completer = _pending.remove(purchase.productID);
@@ -213,61 +200,75 @@ class BillingService {
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
           final tier = BillingProducts.tierForProduct(purchase.productID);
-          if (tier != null &&
-              (best == null ||
-                  BillingProducts.rank(tier) > BillingProducts.rank(best))) {
-            best = tier;
-            bestProduct = purchase.productID;
-            bestTransactionDate = purchase.transactionDate;
-          }
-          finish(BillingFlowResult(BillingOutcome.success, tier: tier));
+          final ownsProduct = profile != null &&
+              profile.subscriptionSource == SubscriptionSource.iap &&
+              profile.subscriptionProductId == purchase.productID;
+          final eligible = tier != null &&
+              profile != null &&
+              profile.subscriptionSource != SubscriptionSource.courtesy &&
+              StoreEntitlement.shouldClaim(
+                boundAccountId: _boundAccountId(purchase),
+                userId: profile.id,
+                profileAlreadyOwnsProduct: ownsProduct,
+                launchedThisSession: completer != null,
+                purchasedAt: _purchasedAt(purchase),
+                now: DateTime.now(),
+              );
+          final claimed = eligible && await _claimPurchase(purchase);
+          finish(
+            claimed
+                ? BillingFlowResult(BillingOutcome.success, tier: tier)
+                : const BillingFlowResult(BillingOutcome.none),
+          );
       }
 
       if (purchase.pendingCompletePurchase) {
         await InAppPurchase.instance.completePurchase(purchase);
       }
     }
-
-    if (best != null && bestProduct != null) {
-      await _applyStoreTier(
-        best,
-        bestProduct,
-        transactionDate: bestTransactionDate,
-      );
-    }
   }
 
-  DateTime? _estimateExpiry(String productId, String? transactionDate) {
-    final millis = transactionDate != null ? int.tryParse(transactionDate) : null;
-    final start = millis != null && millis > 0
-        ? DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true)
-        : DateTime.now().toUtc();
-    final window = BillingProducts.isAnnualProduct(productId)
-        ? const Duration(days: 367)
-        : const Duration(days: 33);
-    final candidate = start.add(window);
-    if (candidate.isBefore(DateTime.now().toUtc())) {
-      return DateTime.now().toUtc().add(window);
+  String? _boundAccountId(PurchaseDetails purchase) {
+    if (purchase is GooglePlayPurchaseDetails) {
+      final id = purchase.billingClientPurchase.obfuscatedAccountId?.trim();
+      if (id != null && id.isNotEmpty) return id;
     }
-    return candidate;
+    if (purchase is SK2PurchaseDetails) {
+      final id = purchase.appAccountToken?.trim();
+      if (id != null && id.isNotEmpty) return id;
+    }
+    if (purchase is AppStorePurchaseDetails) {
+      final id =
+          purchase.skPaymentTransaction.payment.applicationUsername?.trim();
+      if (id != null && id.isNotEmpty) return id;
+    }
+    return null;
   }
 
-  Future<void> _applyStoreTier(
-    SubscriptionTier tier,
-    String productId, {
-    String? transactionDate,
-  }) async {
-    final profile = await _profileService.getProfile();
-    if (profile == null) return;
-    if (profile.subscriptionSource == SubscriptionSource.courtesy) return;
-    final expiresAt = _estimateExpiry(productId, transactionDate);
-    await _profileService.updateProfile({
-      'subscription_tier': tier.code,
-      'subscription_source': SubscriptionSource.iap.code,
-      'subscription_product_id': productId,
-      if (expiresAt != null)
-        'subscription_expires_at': expiresAt.toIso8601String(),
-    });
+  DateTime? _purchasedAt(PurchaseDetails purchase) {
+    final millis = int.tryParse(purchase.transactionDate ?? '');
+    if (millis == null || millis <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+  }
+
+  String? _purchaseToken(PurchaseDetails purchase) {
+    if (purchase is GooglePlayPurchaseDetails) {
+      final token = purchase.verificationData.serverVerificationData.trim();
+      if (token.length >= 8) return token;
+    }
+    final id = purchase.purchaseID?.trim();
+    if (id != null && id.length >= 8) return id;
+    return null;
+  }
+
+  Future<bool> _claimPurchase(PurchaseDetails purchase) async {
+    final token = _purchaseToken(purchase);
+    if (token == null) return false;
+    return _profileService.claimStoreEntitlement(
+      purchaseToken: token,
+      productId: purchase.productID,
+      purchasedAt: _purchasedAt(purchase),
+    );
   }
 
   void dispose() {

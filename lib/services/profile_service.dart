@@ -120,6 +120,22 @@ class ProfileService {
     }
   }
 
+  /// Ata una compra de tienda a esta cuenta. Falso si el token ya es de otra.
+  Future<bool> claimStoreEntitlement({
+    required String purchaseToken,
+    required String productId,
+    DateTime? purchasedAt,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final result = await _client.rpc('claim_store_entitlement', params: {
+      'p_token': purchaseToken,
+      'p_product_id': productId,
+      'p_purchased_at': purchasedAt?.toUtc().toIso8601String(),
+    });
+    return result == true;
+  }
+
   /// Gymrat Pro de cortesía por 7 días, una sola vez, si el plan es gratuito.
   /// Devuelve false cuando la cuenta no puede recibirlo.
   Future<bool> claimOnboardingProTrial() async {

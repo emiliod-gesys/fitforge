@@ -36,20 +36,13 @@ String planOfferName(AppLocalizations l10n, SubscriptionTier tier) {
   };
 }
 
-String planOfferPrice(
-  AppLocalizations l10n,
-  SubscriptionTier tier, {
-  BillingCycle cycle = BillingCycle.monthly,
-}) {
+String planOfferPrice(AppLocalizations l10n, SubscriptionTier tier) {
   if (tier == SubscriptionTier.free) return l10n.onboardingPlanFreePrice;
-  return BillingProducts.priceLabelFor(tier, cycle: cycle);
+  return BillingProducts.priceLabelFor(tier);
 }
 
-String? planOfferCompareAt(
-  SubscriptionTier tier, {
-  BillingCycle cycle = BillingCycle.monthly,
-}) {
-  return BillingProducts.compareAtFor(tier, cycle: cycle);
+String? planOfferCompareAt(SubscriptionTier tier) {
+  return BillingProducts.compareAtFor(tier);
 }
 
 class PlanOfferCard extends StatelessWidget {
