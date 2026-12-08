@@ -165,6 +165,9 @@ class UserProfile {
   final DateTime? onboardingCompletedAt;
   final String? referralCode;
 
+  /// Cómo se enteró de FORGEN: referral, tiktok, facebook, instagram u other.
+  final String? acquisitionSource;
+
   bool get isTrainer => userType == UserType.trainer;
   bool get hasCompletedOnboarding => onboardingCompletedAt != null;
   bool get isCourtesySubscription =>
@@ -224,6 +227,7 @@ class UserProfile {
     required this.createdAt,
     this.onboardingCompletedAt,
     this.referralCode,
+    this.acquisitionSource,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json,
@@ -268,6 +272,7 @@ class UserProfile {
           ? DateTime.parse(json['onboarding_completed_at'] as String)
           : null,
       referralCode: parseJsonString(json['referral_code']),
+      acquisitionSource: parseJsonString(json['acquisition_source']),
     );
   }
 

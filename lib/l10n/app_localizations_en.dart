@@ -5693,6 +5693,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subscriptionReferral => 'Referrals';
 
   @override
+  String get onboardingDiscoveryTitle => 'How did you hear about FORGEN?';
+
+  @override
+  String get onboardingDiscoverySubtitle =>
+      'Pick one. It helps us see what\'s working.';
+
+  @override
+  String get onboardingDiscoveryRequired =>
+      'Choose how you heard about FORGEN.';
+
+  @override
+  String get onboardingDiscoveryReferral => 'Referral';
+
+  @override
+  String get onboardingDiscoveryTiktok => 'TikTok';
+
+  @override
+  String get onboardingDiscoveryFacebook => 'Facebook';
+
+  @override
+  String get onboardingDiscoveryInstagram => 'Instagram';
+
+  @override
+  String get onboardingDiscoveryOther => 'Other';
+
+  @override
   String get onboardingReferralTitle => 'Did a friend refer you?';
 
   @override

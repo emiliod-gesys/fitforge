@@ -30,9 +30,28 @@ import '../../widgets/profile_avatar.dart';
 import 'onboarding_plan_step.dart';
 import 'onboarding_pro_trial_sheet.dart';
 
+enum _AcquisitionSource {
+  referral('referral'),
+  tiktok('tiktok'),
+  facebook('facebook'),
+  instagram('instagram'),
+  other('other');
+
+  const _AcquisitionSource(this.code);
+  final String code;
+
+  static _AcquisitionSource? fromCode(String? code) {
+    for (final source in values) {
+      if (source.code == code) return source;
+    }
+    return null;
+  }
+}
+
 enum _OnboardingStepKind {
   language,
   aboutYou,
+  discovery,
   referral,
   body,
   goals,
@@ -69,6 +88,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   String _preferredLanguage = AppLocale.defaultCode;
   late String _selectedAvatarId;
   SubscriptionTier _selectedPlan = SubscriptionTier.gymratPro;
+  _AcquisitionSource? _acquisitionSource;
   bool _offlineDecisionMade = false;
 
   final _formKeyBasics = GlobalKey<FormState>();
@@ -80,6 +100,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return [
       _OnboardingStepKind.language,
       _OnboardingStepKind.aboutYou,
+      _OnboardingStepKind.discovery,
       _OnboardingStepKind.referral,
       _OnboardingStepKind.body,
       _OnboardingStepKind.goals,
@@ -141,6 +162,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (AvatarCatalog.isCatalogValue(profile.avatarUrl)) {
       _selectedAvatarId = profile.avatarUrl!;
     }
+    _acquisitionSource ??=
+        _AcquisitionSource.fromCode(profile.acquisitionSource);
   }
 
   Future<void> _pickAvatar() async {
@@ -230,6 +253,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         return;
       }
       if (!_formKeyBasics.currentState!.validate()) return;
+      await _goNextPage();
+      return;
+    }
+
+    if (step == _OnboardingStepKind.discovery) {
+      final source = _acquisitionSource;
+      if (source == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.onboardingDiscoveryRequired)),
+        );
+        return;
+      }
+      setState(() => _busy = true);
+      try {
+        await ref.read(profileServiceProvider).updateProfile({
+          'acquisition_source': source.code,
+        });
+        ref.invalidate(profileProvider);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.errorGeneric('$e'))),
+          );
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       await _goNextPage();
       return;
     }
@@ -711,6 +762,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             accent: accent,
                             preferredLanguage: _preferredLanguage,
                             onLanguageChanged: _setLanguage,
+                          ),
+                        _OnboardingStepKind.discovery => _DiscoveryStep(
+                            l10n: l10n,
+                            accent: accent,
+                            selected: _acquisitionSource,
+                            onSelected: (source) =>
+                                setState(() => _acquisitionSource = source),
                           ),
                         _OnboardingStepKind.aboutYou => _AboutYouStep(
                             l10n: l10n,
@@ -1209,6 +1267,47 @@ class _BodyStep extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DiscoveryStep extends StatelessWidget {
+  final AppLocalizations l10n;
+  final Color accent;
+  final _AcquisitionSource? selected;
+  final ValueChanged<_AcquisitionSource> onSelected;
+
+  const _DiscoveryStep({
+    required this.l10n,
+    required this.accent,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final options = <_AcquisitionSource, String>{
+      _AcquisitionSource.referral: l10n.onboardingDiscoveryReferral,
+      _AcquisitionSource.tiktok: l10n.onboardingDiscoveryTiktok,
+      _AcquisitionSource.facebook: l10n.onboardingDiscoveryFacebook,
+      _AcquisitionSource.instagram: l10n.onboardingDiscoveryInstagram,
+      _AcquisitionSource.other: l10n.onboardingDiscoveryOther,
+    };
+    return _StepScaffold(
+      title: l10n.onboardingDiscoveryTitle,
+      subtitle: l10n.onboardingDiscoverySubtitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final source in _AcquisitionSource.values)
+            FfSelectableTile(
+              title: options[source]!,
+              selected: selected == source,
+              accent: accent,
+              onTap: () => onSelected(source),
+            ),
+        ],
       ),
     );
   }

@@ -9735,6 +9735,54 @@ abstract class AppLocalizations {
   /// **'Referidos'**
   String get subscriptionReferral;
 
+  /// No description provided for @onboardingDiscoveryTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Cómo te enteraste de FORGEN?'**
+  String get onboardingDiscoveryTitle;
+
+  /// No description provided for @onboardingDiscoverySubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige una opción. Nos ayuda a saber qué está funcionando.'**
+  String get onboardingDiscoverySubtitle;
+
+  /// No description provided for @onboardingDiscoveryRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige cómo te enteraste de FORGEN.'**
+  String get onboardingDiscoveryRequired;
+
+  /// No description provided for @onboardingDiscoveryReferral.
+  ///
+  /// In es, this message translates to:
+  /// **'Referido'**
+  String get onboardingDiscoveryReferral;
+
+  /// No description provided for @onboardingDiscoveryTiktok.
+  ///
+  /// In es, this message translates to:
+  /// **'TikTok'**
+  String get onboardingDiscoveryTiktok;
+
+  /// No description provided for @onboardingDiscoveryFacebook.
+  ///
+  /// In es, this message translates to:
+  /// **'Facebook'**
+  String get onboardingDiscoveryFacebook;
+
+  /// No description provided for @onboardingDiscoveryInstagram.
+  ///
+  /// In es, this message translates to:
+  /// **'Instagram'**
+  String get onboardingDiscoveryInstagram;
+
+  /// No description provided for @onboardingDiscoveryOther.
+  ///
+  /// In es, this message translates to:
+  /// **'Otro'**
+  String get onboardingDiscoveryOther;
+
   /// No description provided for @onboardingReferralTitle.
   ///
   /// In es, this message translates to:
