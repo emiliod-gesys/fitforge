@@ -8,21 +8,21 @@ abstract final class GymWeight {
   /// Incremento mínimo en kilogramos (0.5 kg en mancuernas; 2.5 kg en barra).
   static const kgIncrement = 0.5;
 
-  /// Texto para campos de peso en entrenos: lb sin decimales; kg solo .0 o .5.
+  /// Texto del peso guardado. Conserva hasta 2 decimales; no redondea a la placa.
   static String formatDisplay(double kg, String unitSystem) {
     if (kg <= 0) return '0';
 
-    final snappedKg = snapKg(kg, unitSystem);
-    final display = UnitConverter.kgToDisplay(snappedKg, unitSystem);
-
-    if (UnitConverter.isLb(unitSystem)) {
-      return display.round().toString();
-    }
-
-    if (display == display.truncateToDouble()) {
-      return display.toInt().toString();
-    }
-    return display.toStringAsFixed(1);
+    final display = UnitConverter.kgToDisplay(kg, unitSystem);
+    final rounded = (display * 100).round() / 100;
+    var text = rounded.toStringAsFixed(2);
+    text = text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    final parts = text.split('.');
+    final whole = parts[0].replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (match) => ',',
+    );
+    if (parts.length == 1) return whole;
+    return '$whole.${parts[1]}';
   }
 
   /// Convierte lo que escribió el usuario a kg, ajustado al incremento del gimnasio.

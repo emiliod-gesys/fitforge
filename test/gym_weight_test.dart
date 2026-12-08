@@ -33,9 +33,12 @@ void main() {
       expect(GymWeight.formatDisplay(20, 'kg'), '20');
     });
 
-    test('shows kg with single .5 decimal when needed', () {
+    test('keeps the decimals the user logged', () {
       expect(GymWeight.formatDisplay(20.5, 'kg'), '20.5');
-      expect(GymWeight.formatDisplay(77.3, 'kg'), '77.5');
+      expect(GymWeight.formatDisplay(77.3, 'kg'), '77.3');
+      expect(GymWeight.formatDisplay(20.25, 'kg'), '20.25');
+      final lb = UnitConverter.displayToKg(12.5, 'lb');
+      expect(GymWeight.formatDisplay(lb, 'lb'), '12.5');
     });
   });
 }

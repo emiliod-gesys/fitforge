@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/utils/exercise_load.dart';
 import '../core/utils/exercise_logging_resolver.dart';
 import '../core/utils/exercise_text_search.dart';
-import '../core/utils/gym_weight.dart';
 import '../core/utils/unit_converter.dart';
 import '../core/voice/voice_command.dart';
 import '../core/voice/voice_exercise_match.dart';
@@ -314,7 +313,7 @@ class VoiceActionRunner {
 
     final profileUnit = _ref.read(profileProvider).valueOrNull?.unitSystem ?? 'kg';
     final spokenUnit = unit ?? profileUnit;
-    final kg = GymWeight.displayToSnappedKg(weight, spokenUnit);
+    final kg = UnitConverter.displayToKg(weight, spokenUnit);
     WorkoutSet? existing;
     for (final set in exercise.sets) {
       if (!set.completed && !set.isCardio) {

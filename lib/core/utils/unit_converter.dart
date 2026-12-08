@@ -20,7 +20,7 @@ abstract final class UnitConverter {
     return '${QuantityFormat.decimal(display, decimals: decimals)} ${massLabel(unitSystem)}';
   }
 
-  /// Peso de entrenamiento: lb enteras; kg solo .0 o .5.
+  /// Peso de entrenamiento, con los decimales que el usuario guardó.
   static String formatGymMass(double? kg, String unitSystem) {
     if (kg == null) return '—';
     return '${_groupedGymDisplay(kg, unitSystem)} ${massLabel(unitSystem)}';
@@ -44,13 +44,7 @@ abstract final class UnitConverter {
   }
 
   static String _groupedGymDisplay(double kg, String unitSystem) {
-    final raw = GymWeight.formatDisplay(kg, unitSystem);
-    final parsed = double.tryParse(raw);
-    if (parsed == null) return raw;
-    if (raw.contains('.')) {
-      return QuantityFormat.decimal(parsed, decimals: 1);
-    }
-    return QuantityFormat.integer(parsed);
+    return GymWeight.formatDisplay(kg, unitSystem);
   }
 
   static String heightLabel(String unitSystem) => isLb(unitSystem) ? 'ft/in' : 'cm';

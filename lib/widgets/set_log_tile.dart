@@ -161,7 +161,7 @@ class _SetLogTileState extends State<SetLogTile> {
     } else if (parsed <= 0) {
       return null;
     }
-    return GymWeight.displayToSnappedKg(parsed, widget.unitSystem);
+    return UnitConverter.displayToKg(parsed, widget.unitSystem);
   }
 
   double? _parsedDistanceMeters() {

@@ -1,27 +1,19 @@
 import 'package:flutter/services.dart';
 
-import 'unit_converter.dart';
-
-/// Restringe la entrada de peso en entrenos: lb enteras; kg solo .0 o .5.
+/// Acepta pesos con hasta 2 decimales, en kg y en lb.
 final class GymWeightInputFormatter extends TextInputFormatter {
   GymWeightInputFormatter({required this.unitSystem});
 
+  /// El campo de la serie lo pasa al crear el formatter. Kg y lb usan la misma regla.
+  // ignore: unused_field
   final String unitSystem;
+
+  static final _allowed = RegExp(r'^\d*([.,]\d{0,2})?$');
 
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final text = newValue.text.replaceAll(',', '.');
-    if (text.isEmpty) return newValue;
-
-    if (UnitConverter.isLb(unitSystem)) {
-      if (RegExp(r'^\d+$').hasMatch(text)) return newValue;
-      return oldValue;
-    }
-
-    if (RegExp(r'^\d+$').hasMatch(text)) return newValue;
-    if (RegExp(r'^\d+\.$').hasMatch(text)) return newValue;
-    if (RegExp(r'^\d+\.[05]$').hasMatch(text)) return newValue;
-
+    final text = newValue.text;
+    if (text.isEmpty || _allowed.hasMatch(text)) return newValue;
     return oldValue;
   }
 }

@@ -337,8 +337,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
+  bool _accountAlreadyOnboarded() {
+    final existing = ref.read(profileProvider).valueOrNull;
+    return existing != null && existing.hasCompletedOnboarding;
+  }
+
   Future<void> _saveProfileDraft() async {
     if (_busy) return;
+    if (_accountAlreadyOnboarded()) return;
     if (_activityLevel == null) return;
     setState(() => _busy = true);
     try {
@@ -570,6 +576,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _saveProfileDraftQuiet() async {
+    if (_accountAlreadyOnboarded()) return;
     final name = _nameController.text.trim();
     if (name.isEmpty ||
         _dateOfBirth == null ||

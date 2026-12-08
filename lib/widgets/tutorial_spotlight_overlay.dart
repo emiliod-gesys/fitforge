@@ -9,6 +9,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/router/app_router.dart';
 import '../core/tutorials/tutorial_catalog.dart';
 import '../core/tutorials/tutorial_navigation.dart';
+import '../core/tutorials/tutorial_spotlight_track.dart';
 import '../core/tutorials/tutorial_targets.dart';
 import '../core/tutorials/tutorial_workout_session.dart';
 import '../l10n/l10n_extensions.dart';
@@ -26,8 +27,15 @@ class _TutorialSpotlightOverlayState
     extends ConsumerState<TutorialSpotlightOverlay> {
   Rect? _hole;
   int _misses = 0;
-  String? _measuringToken;
+  String? _token;
   bool _preparing = false;
+  bool _ensuredRoute = false;
+  bool _didInitialScroll = false;
+  bool _ticking = false;
+  int _routeWaits = 0;
+  DateTime? _lastRecenter;
+  Timer? _timer;
+  final _track = TutorialSpotlightTrack();
 
   @override
   Widget build(BuildContext context) {
@@ -43,16 +51,23 @@ class _TutorialSpotlightOverlayState
     final step = tutorial.activeStep;
     final tour = tutorial.activeTour;
     if (step == null || tour == null) {
+      _stopTracking();
+      _token = null;
       return const SizedBox.shrink();
     }
 
     final token = '${tutorial.activeTourId}:${tutorial.stepIndex}';
-    if (_measuringToken != token) {
-      _measuringToken = token;
-      _misses = 0;
+    if (_token != token) {
+      _token = token;
       _hole = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measure(token));
+      _track.reset();
+      _misses = 0;
+      _ensuredRoute = false;
+      _didInitialScroll = false;
+      _routeWaits = 0;
+      _lastRecenter = null;
     }
+    _ensureTimer();
 
     final l10n = context.l10n;
     final accent = context.accentColor;
@@ -133,6 +148,112 @@ class _TutorialSpotlightOverlayState
     ref.read(tutorialControllerProvider.notifier).next();
   }
 
+  @override
+  void dispose() {
+    _stopTracking();
+    super.dispose();
+  }
+
+  void _ensureTimer() {
+    _timer ??= Timer.periodic(const Duration(milliseconds: 80), (_) {
+      unawaited(_tick());
+    });
+  }
+
+  void _stopTracking() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  Future<void> _tick() async {
+    if (!mounted || _ticking) return;
+    final token = _token;
+    final step = ref.read(tutorialControllerProvider).activeStep;
+    if (token == null || step == null || _token != token) return;
+
+    if (step.route != null && !TutorialNavigation.matches(ref, step.route!)) {
+      _routeWaits += 1;
+      if (!_ensuredRoute || _routeWaits % 8 == 0) {
+        _ensuredRoute = true;
+        TutorialNavigation.ensureStep(ref, step);
+      }
+      if (_routeWaits < 75) return;
+    }
+
+    final key = TutorialTargets.keyFor(step.targetId);
+    final targetContext = key?.currentContext;
+    if (targetContext == null || !targetContext.mounted) {
+      _noteMiss(step.optional);
+      return;
+    }
+    final box = targetContext.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize || box.size.isEmpty) {
+      _noteMiss(step.optional);
+      return;
+    }
+    final raw = _readRect(box);
+    if (raw == null) {
+      _noteMiss(step.optional);
+      return;
+    }
+    _misses = 0;
+
+    if (!_didInitialScroll) {
+      _didInitialScroll = true;
+      _ticking = true;
+      await _scrollIntoView(targetContext);
+      _ticking = false;
+      return;
+    }
+    if (!mounted || _token != token) return;
+
+    final painted = _track.sample(raw.inflate(8), DateTime.now());
+    if (!mounted || _token != token || painted == null) return;
+    final previous = _hole;
+    if (previous != null && previous == painted) return;
+    setState(() => _hole = painted);
+    if (previous != null) {
+      _recenterIfNeeded(targetContext, previous, painted);
+    }
+  }
+
+  Rect? _readRect(RenderBox target) {
+    final overlayObject = context.findRenderObject();
+    if (overlayObject is! RenderBox || !overlayObject.hasSize) return null;
+    try {
+      final origin = target.localToGlobal(Offset.zero, ancestor: overlayObject);
+      if (!origin.dx.isFinite || !origin.dy.isFinite) return null;
+      final rect = origin & target.size;
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      return rect;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _noteMiss(bool optional) {
+    if (_hole != null) return;
+    _misses += 1;
+    if (optional && _misses >= 20) {
+      ref.read(tutorialControllerProvider.notifier).next();
+    }
+  }
+
+  void _recenterIfNeeded(BuildContext target, Rect before, Rect after) {
+    final jumped = (after.center - before.center).distance > 24;
+    if (!jumped) return;
+    final height = MediaQuery.sizeOf(context).height;
+    final comfortable = after.top > 72 && after.bottom < height * 0.58;
+    if (comfortable) return;
+    final now = DateTime.now();
+    if (_lastRecenter != null &&
+        now.difference(_lastRecenter!) < const Duration(milliseconds: 500)) {
+      return;
+    }
+    _lastRecenter = now;
+    unawaited(_scrollIntoView(target));
+  }
+
   Future<void> _waitUntilTargetReady(TutorialStep step) async {
     final key = TutorialTargets.keyFor(step.targetId);
     if (key == null) return;
@@ -147,54 +268,6 @@ class _TutorialSpotlightOverlayState
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
-  }
-
-  Future<void> _measure(String token) async {
-    if (!mounted || _measuringToken != token) return;
-    final tutorial = ref.read(tutorialControllerProvider);
-    final step = tutorial.activeStep;
-    if (step == null) return;
-
-    if (step.route != null) {
-      TutorialNavigation.ensureStep(ref, step);
-      var waited = 0;
-      final waitLimit = step.route == '/workout/active' ? 120 : 40;
-      while (mounted &&
-          _measuringToken == token &&
-          waited < waitLimit &&
-          !TutorialNavigation.matches(ref, step.route!)) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        waited += 1;
-      }
-      if (!mounted || _measuringToken != token) return;
-    }
-
-    final key = TutorialTargets.keyFor(step.targetId);
-    var ctx = key?.currentContext;
-    if (ctx == null || !ctx.mounted) {
-      _retryOrGiveUp(token, optional: step.optional);
-      return;
-    }
-
-    await _scrollIntoView(ctx);
-    if (!mounted || _measuringToken != token) return;
-
-    ctx = key?.currentContext;
-    if (ctx == null || !ctx.mounted) {
-      _retryOrGiveUp(token, optional: step.optional);
-      return;
-    }
-
-    final box = ctx.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || box.size.isEmpty) {
-      _retryOrGiveUp(token, optional: step.optional);
-      return;
-    }
-
-    final origin = box.localToGlobal(Offset.zero);
-    final rect = origin & box.size;
-    if (!mounted || _measuringToken != token) return;
-    setState(() => _hole = rect.inflate(8));
   }
 
   Future<void> _scrollIntoView(BuildContext ctx) async {
@@ -212,21 +285,6 @@ class _TutorialSpotlightOverlayState
       // No Scrollable ancestor, or the context was deactivated mid-scroll.
     }
     await Future<void>.delayed(const Duration(milliseconds: 40));
-  }
-
-  void _retryOrGiveUp(String token, {required bool optional}) {
-    if (!mounted || _measuringToken != token) return;
-    _misses += 1;
-    final limit = optional ? 20 : 40;
-    if (_misses >= limit) {
-      if (optional) {
-        ref.read(tutorialControllerProvider.notifier).next();
-      }
-      return;
-    }
-    Future<void>.delayed(const Duration(milliseconds: 50), () {
-      if (mounted && _measuringToken == token) _measure(token);
-    });
   }
 }
 

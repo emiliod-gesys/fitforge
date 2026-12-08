@@ -83,6 +83,12 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (isLoggedIn) {
         if (profileAsync.isLoading) return null;
+        // Un fallo al leer el perfil no es una cuenta nueva. Mandarla al
+        // onboarding pisaría objetivo, actividad y unidades ya guardadas.
+        if (profileAsync.hasError) {
+          if (state.matchedLocation == '/login') return '/';
+          return null;
+        }
 
         final online = ref.read(isOnlineProvider).valueOrNull ?? true;
         if (!online && isOnlineOnlyShellRoute(state.matchedLocation)) {
