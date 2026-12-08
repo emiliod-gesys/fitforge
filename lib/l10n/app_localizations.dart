@@ -8445,6 +8445,12 @@ abstract class AppLocalizations {
   /// **'Todo lo que define cómo entrenas y progresas'**
   String get profileHubSubtitle;
 
+  /// No description provided for @profileSocialFollow.
+  ///
+  /// In es, this message translates to:
+  /// **'Síguenos'**
+  String get profileSocialFollow;
+
   /// No description provided for @profileHubAccount.
   ///
   /// In es, this message translates to:

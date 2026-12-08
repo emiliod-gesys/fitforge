@@ -103,6 +103,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/social/
     - assets/images/player_levels/
     - assets/images/player_levels/transparent/
     - assets/images/milestones/

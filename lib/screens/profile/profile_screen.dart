@@ -35,6 +35,7 @@ import '../../widgets/avatar_picker_sheet.dart';
 import '../../widgets/body_metric_card.dart';
 import '../../widgets/body_metric_health_legend.dart';
 import '../../widgets/fitforge_app_bar.dart';
+import '../../widgets/profile/forgen_social_links.dart';
 import '../../widgets/fitforge_loading_indicator.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile/accent_color_selector.dart';
@@ -520,6 +521,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
           ],
+          const SizedBox(height: AppTokens.space12),
+          ForgenSocialLinksRow(title: l10n.profileSocialFollow),
         ],
       ),
     );

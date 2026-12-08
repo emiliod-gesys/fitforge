@@ -4996,6 +4996,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Todo lo que define cómo entrenas y progresas';
 
   @override
+  String get profileSocialFollow => 'Síguenos';
+
+  @override
   String get profileHubAccount => 'Cuenta';
 
   @override

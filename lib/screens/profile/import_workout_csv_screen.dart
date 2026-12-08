@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -8,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/utils/imported_exercise_alignment.dart';
 import '../../core/utils/workout_csv_importer.dart';
+import '../../models/exercise.dart';
 import '../../providers/app_providers.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/ff/ff_surface.dart';
@@ -27,12 +30,20 @@ class _ImportWorkoutCsvScreenState
   final _csvController = TextEditingController();
   final _pathController = TextEditingController();
   ImportedWorkoutPreview? _preview;
+  List<Exercise> _catalog = const [];
   bool _importing = false;
+  bool _confirming = false;
+  bool _aligning = false;
   int _done = 0;
   int _total = 0;
+  int _alignGeneration = 0;
+  final Set<String> _askedNames = {};
+  Timer? _alignTimer;
+  Future<void>? _alignFuture;
 
   @override
   void dispose() {
+    _alignTimer?.cancel();
     _csvController.dispose();
     _pathController.dispose();
     super.dispose();
@@ -68,27 +79,91 @@ class _ImportWorkoutCsvScreenState
       catalog: catalog,
       userId: userId,
     );
-    if (mounted) {
-      setState(() => _preview = preview);
+    if (!mounted) return;
+    _alignTimer?.cancel();
+    final generation = ++_alignGeneration;
+    final names = ImportedExerciseAlignment.unmatchedNames(preview);
+    setState(() {
+      _catalog = catalog;
+      _preview = preview;
+      _aligning = false;
+    });
+    _askedNames.clear();
+    if (names.isEmpty) return;
+    _alignTimer = Timer(const Duration(milliseconds: 700), () {
+      _alignFuture = _alignNames(preview, names, generation);
+    });
+  }
+
+  Future<void> _alignNames(
+    ImportedWorkoutPreview preview,
+    List<String> names,
+    int generation,
+  ) async {
+    if (!mounted || generation != _alignGeneration) return;
+    _askedNames.addAll(names);
+    setState(() => _aligning = true);
+    try {
+      final matches = await ref.read(aiCoachServiceProvider).alignImportedExercises(
+            names: names,
+            catalog: _catalog,
+          );
+      if (!mounted || generation != _alignGeneration) return;
+      setState(() {
+        _preview = ImportedExerciseAlignment.apply(
+          preview: preview,
+          catalog: _catalog,
+          nameToId: matches,
+        );
+        _aligning = false;
+      });
+    } catch (_) {
+      if (mounted && generation == _alignGeneration) {
+        setState(() => _aligning = false);
+      }
     }
+  }
+
+  Future<void> _finishAlignment() async {
+    _alignTimer?.cancel();
+    final pending = _alignFuture;
+    if (pending != null) await pending;
+    final preview = _preview;
+    if (preview == null) return;
+    final names = ImportedExerciseAlignment.unmatchedNames(preview)
+        .where((name) => !_askedNames.contains(name))
+        .toList();
+    if (names.isEmpty) return;
+    final generation = ++_alignGeneration;
+    _alignFuture = _alignNames(preview, names, generation);
+    await _alignFuture;
   }
 
   Future<void> _confirmImport() async {
     final preview = _preview;
-    if (preview == null || preview.workouts.isEmpty || _importing) return;
+    if (preview == null || preview.workouts.isEmpty || _importing || _confirming) {
+      return;
+    }
     final isEn = Localizations.localeOf(context).languageCode == 'en';
+    _confirming = true;
+    await _finishAlignment();
+    final ready = _preview;
+    if (ready == null || ready.workouts.isEmpty || !mounted) {
+      _confirming = false;
+      return;
+    }
 
     setState(() {
       _importing = true;
       _done = 0;
-      _total = preview.workouts.length;
+      _total = ready.workouts.length;
     });
 
     try {
       final importedCount = await ref
           .read(workoutServiceProvider)
           .importHistoricalWorkouts(
-            preview.workouts,
+            ready.workouts,
             onProgress: (done, total) {
               if (mounted) {
                 setState(() {
@@ -124,6 +199,7 @@ class _ImportWorkoutCsvScreenState
         SnackBar(content: Text('$e')),
       );
     } finally {
+      _confirming = false;
       if (mounted) setState(() => _importing = false);
     }
   }
@@ -237,6 +313,15 @@ class _ImportWorkoutCsvScreenState
                       fontSize: 15,
                     ),
                   ),
+                  if (_aligning) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      isEn
+                          ? 'Matching exercise names to the catalog…'
+                          : 'Encajando los nombres con el catálogo…',
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                    ),
+                  ],
                   if (_importing) ...[
                     const SizedBox(height: 12),
                     LinearProgressIndicator(

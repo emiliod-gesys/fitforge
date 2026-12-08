@@ -6,6 +6,7 @@ import '../core/utils/ai_coach_context.dart';
 import '../core/utils/ai_coach_routine_prompt.dart';
 import '../core/utils/ai_routine_sanitizer.dart';
 import '../core/utils/exercise_matcher.dart';
+import '../core/utils/imported_exercise_alignment.dart';
 import '../core/utils/exercise_smart_search.dart';
 import '../core/utils/food_estimate_parser.dart';
 import '../core/utils/food_query_hints.dart';
@@ -40,7 +41,8 @@ enum OpenAiTask {
   bodyVision('body_vision', model: 'gpt-4o', jsonMode: true),
   quickFoodText('quick_food_text', model: 'gpt-4o-mini', jsonMode: true),
   workoutSuggest('workout_suggest', model: 'gpt-4o-mini', jsonMode: true),
-  exerciseSearch('exercise_search', model: 'gpt-4o-mini', jsonMode: true);
+  exerciseSearch('exercise_search', model: 'gpt-4o-mini', jsonMode: true),
+  exerciseImport('exercise_import', model: 'gpt-4o-mini', jsonMode: true);
 
   const OpenAiTask(this.code, {required this.model, this.jsonMode = false});
   final String code;
@@ -1010,6 +1012,52 @@ cloud_query: de 2 a 6 palabras en inglés (músculo, gesto y equipo) para buscar
       maxTokens: 400,
     );
     return ExerciseSmartAiPick.parse(content);
+  }
+
+  /// Acerca nombres de Hevy o Strong a ids reales del catálogo.
+  /// Si el modelo duda o no hay conexión, esos nombres se quedan como llegaron.
+  Future<Map<String, String>> alignImportedExercises({
+    required List<String> names,
+    required List<Exercise> catalog,
+  }) async {
+    if (names.isEmpty || catalog.isEmpty) return const {};
+    final apiKey = await _profileService.getApiKey(AiProvider.openai);
+    if (apiKey == null || apiKey.isEmpty) return const {};
+
+    final aligned = <String, String>{};
+    const chunkSize = 30;
+    for (var start = 0; start < names.length; start += chunkSize) {
+      final end = start + chunkSize > names.length ? names.length : start + chunkSize;
+      final chunk = names.sublist(start, end);
+      final request = ImportedExerciseAlignment.prompt(
+        names: chunk,
+        catalog: catalog,
+      );
+      try {
+        final content = await _callOpenAI(
+          apiKey,
+          '''
+Encaja cada nombre exportado por Hevy o Strong con un ejercicio del catálogo de FORGEN.
+El nombre puede venir en español o en inglés, con el equipo entre paréntesis, abreviado (DB, BB, EZ) o en otro orden.
+Elige un id solo cuando el movimiento y el equipo son el mismo. Si hay duda, usa null.
+No inventes ids. Responde únicamente JSON:
+{"matches":[{"n":1,"id":"id-del-catalogo"}]}
+''',
+          request.text,
+          temperature: 0.1,
+          task: OpenAiTask.exerciseImport,
+          maxTokens: 1200,
+        );
+        aligned.addAll(
+          ImportedExerciseAlignment.parse(
+            content,
+            names: chunk,
+            allowedIds: request.allowedIds,
+          ),
+        );
+      } catch (_) {}
+    }
+    return aligned;
   }
 
   Future<String> _complete({
