@@ -1,5 +1,19 @@
-Sign in with email works again on iOS, and the security check fits the login form.
+Train smarter, share more, and keep your history safe.
+
+New
+• Social feed: post text, up to 4 photos, and routines friends can save (Gymrat / Gymrat Pro)
+• Yearly training calendar and muscle rank progress
+• 7-day Gymrat Pro trial for new members
+• Import workouts from Hevy and Strong with better exercise matching
+• Meal planner and adaptive calorie targets from your trend
+• Plate calculator and per-exercise notes in the gym
+
+Improved
+• Finish photos fill the story card with stats and your run route
+• Smarter exercise search in plain language
+• Profile links to FORGEN on Instagram, TikTok, and Facebook
 
 Fixed
-• Email/password login no longer gets stuck when the security check fails to load on iPhone
-• The security check now matches the width of the login fields
+• Email login and security check on iPhone
+• Workouts and goals no longer lost or overwritten across devices
+• Store purchases stay tied to the right account
