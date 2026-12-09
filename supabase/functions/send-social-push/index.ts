@@ -113,7 +113,17 @@ async function sendFcm(
             notification: { channel_id: "fitforge_social" },
           },
           apns: {
-            payload: { aps: { sound: "default", badge: 1 } },
+            headers: {
+              "apns-push-type": "alert",
+              "apns-priority": "10",
+            },
+            payload: {
+              aps: {
+                alert: { title, body },
+                sound: "default",
+                badge: 1,
+              },
+            },
           },
         },
       }),

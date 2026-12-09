@@ -10,6 +10,9 @@ import 'supabase_service.dart';
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (!DefaultFirebaseOptions.isConfigured) return;
   await _ensureFirebaseApp();
+  // Con la app en segundo plano Android ya pinta el aviso del payload
+  // `notification`. Volver a publicarlo aquí lo duplica en la bandeja.
+  if (message.notification != null) return;
   await showBackgroundRemoteMessage(message);
 }
 
@@ -82,7 +85,14 @@ class PushNotificationService {
         sound: true,
       );
 
-      FirebaseMessaging.onMessage.listen(_local.showRemoteMessage);
+      FirebaseMessaging.onMessage.listen((message) {
+        // En iOS el sistema ya muestra el aviso en primer plano.
+        if (defaultTargetPlatform == TargetPlatform.iOS &&
+            message.notification != null) {
+          return;
+        }
+        _local.showRemoteMessage(message);
+      });
       FirebaseMessaging.onMessageOpenedApp.listen((_) => _openSocial());
       _messaging.onTokenRefresh.listen((_) => registerToken());
       _listenersReady = true;
@@ -111,6 +121,17 @@ class PushNotificationService {
         settings.authorizationStatus == AuthorizationStatus.provisional;
   }
 
+  /// En iOS [getToken] falla hasta que Apple entrega el token de APNs.
+  Future<bool> _waitForApnsToken() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return true;
+    for (var attempt = 0; attempt < 8; attempt++) {
+      final apns = await _messaging.getAPNSToken();
+      if (apns != null && apns.isNotEmpty) return true;
+      await Future<void>.delayed(Duration(milliseconds: 250 * (attempt + 1)));
+    }
+    return false;
+  }
+
   Future<void> registerToken() async {
     if (!isAvailable) return;
     final userId = SupabaseService.currentUser?.id;
@@ -119,6 +140,8 @@ class PushNotificationService {
     try {
       await initialize();
       if (!_initialized) return;
+
+      if (!await _waitForApnsToken()) return;
 
       final token = await _messaging.getToken();
       if (token == null || token.isEmpty) return;
