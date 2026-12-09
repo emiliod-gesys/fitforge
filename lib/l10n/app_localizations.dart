@@ -2060,6 +2060,30 @@ abstract class AppLocalizations {
   /// **'Tu entrenador personal'**
   String get progressMyTrainerLabel;
 
+  /// No description provided for @bluegymShortsSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Un short al azar'**
+  String get bluegymShortsSubtitle;
+
+  /// No description provided for @bluegymShortsAnother.
+  ///
+  /// In es, this message translates to:
+  /// **'Otro short'**
+  String get bluegymShortsAnother;
+
+  /// No description provided for @bluegymShortsLoadFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudieron cargar los shorts de BlueGym.'**
+  String get bluegymShortsLoadFailed;
+
+  /// No description provided for @bluegymShortsRetry.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar'**
+  String get bluegymShortsRetry;
+
   /// No description provided for @progressTotalXp.
   ///
   /// In es, this message translates to:

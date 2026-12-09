@@ -1106,6 +1106,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get progressMyTrainerLabel => 'Tu entrenador personal';
 
   @override
+  String get bluegymShortsSubtitle => 'Un short al azar';
+
+  @override
+  String get bluegymShortsAnother => 'Otro short';
+
+  @override
+  String get bluegymShortsLoadFailed =>
+      'No se pudieron cargar los shorts de BlueGym.';
+
+  @override
+  String get bluegymShortsRetry => 'Reintentar';
+
+  @override
   String progressTotalXp(String total) {
     return '$total XP totales';
   }

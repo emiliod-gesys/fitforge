@@ -15,6 +15,7 @@ import '../../screens/home/home_screen.dart';
 import '../../screens/profile/api_keys_screen.dart';
 import '../../screens/profile/import_workout_csv_screen.dart';
 import '../../screens/profile/profile_screen.dart';
+import '../../screens/progress/bluegym_shorts_screen.dart';
 import '../../screens/progress/progress_screen.dart';
 import '../../screens/routines/routine_editor_screen.dart';
 import '../../screens/routines/routine_list_screen.dart';
@@ -176,6 +177,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/bluegym-shorts',
+        builder: (_, __) => const BluegymShortsScreen(),
       ),
       GoRoute(
         path: '/social/friend/:id',

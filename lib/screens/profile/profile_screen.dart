@@ -36,6 +36,7 @@ import '../../widgets/body_metric_card.dart';
 import '../../widgets/body_metric_health_legend.dart';
 import '../../widgets/fitforge_app_bar.dart';
 import '../../widgets/profile/forgen_social_links.dart';
+import '../../widgets/progress/bluegym_shorts_card.dart';
 import '../../widgets/fitforge_loading_indicator.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile/accent_color_selector.dart';
@@ -376,6 +377,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         _ProfileSection.account, l10n.profileHubAccount),
                   ),
                   const SizedBox(height: AppTokens.space32),
+                  const BluegymShortsCard(),
+                  const SizedBox(height: AppTokens.space24),
                   Text(
                     l10n.profileDedication,
                     textAlign: TextAlign.center,
