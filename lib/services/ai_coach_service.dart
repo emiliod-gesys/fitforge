@@ -11,6 +11,7 @@ import '../core/utils/exercise_smart_search.dart';
 import '../core/utils/food_estimate_parser.dart';
 import '../core/utils/food_query_hints.dart';
 import '../core/utils/gym_weight.dart';
+import '../core/utils/pantry_recipe_macros.dart';
 import '../core/utils/proactive_workout_ai_rules.dart';
 import '../core/utils/unit_converter.dart';
 import '../core/utils/workout_streak.dart';
@@ -2425,29 +2426,45 @@ ${limits.isEmpty ? '' : '\n$limits'}
     final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final system = '''
 Eres chef deportivo y nutricionista de FORGEN. ${languageInstruction(lang)}
-Responde ÚNICAMENTE con JSON válido. Crea una receta realista, sabrosa y rápida usando principalmente los ingredientes disponibles del usuario, apuntando a ~$targetCalories kcal y ~${targetProteinG}g de proteína por porción.
-Estructura JSON exacta:
+Responde ÚNICAMENTE con JSON válido.
+Crea UNA porción realista y rápida con los ingredientes que la persona tiene.
+Ajusta los gramos para acercarte a la meta de la petición, sin pasar de una porción de casa (pechuga hasta 220 g, arroz cocido hasta 250 g, aceite hasta 15 g).
+Si con porciones razonables no llegas a la meta, deja el plato realista. Las calorías que escribes son la suma de los ingredientes, nunca la meta.
+
+Densidad por 100 g, para calcular cada kcal:
+- pechuga de pollo cocida ~165 kcal, ~31 g proteína
+- arroz cocido ~130 kcal
+- verdura mixta ~35 kcal
+- aceite de oliva ~900 kcal (15 g ≈ 135 kcal)
+- huevo entero ~140 kcal por 100 g (~70 kcal la unidad de 50 g)
+- pasta cocida ~130 kcal
+
+Cada ingrediente lleva sus gramos y sus propios kcal y macros. El total del plato es la suma.
+El ejemplo solo enseña el formato. El plato tiene que salir de los ingredientes de la petición; no copies este ejemplo.
 {
-  "name": "nombre del plato",
-  "prep_minutes": 15,
+  "name": "Avena con huevo",
+  "prep_minutes": 10,
   "servings": 1,
-  "calories_kcal": $targetCalories,
-  "protein_g": $targetProteinG,
-  "carbs_g": 42,
-  "fat_g": 14,
-  "fiber_g": 5,
-  "ingredients": ["180 g pechuga de pollo", "120 g arroz cocido"],
-  "steps": ["Paso 1...", "Paso 2..."]
+  "ingredients": [
+    {"name": "huevo", "grams": 100, "kcal": 140, "protein_g": 13, "carbs_g": 1, "fat_g": 10, "fiber_g": 0},
+    {"name": "avena", "grams": 40, "kcal": 152, "protein_g": 5, "carbs_g": 27, "fat_g": 3, "fiber_g": 4}
+  ],
+  "steps": ["Cocina la avena.", "Haz el huevo y sírvelo encima."]
 }
 ''';
     final raw = await _complete(
       profile: profile,
       systemPrompt: system,
-      userPrompt: 'Ingredientes que tengo: $ingredientsOnHand',
+      userPrompt: '''
+Ingredientes que tengo: $ingredientsOnHand
+Meta de esta porción, solo para elegir los gramos: cerca de $targetCalories kcal y $targetProteinG g de proteína.
+''',
       task: OpenAiTask.pantryRecipe,
-      temperature: 0.5,
+      temperature: 0.4,
     );
-    return _extractJsonMap(raw);
+    final parsed = _extractJsonMap(raw);
+    if (parsed == null) return null;
+    return PantryRecipeMacros.tally(parsed);
   }
 
   /// Diagnóstico visual deportivo de progreso/simetría corporal (GPT-4o visión).
