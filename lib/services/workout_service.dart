@@ -1240,11 +1240,16 @@ class WorkoutService {
     final exercises = await _getWorkoutExercises(workoutId);
     final current = exercises.firstWhere((e) => e.id == workoutExerciseId);
     final templateSetCount = current.sets.isEmpty ? 3 : current.sets.length;
+    // La nota es del ejercicio de catálogo de este usuario, no de la fila del entreno.
+    final ownNote = newExerciseId == current.exerciseId
+        ? current.notes
+        : await getUserExerciseNote(newExerciseId);
 
     await _client.from('workout_exercises').update({
       'exercise_id': newExerciseId,
       'exercise_name': newExerciseName,
       'image_url': newImageUrl,
+      'notes': ownNote,
     }).eq('id', workoutExerciseId);
 
     await _client.from('workout_sets').delete().eq('workout_exercise_id', workoutExerciseId);
@@ -1290,6 +1295,21 @@ class WorkoutService {
         'workout_exercise_id': workoutExerciseId,
         ...set.toJson(),
       });
+    }
+
+    final offline = _offline;
+    if (offline != null) {
+      await offline.updateLocalExercise(
+        workoutId: workoutId,
+        exercise: current.copyWith(
+          exerciseId: newExerciseId,
+          exerciseName: newExerciseName,
+          imageUrl: newImageUrl,
+          sets: sets,
+          notes: ownNote,
+          clearNotes: ownNote == null,
+        ),
+      );
     }
   }
 
