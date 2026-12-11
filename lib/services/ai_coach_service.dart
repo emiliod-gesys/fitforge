@@ -1068,6 +1068,8 @@ No inventes ids. Responde únicamente JSON:
     List<CoachChatTurn>? history,
     double temperature = 0.7,
     OpenAiTask task = OpenAiTask.coachChat,
+    int? maxTokens,
+    Duration? proxyTimeout,
   }) async {
     final credentials = await _resolveCredentials(profile);
     final aiProvider = credentials.provider;
@@ -1083,6 +1085,8 @@ No inventes ids. Responde únicamente JSON:
           history: turns,
           temperature: temperature,
           task: task,
+          maxTokens: maxTokens ?? 2400,
+          proxyTimeout: proxyTimeout ?? const Duration(seconds: 35),
         );
       case AiProvider.gemini:
         return _callGemini(
@@ -1091,6 +1095,7 @@ No inventes ids. Responde únicamente JSON:
           userPrompt,
           history: turns,
           temperature: temperature,
+          maxTokens: maxTokens ?? 2000,
         );
       case AiProvider.anthropic:
         return _callAnthropic(
@@ -1099,6 +1104,7 @@ No inventes ids. Responde únicamente JSON:
           userPrompt,
           history: turns,
           temperature: temperature,
+          maxTokens: maxTokens ?? 2000,
         );
       case AiProvider.none:
         throw Exception('Proveedor no configurado');
@@ -1146,6 +1152,7 @@ No inventes ids. Responde únicamente JSON:
     double temperature = 0.7,
     OpenAiTask task = OpenAiTask.coachChat,
     int maxTokens = 2400,
+    Duration proxyTimeout = const Duration(seconds: 35),
   }) async {
     final messages = [
       {'role': 'system', 'content': system},
@@ -1169,7 +1176,7 @@ No inventes ids. Responde únicamente JSON:
                 'json_mode': task.jsonMode,
               },
             )
-            .timeout(const Duration(seconds: 35));
+            .timeout(proxyTimeout);
         if (proxyResp.status == 200 && proxyResp.data is Map) {
           final content = (proxyResp.data as Map)['content'] as String?;
           if (content != null && content.trim().isNotEmpty) {
@@ -1215,6 +1222,7 @@ No inventes ids. Responde únicamente JSON:
     String user, {
     List<CoachChatTurn> history = const [],
     double temperature = 0.7,
+    int maxTokens = 2000,
   }) async {
     final turns = _providerChatMessages(history, user, assistantRole: 'model');
     final response = await http.post(
@@ -1239,7 +1247,7 @@ No inventes ids. Responde únicamente JSON:
             )
             .toList(),
         'generationConfig': {
-          'maxOutputTokens': 2000,
+          'maxOutputTokens': maxTokens,
           'temperature': temperature,
         },
       }),
@@ -1259,6 +1267,7 @@ No inventes ids. Responde únicamente JSON:
     String user, {
     List<CoachChatTurn> history = const [],
     double temperature = 0.7,
+    int maxTokens = 2000,
   }) async {
     final response = await http.post(
       Uri.parse('https://api.anthropic.com/v1/messages'),
@@ -1269,7 +1278,7 @@ No inventes ids. Responde únicamente JSON:
       },
       body: jsonEncode({
         'model': 'claude-3-5-haiku-latest',
-        'max_tokens': 2000,
+        'max_tokens': maxTokens,
         'system': system,
         'messages': _providerChatMessages(history, user, assistantRole: 'assistant'),
         'temperature': temperature,
@@ -2316,43 +2325,40 @@ JSON:
   }) async {
     final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final isEn = lang == 'en';
+    final dayWord = isEn ? 'Day' : 'Día';
     final system = '''
 Eres el nutricionista deportivo principal de FORGEN. ${languageInstruction(lang)}
 Responde ÚNICAMENTE con JSON válido.
-Diseña un menú práctico de 7 días que cuadre cerca de $dailyCalories kcal y ${dailyProteinG}g de proteína por día, usando ingredientes fáciles de conseguir.
-Incluye lista de compras consolidada por categoría.
-Estructura JSON exacta:
+El array "days" tiene EXACTAMENTE 7 objetos: $dayWord 1, $dayWord 2, $dayWord 3, $dayWord 4, $dayWord 5, $dayWord 6 y $dayWord 7.
+Cada día tiene 4 comidas (breakfast, lunch, dinner, snack) que suman cerca de $dailyCalories kcal y ${dailyProteinG}g de proteína.
+Un plan de 1 o 2 días está incompleto: no cierres el JSON antes del $dayWord 7.
+Nombres de una sola línea. Incluye la lista de compras consolidada de toda la semana.
+Forma de cada día (repite esta forma siete veces):
 {
-  "title": "${isEn ? '7-Day High-Protein Plan' : 'Plan semanal cuadrado a tus macros'}",
+  "title": "${isEn ? '7-Day Plan' : 'Menú de 7 días'}",
   "days": [
     {
-      "day_label": "${isEn ? 'Day 1' : 'Día 1'}",
+      "day_label": "$dayWord 1",
       "total_kcal": $dailyCalories,
       "total_protein_g": $dailyProteinG,
       "meals": [
-        {
-          "meal_type": "breakfast",
-          "name": "nombre del plato",
-          "serving": "porción clara en g/unidades",
-          "calories_kcal": 480,
-          "protein_g": 38,
-          "carbs_g": 45,
-          "fat_g": 14,
-          "fiber_g": 5
-        }
+        {"meal_type": "breakfast", "name": "nombre corto", "serving": "gramos", "calories_kcal": 480, "protein_g": 38, "carbs_g": 45, "fat_g": 14},
+        {"meal_type": "lunch", "name": "nombre corto", "serving": "gramos", "calories_kcal": 620, "protein_g": 45, "carbs_g": 55, "fat_g": 18},
+        {"meal_type": "dinner", "name": "nombre corto", "serving": "gramos", "calories_kcal": 580, "protein_g": 42, "carbs_g": 50, "fat_g": 16},
+        {"meal_type": "snack", "name": "nombre corto", "serving": "gramos", "calories_kcal": 220, "protein_g": 20, "carbs_g": 18, "fat_g": 6}
       ]
     }
   ],
   "shopping_list": [
-    {"category": "${isEn ? 'Proteins' : 'Proteínas'}", "items": ["1.2 kg pechuga de pollo", "18 huevos"]}
+    {"category": "${isEn ? 'Proteins' : 'Proteínas'}", "items": ["pechuga de pollo", "huevos"]}
   ]
 }
 ''';
     final user = preferences.trim().isEmpty
         ? (isEn
-            ? 'Build my 7-day meal plan for $dailyCalories kcal and ${dailyProteinG}g protein.'
-            : 'Arma mi menú de 7 días para $dailyCalories kcal y ${dailyProteinG}g de proteína.')
-        : 'Meta: $dailyCalories kcal, ${dailyProteinG}g proteína. Preferencias/ingredientes/restricciones: $preferences';
+            ? 'Build all 7 days for $dailyCalories kcal and ${dailyProteinG}g protein. Do not stop at day 2.'
+            : 'Arma los 7 días completos para $dailyCalories kcal y ${dailyProteinG}g de proteína. No te detengas en el día 2.')
+        : 'Meta: $dailyCalories kcal, ${dailyProteinG}g proteína. Los 7 días, sin cortar en el día 2. Preferencias/ingredientes/restricciones: $preferences';
 
     final raw = await _complete(
       profile: profile,
@@ -2360,8 +2366,78 @@ Estructura JSON exacta:
       userPrompt: user,
       task: OpenAiTask.mealPlan,
       temperature: 0.4,
+      // 7 días × 4 comidas no caben en el tope corto: el modelo cerraba el JSON en el día 2.
+      maxTokens: 8000,
+      proxyTimeout: const Duration(seconds: 90),
     );
-    return _extractJsonMap(raw);
+    final plan = _extractJsonMap(raw);
+    if (plan == null) return null;
+    return _fillMealPlanDays(
+      plan,
+      profile: profile,
+      dailyCalories: dailyCalories,
+      dailyProteinG: dailyProteinG,
+      preferences: preferences,
+      isEn: isEn,
+      dayWord: dayWord,
+    );
+  }
+
+  Future<Map<String, dynamic>> _fillMealPlanDays(
+    Map<String, dynamic> plan, {
+    required UserProfile? profile,
+    required int dailyCalories,
+    required int dailyProteinG,
+    required String preferences,
+    required bool isEn,
+    required String dayWord,
+  }) async {
+    final days = plan['days'];
+    if (days is! List || days.length >= 7) return plan;
+
+    final have = days.length;
+    final raw = await _complete(
+      profile: profile,
+      systemPrompt: '''
+Eres el nutricionista de FORGEN. Responde ÚNICAMENTE con JSON válido.
+Faltan los días ${have + 1} a 7. Devuelve solo esos días, del $dayWord ${have + 1} al $dayWord 7.
+Cada día tiene 4 comidas y suma cerca de $dailyCalories kcal y ${dailyProteinG}g de proteína.
+Incluye shopping_list de la semana completa.
+{"days":[{"day_label":"$dayWord ${have + 1}","total_kcal":$dailyCalories,"total_protein_g":$dailyProteinG,"meals":[{"meal_type":"breakfast","name":"nombre","serving":"gramos","calories_kcal":480,"protein_g":38,"carbs_g":45,"fat_g":14}]}],"shopping_list":[{"category":"${isEn ? 'Proteins' : 'Proteínas'}","items":["pollo"]}]}
+''',
+      userPrompt: preferences.trim().isEmpty
+          ? (isEn
+              ? 'Continue the week from day ${have + 1} through day 7.'
+              : 'Sigue la semana desde el $dayWord ${have + 1} hasta el $dayWord 7.')
+          : 'Preferencias: ${preferences.trim()}. Días ${have + 1} a 7.',
+      task: OpenAiTask.mealPlan,
+      temperature: 0.4,
+      maxTokens: 8000,
+      proxyTimeout: const Duration(seconds: 90),
+    );
+    final extra = _extractJsonMap(raw);
+    final more = extra?['days'];
+    if (more is List && more.isNotEmpty) {
+      final seen = <String>{
+        for (final day in days)
+          if (day is Map) '${day['day_label']}'.trim().toLowerCase(),
+      };
+      final merged = [...days];
+      for (final day in more) {
+        if (day is! Map) continue;
+        final label = '${day['day_label']}'.trim().toLowerCase();
+        if (label.isNotEmpty && seen.contains(label)) continue;
+        if (label.isNotEmpty) seen.add(label);
+        merged.add(day);
+        if (merged.length >= 7) break;
+      }
+      plan['days'] = merged;
+    }
+    final shopping = extra?['shopping_list'];
+    if (shopping is List && shopping.isNotEmpty) {
+      plan['shopping_list'] = shopping;
+    }
+    return plan;
   }
 
   /// Receta de una sola comida del menú: gramos pesables y pasos, cuadrada a sus macros.
@@ -2422,14 +2498,18 @@ ${limits.isEmpty ? '' : '\n$limits'}
     required int targetProteinG,
     UserProfile? profile,
     String? languageCode,
+    String? mealLabel,
   }) async {
     final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final system = '''
 Eres chef deportivo y nutricionista de FORGEN. ${languageInstruction(lang)}
 Responde ÚNICAMENTE con JSON válido.
-Crea UNA porción realista y rápida con los ingredientes que la persona tiene.
-Ajusta los gramos para acercarte a la meta de la petición, sin pasar de una porción de casa (pechuga hasta 220 g, arroz cocido hasta 250 g, aceite hasta 15 g).
-Si con porciones razonables no llegas a la meta, deja el plato realista. Las calorías que escribes son la suma de los ingredientes, nunca la meta.
+Crea UNA comida del día con los ingredientes que la persona tiene. No armes el resto del día.
+Si acaba de empezar y le queda casi todo el presupuesto, esta porción es solo esta comida: deja calorías para las demás.
+Apunta cerca de la meta. No hace falta llegar al máximo ni gastar lo que queda para más tarde.
+No pases de la meta. Porciones de casa: pechuga hasta 220 g, arroz o pasta cocidos hasta 250 g, aceite hasta 15 g.
+Si te pasas, baja los gramos.
+Cada kcal sale de los gramos por la densidad. No escribas la meta como si fuera el total del plato.
 
 Densidad por 100 g, para calcular cada kcal:
 - pechuga de pollo cocida ~165 kcal, ~31 g proteína
@@ -2457,14 +2537,15 @@ El ejemplo solo enseña el formato. El plato tiene que salir de los ingredientes
       systemPrompt: system,
       userPrompt: '''
 Ingredientes que tengo: $ingredientsOnHand
-Meta de esta porción, solo para elegir los gramos: cerca de $targetCalories kcal y $targetProteinG g de proteína.
+Comida: ${mealLabel ?? 'plato'}. Cerca de $targetCalories kcal y cerca de $targetProteinG g de proteína.
+Es una comida del día. No cubras el presupuesto que queda para las otras.
 ''',
       task: OpenAiTask.pantryRecipe,
       temperature: 0.4,
     );
     final parsed = _extractJsonMap(raw);
     if (parsed == null) return null;
-    return PantryRecipeMacros.tally(parsed);
+    return PantryRecipeMacros.tally(parsed, targetCalories: targetCalories);
   }
 
   /// Diagnóstico visual deportivo de progreso/simetría corporal (GPT-4o visión).

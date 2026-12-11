@@ -11,6 +11,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/tutorials/tutorial_catalog.dart';
 import '../../core/tutorials/tutorial_targets.dart';
 import '../../providers/tutorial_controller.dart';
+import '../../core/utils/pantry_meal_budget.dart';
 import '../../models/food_entry.dart';
 import '../../models/profile.dart';
 import '../../providers/app_providers.dart';
@@ -145,25 +146,41 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
     }
   }
 
+  String _pantryMealLabel(MealType meal, String languageCode) {
+    final en = languageCode == 'en';
+    return switch (meal) {
+      MealType.breakfast => en ? 'breakfast' : 'desayuno',
+      MealType.lunch => en ? 'lunch' : 'almuerzo',
+      MealType.dinner => en ? 'dinner' : 'cena',
+      MealType.snack => 'snack',
+    };
+  }
+
   Future<void> _generatePantryRecipe() async {
     final pantry = _pantryController.text.trim();
     if (pantry.isEmpty || _loadingRecipe) return;
+    final lang = Localizations.localeOf(context).languageCode;
     if (!await _ensureAiAccess()) return;
 
     final summary = ref.read(dailyNutritionProvider).valueOrNull;
     final profile = ref.read(profileProvider).valueOrNull;
-    final remainingKcal = (summary?.caloriesRemaining ?? 600).clamp(300, 1100);
-    final targetProtein = ((summary?.targets.proteinG ?? 150) * 0.32).round().clamp(25, 65);
-    final lang = Localizations.localeOf(context).languageCode;
+    final meal = PantryMealBudget.mealAt(DateTime.now().hour);
+    final plateKcal = PantryMealBudget.calories(summary: summary, meal: meal);
+    final plateProtein = PantryMealBudget.protein(
+      dailyProteinG: summary?.targets.proteinG ?? 150,
+      calorieBudget: summary?.calorieBudget ?? 1800,
+      plateCalories: plateKcal,
+    );
 
     setState(() => _loadingRecipe = true);
     try {
       final recipe = await ref.read(aiCoachServiceProvider).generatePantryRecipe(
             ingredientsOnHand: pantry,
-            targetCalories: remainingKcal,
-            targetProteinG: targetProtein,
+            targetCalories: plateKcal,
+            targetProteinG: plateProtein,
             profile: profile,
             languageCode: lang,
+            mealLabel: _pantryMealLabel(meal, lang),
           );
       if (recipe != null && mounted) {
         setState(() => _pantryRecipe = recipe);
