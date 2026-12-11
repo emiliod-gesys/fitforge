@@ -87,11 +87,16 @@ class _SocialNotificationListenerState extends ConsumerState<SocialNotificationL
   Future<void> _openNotification(SocialRealtimeEvent event) async {
     rootScaffoldMessengerKey.currentState?.hideCurrentSnackBar();
 
-    try {
-      await ref.read(socialServiceProvider).markNotificationRead(event.notificationId);
-      ref.invalidate(socialNotificationsProvider);
-      ref.invalidate(socialUnreadCountProvider);
-    } catch (_) {}
+    final actionable = event.type == 'routine_share' ||
+        event.type == 'trainer_request' ||
+        event.type == 'friend_request';
+    if (!actionable) {
+      try {
+        await ref.read(socialServiceProvider).markNotificationRead(event.notificationId);
+        ref.invalidate(socialNotificationsProvider);
+        ref.invalidate(socialUnreadCountProvider);
+      } catch (_) {}
+    }
 
     if (!mounted) return;
 

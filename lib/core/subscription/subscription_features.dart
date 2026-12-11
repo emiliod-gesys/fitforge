@@ -17,6 +17,9 @@ extension SubscriptionFeatures on SubscriptionTier {
   /// Rutina inteligente a partir de músculos concretos.
   bool get hasSmartRoutine => !isFree;
 
+  /// Menú de 7 días y Chef IA. Gymrat y Gymrat Pro, incluida cortesía o referido vigentes.
+  bool get hasMealPlanner => !isFree;
+
   /// Descripción libre en el buscador de ejercicios. Gymrat y Gymrat Pro.
   bool get hasSmartExerciseSearch => !isFree;
 
@@ -63,6 +66,10 @@ extension ProfileSubscriptionAccess on UserProfile {
 
   /// Código de barras (Gymrat / Gymrat Pro).
   bool get canUseFoodBarcode => subscriptionTier.hasFoodBarcode;
+
+  /// Menú de 7 días y Chef IA. La cortesía vencida cuenta como gratis.
+  bool get canUseMealPlanner =>
+      subscriptionTier.hasMealPlanner && !courtesyHasEnded;
 
   /// Asistente de voz. No se enciende con clave propia en el plan gratis.
   bool get canUseVoiceAssistant => subscriptionTier.hasVoiceAssistant;

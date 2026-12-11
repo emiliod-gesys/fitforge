@@ -22,6 +22,7 @@ void main() {
         'setWarmup',
         'setDropset',
         'setFailure',
+        'referrals',
       ],
     );
     expect(TutorialCatalog.byId('routines')?.route, '/?tab=routines');
@@ -41,6 +42,7 @@ void main() {
         'setWarmup',
         'setDropset',
         'setFailure',
+        'referrals',
       ],
     );
 
@@ -119,6 +121,26 @@ void main() {
       ),
       isTrue,
     );
+    final referrals = TutorialCatalog.byId('referrals')!;
+    expect(referrals.advanced, isTrue);
+    expect(referrals.route, '/profile?section=hub');
+    expect(
+      referrals.steps.map((step) => step.targetId).toList(),
+      [
+        TutorialTargets.referralEntry,
+        TutorialTargets.referralCode,
+        TutorialTargets.referralProgress,
+        TutorialTargets.referralRules,
+        TutorialTargets.referralList,
+      ],
+    );
+    expect(
+      referrals.steps
+          .where((step) => step.route == '/profile?section=referrals')
+          .length,
+      4,
+    );
+
     expect(
       workoutSession.steps.map((s) => s.targetId).toList(),
       [
@@ -142,6 +164,20 @@ void main() {
     expect(tutorialRouteMatches(Uri.parse('/food/add'), '/food/add'), isTrue);
     expect(tutorialRouteMatches(Uri.parse('/food/add'), '/food'), isFalse);
     expect(tutorialRouteMatches(Uri.parse('/food'), '/food'), isTrue);
+    expect(
+      tutorialRouteMatches(
+        Uri.parse('/profile?section=referrals'),
+        '/profile?section=referrals',
+      ),
+      isTrue,
+    );
+    expect(
+      tutorialRouteMatches(
+        Uri.parse('/profile?section=tutorials'),
+        '/profile?section=hub',
+      ),
+      isFalse,
+    );
   });
 
   test('pending nudge snooze lasts until the next local day', () {
@@ -180,7 +216,7 @@ void main() {
   test('a plan-locked tutorial does not count as pending', () {
     expect(
       tutorialUnavailableIds(SubscriptionTier.free),
-      {TutorialCatalog.smartRoutine},
+      {TutorialCatalog.smartRoutine, TutorialCatalog.mealPlanner},
     );
     expect(tutorialUnavailableIds(SubscriptionTier.gymrat), isEmpty);
     expect(tutorialUnavailableIds(SubscriptionTier.gymratPro), isEmpty);
@@ -191,7 +227,7 @@ void main() {
       hydrated: true,
       unavailableIds: tutorialUnavailableIds(SubscriptionTier.free),
     );
-    expect(locked.pendingCount, TutorialCatalog.all.length - 1);
+    expect(locked.pendingCount, TutorialCatalog.all.length - 2);
     expect(locked.showPendingNudge, isTrue);
 
     final onlySmartLeft = TutorialState(

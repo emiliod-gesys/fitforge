@@ -5030,6 +5030,12 @@ abstract class AppLocalizations {
   /// **'Solicitud de amistad rechazada.'**
   String get friendRequestDeclined;
 
+  /// No description provided for @friendRequestUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta solicitud ya no está pendiente.'**
+  String get friendRequestUnavailable;
+
   /// No description provided for @noProfileAccess.
   ///
   /// In es, this message translates to:
@@ -6626,6 +6632,96 @@ abstract class AppLocalizations {
   /// **'Producto no encontrado en la base de datos.'**
   String get foodBarcodeNotFound;
 
+  /// No description provided for @foodBarcodeRegisterOffer.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes registrarlo con una foto de la tabla nutricional y otra del frente. Las fotos solo se usan para comprobar los datos y no se guardan.'**
+  String get foodBarcodeRegisterOffer;
+
+  /// No description provided for @foodBarcodeRegisterAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Registrar producto'**
+  String get foodBarcodeRegisterAction;
+
+  /// No description provided for @foodBarcodeRegisterTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Registrar producto'**
+  String get foodBarcodeRegisterTitle;
+
+  /// No description provided for @foodBarcodeRegisterHint.
+  ///
+  /// In es, this message translates to:
+  /// **'FORGEN toma el nombre de la foto del frente y comprueba que la tabla nutricional se lea bien.'**
+  String get foodBarcodeRegisterHint;
+
+  /// No description provided for @foodBarcodeRegisterName.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre del producto'**
+  String get foodBarcodeRegisterName;
+
+  /// No description provided for @foodBarcodeRegisterNutrition.
+  ///
+  /// In es, this message translates to:
+  /// **'Tabla nutricional'**
+  String get foodBarcodeRegisterNutrition;
+
+  /// No description provided for @foodBarcodeRegisterFront.
+  ///
+  /// In es, this message translates to:
+  /// **'Frente del producto'**
+  String get foodBarcodeRegisterFront;
+
+  /// No description provided for @foodBarcodeRegisterRetake.
+  ///
+  /// In es, this message translates to:
+  /// **'Tomar otra foto'**
+  String get foodBarcodeRegisterRetake;
+
+  /// No description provided for @foodBarcodeRegisterReading.
+  ///
+  /// In es, this message translates to:
+  /// **'FORGEN está revisando las fotos…'**
+  String get foodBarcodeRegisterReading;
+
+  /// No description provided for @foodBarcodeRegisterMissing.
+  ///
+  /// In es, this message translates to:
+  /// **'Toma las dos fotos.'**
+  String get foodBarcodeRegisterMissing;
+
+  /// No description provided for @foodBarcodeRegisterUnreadable.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo leer la tabla nutricional. Tómala de cerca, con luz y sin recortar los números.'**
+  String get foodBarcodeRegisterUnreadable;
+
+  /// No description provided for @foodBarcodeRegisterFrontUnread.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo leer el nombre en el frente del producto.'**
+  String get foodBarcodeRegisterFrontUnread;
+
+  /// No description provided for @foodBarcodeRegisterNameMismatch.
+  ///
+  /// In es, this message translates to:
+  /// **'El nombre no coincide con el que se lee en el frente del empaque.'**
+  String get foodBarcodeRegisterNameMismatch;
+
+  /// No description provided for @foodBarcodeRegisterRejected.
+  ///
+  /// In es, this message translates to:
+  /// **'Ese nombre no se puede usar.'**
+  String get foodBarcodeRegisterRejected;
+
+  /// No description provided for @foodBarcodeRegisterFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo guardar el producto. Inténtalo de nuevo.'**
+  String get foodBarcodeRegisterFailed;
+
   /// No description provided for @foodBarcodeHint.
   ///
   /// In es, this message translates to:
@@ -8205,6 +8301,12 @@ abstract class AppLocalizations {
   /// **'Código de barras + color de acento'**
   String get onboardingPlanBenefitGymrat4;
 
+  /// No description provided for @onboardingPlanBenefitGymrat5.
+  ///
+  /// In es, this message translates to:
+  /// **'Chef IA'**
+  String get onboardingPlanBenefitGymrat5;
+
   /// No description provided for @onboardingPlanBenefitPro1.
   ///
   /// In es, this message translates to:
@@ -8234,6 +8336,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Asistente de voz Hey Forgen'**
   String get onboardingPlanBenefitPro5;
+
+  /// No description provided for @onboardingPlanBenefitPro6.
+  ///
+  /// In es, this message translates to:
+  /// **'Chef IA'**
+  String get onboardingPlanBenefitPro6;
 
   /// No description provided for @onboardingPlanPaidSoon.
   ///
@@ -8826,8 +8934,80 @@ abstract class AppLocalizations {
   /// No description provided for @tutorialsAdvancedSubtitle.
   ///
   /// In es, this message translates to:
-  /// **'Rutinas, rutina inteligente, superseries, el entreno en vivo y cómo registrar comidas'**
+  /// **'Rutinas, rutina inteligente, superseries, el entreno en vivo, cómo registrar comidas y el programa de referidos'**
   String get tutorialsAdvancedSubtitle;
+
+  /// No description provided for @tutorialReferralsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Programa de referidos'**
+  String get tutorialReferralsTitle;
+
+  /// No description provided for @tutorialReferralsSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Comparte tu código y consigue Gymrat o Gymrat Pro'**
+  String get tutorialReferralsSubtitle;
+
+  /// No description provided for @tutorialReferralsEntryTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Está en tu perfil'**
+  String get tutorialReferralsEntryTitle;
+
+  /// No description provided for @tutorialReferralsEntryBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Entra en Referidos para ver tu código, cuántos invitados siguen activos y si el plan de referidos está vigente.'**
+  String get tutorialReferralsEntryBody;
+
+  /// No description provided for @tutorialReferralsCodeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu código'**
+  String get tutorialReferralsCodeTitle;
+
+  /// No description provided for @tutorialReferralsCodeBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Compártelo con quien quieras invitar. Esa persona lo escribe al crear su cuenta. Tócalo para copiarlo.'**
+  String get tutorialReferralsCodeBody;
+
+  /// No description provided for @tutorialReferralsProgressTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Los que cuentan'**
+  String get tutorialReferralsProgressTitle;
+
+  /// No description provided for @tutorialReferralsProgressBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Con 3 referidos activos tienes Gymrat. Con 5, Gymrat Pro. La barra se llena hasta 5.'**
+  String get tutorialReferralsProgressBody;
+
+  /// No description provided for @tutorialReferralsRulesTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuándo siguen activos'**
+  String get tutorialReferralsRulesTitle;
+
+  /// No description provided for @tutorialReferralsRulesBody.
+  ///
+  /// In es, this message translates to:
+  /// **'La primera semana en la app siempre cuenta. Desde la segunda, necesitan al menos 2 entrenos en la semana anterior, de lunes a domingo. Si bajas de 3 o de 5, el plan baja o se quita. Una compra en la tienda no cambia.'**
+  String get tutorialReferralsRulesBody;
+
+  /// No description provided for @tutorialReferralsListTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Cada invitado'**
+  String get tutorialReferralsListTitle;
+
+  /// No description provided for @tutorialReferralsListBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Activo suma para el plan. Inactivo ya usó tu código, pero esta semana no cumple los entrenos.'**
+  String get tutorialReferralsListBody;
 
   /// No description provided for @tutorialRoutinesTitle.
   ///

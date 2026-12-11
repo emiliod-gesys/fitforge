@@ -106,7 +106,8 @@ class AiCoachService {
 
   static bool requestsRoutineAutoSave(String message) {
     final m = message.toLowerCase();
-    return _hasRoutineCreateVerb(m) && (m.contains('guarda') || m.contains('save'));
+    return _hasRoutineCreateVerb(m) &&
+        (m.contains('guarda') || m.contains('save'));
   }
 
   static bool _hasRoutineCreateVerb(String m) {
@@ -198,7 +199,11 @@ class AiCoachService {
   }
 
   static bool _mentionsRoutineOrPlan(String m) {
-    return RegExp(r'rutin\w*').hasMatch(m) || m.contains('entrenamiento') || m.contains('workout') || m.contains('plan de') || m.contains('programa de');
+    return RegExp(r'rutin\w*').hasMatch(m) ||
+        m.contains('entrenamiento') ||
+        m.contains('workout') ||
+        m.contains('plan de') ||
+        m.contains('programa de');
   }
 
   static bool _mentionsBodyRegionOrSplit(String m) {
@@ -221,11 +226,16 @@ class AiCoachService {
 
   static bool userSpecifiedDuration(String message) {
     final m = message.toLowerCase();
-    return RegExp(r'(\d+)\s*(min|minutos|mins?)\b').hasMatch(m) || RegExp(r'\b1\s*h(ora|oras)?\b').hasMatch(m) || RegExp(r'\b90\b').hasMatch(m);
+    return RegExp(r'(\d+)\s*(min|minutos|mins?)\b').hasMatch(m) ||
+        RegExp(r'\b1\s*h(ora|oras)?\b').hasMatch(m) ||
+        RegExp(r'\b90\b').hasMatch(m);
   }
 
   static String _normalizeRoutineTypos(String message) {
-    return message.toLowerCase().replaceAll(RegExp(r'\bretina\b'), 'rutina').replaceAll(RegExp(r'\brutna\b'), 'rutina');
+    return message
+        .toLowerCase()
+        .replaceAll(RegExp(r'\bretina\b'), 'rutina')
+        .replaceAll(RegExp(r'\brutna\b'), 'rutina');
   }
 
   static bool isTrainingStatusQuestion(String message) {
@@ -241,19 +251,24 @@ class AiCoachService {
     if (isTrainingStatusQuestion(message)) return false;
     if (voiceWantsExerciseAdded(message)) return false;
     final folded = _fold(_normalizeRoutineTypos(message));
-    if (RegExp(r'\b(duele|dolor|lesion|lesionado|injury|hurt|pain)\b').hasMatch(folded)) {
+    if (RegExp(r'\b(duele|dolor|lesion|lesionado|injury|hurt|pain)\b')
+        .hasMatch(folded)) {
       return false;
     }
-    if (RegExp(r'\b(record|mi mejor|personal record)\b').hasMatch(folded)) return false;
+    if (RegExp(r'\b(record|mi mejor|personal record)\b').hasMatch(folded))
+      return false;
     final aboutFood = RegExp(
       r'\b(almuerzo|desayuno|cena|snack|proteina|protein|caloria|calorie|macros?|comida)\b',
     ).hasMatch(folded);
-    final aboutRoutine = RegExp(r'rutin|workout|routine|entrenamiento').hasMatch(folded);
+    final aboutRoutine =
+        RegExp(r'rutin|workout|routine|entrenamiento').hasMatch(folded);
     if (aboutFood && !aboutRoutine) return false;
-    if (isRoutineCreationRequest(message) || shouldGenerateStructuredRoutine(message)) {
+    if (isRoutineCreationRequest(message) ||
+        shouldGenerateStructuredRoutine(message)) {
       return true;
     }
-    final asksHow = RegExp(r'^(como|how|why|por que|porque)\b').hasMatch(folded.trim());
+    final asksHow =
+        RegExp(r'^(como|how|why|por que|porque)\b').hasMatch(folded.trim());
     if (asksHow && !aboutRoutine) return false;
     if (RegExp(r'\b(tecnica|technique)\b').hasMatch(folded)) return false;
     return parseTargetMuscles(message).isNotEmpty;
@@ -263,11 +278,16 @@ class AiCoachService {
   static bool looksLikeWrittenRoutine(String text) {
     final folded = _fold(text);
     final dose = RegExp(r'\b\d+\s*[x×]\s*\d+\b').allMatches(folded).length;
-    final series = RegExp(r'\b\d+\s*(series|serie|sets)\b').allMatches(folded).length;
-    final reps = RegExp(r'\b\d+\s*(reps|repeticiones|repeticion|rep)\b').allMatches(folded).length;
+    final series =
+        RegExp(r'\b\d+\s*(series|serie|sets)\b').allMatches(folded).length;
+    final reps = RegExp(r'\b\d+\s*(reps|repeticiones|repeticion|rep)\b')
+        .allMatches(folded)
+        .length;
     if (dose >= 2 || series >= 2) return true;
-    final numbered = RegExp(r'(^|\n)\s*(\d+[\.\)]|[-•])\s+\S').allMatches(text).length;
-    return numbered >= 3 && (series >= 1 || dose >= 1 || reps >= 1 || folded.contains('ejercicio'));
+    final numbered =
+        RegExp(r'(^|\n)\s*(\d+[\.\)]|[-•])\s+\S').allMatches(text).length;
+    return numbered >= 3 &&
+        (series >= 1 || dose >= 1 || reps >= 1 || folded.contains('ejercicio'));
   }
 
   static String _fold(String message) {
@@ -318,29 +338,45 @@ class AiCoachService {
 
     if (triggers.any(m.contains)) return true;
 
-    final fullLegs = (m.contains('pierna') || RegExp(r'\blegs?\b').hasMatch(m)) &&
-        (m.contains('completa') || m.contains('completo') || m.contains('full'));
-    if (fullLegs || m.contains('dia de piernas') || m.contains('día de piernas') || m.contains('leg day')) {
+    final fullLegs =
+        (m.contains('pierna') || RegExp(r'\blegs?\b').hasMatch(m)) &&
+            (m.contains('completa') ||
+                m.contains('completo') ||
+                m.contains('full'));
+    if (fullLegs ||
+        m.contains('dia de piernas') ||
+        m.contains('día de piernas') ||
+        m.contains('leg day')) {
       return true;
     }
 
     final folded = _fold(m);
-    if (RegExp(r'\bdia de\b').hasMatch(folded) && parseTargetMuscles(message).isNotEmpty) {
+    if (RegExp(r'\bdia de\b').hasMatch(folded) &&
+        parseTargetMuscles(message).isNotEmpty) {
       return true;
     }
-    if (RegExp(r'\btoca\b').hasMatch(folded) && parseTargetMuscles(message).isNotEmpty) {
+    if (RegExp(r'\btoca\b').hasMatch(folded) &&
+        parseTargetMuscles(message).isNotEmpty) {
       return true;
     }
-    if (RegExp(r'\b(recomiend\w*|recomend\w*|sugier\w*|aconsej\w*|pasame)\b').hasMatch(folded) &&
-        (parseTargetMuscles(message).isNotEmpty || RegExp(r'rutin').hasMatch(folded))) {
+    if (RegExp(r'\b(recomiend\w*|recomend\w*|sugier\w*|aconsej\w*|pasame)\b')
+            .hasMatch(folded) &&
+        (parseTargetMuscles(message).isNotEmpty ||
+            RegExp(r'rutin').hasMatch(folded))) {
       return true;
     }
 
-    if (RegExp(r'rutin\w*\s+(de|para|completa|completo)\b').hasMatch(m)) return true;
+    if (RegExp(r'rutin\w*\s+(de|para|completa|completo)\b').hasMatch(m))
+      return true;
 
     if (RegExp(r'entrenamiento\s+(de|para)\b').hasMatch(m)) return true;
 
-    if ((m.contains('editable') || m.contains('editar') || m.contains('revisar')) && (m.contains('rutin') || m.contains('plan') || m.contains('entrenamiento'))) {
+    if ((m.contains('editable') ||
+            m.contains('editar') ||
+            m.contains('revisar')) &&
+        (m.contains('rutin') ||
+            m.contains('plan') ||
+            m.contains('entrenamiento'))) {
       return true;
     }
 
@@ -353,23 +389,37 @@ class AiCoachService {
 
     if (_hasRoutineCreateVerb(m) &&
         (m.contains('enfocad') || m.contains('orientad')) &&
-        (m.contains('fuerza') || m.contains('hipertrof') || m.contains('resistencia') || muscles.isNotEmpty || _mentionsBodyRegionOrSplit(m))) {
+        (m.contains('fuerza') ||
+            m.contains('hipertrof') ||
+            m.contains('resistencia') ||
+            muscles.isNotEmpty ||
+            _mentionsBodyRegionOrSplit(m))) {
       return true;
     }
 
-    if (isMultiRoutineProgramRequest(message) && _hasRoutineCreateVerb(m)) return true;
+    if (isMultiRoutineProgramRequest(message) && _hasRoutineCreateVerb(m))
+      return true;
 
-    if (isMultiRoutineProgramRequest(message) && RegExp(r'\b(create|make|build|design|give me|crea|haz|genera|dame)\b').hasMatch(m)) {
+    if (isMultiRoutineProgramRequest(message) &&
+        RegExp(r'\b(create|make|build|design|give me|crea|haz|genera|dame)\b')
+            .hasMatch(m)) {
       return true;
     }
 
-    if (RegExp(r'creat\w*').hasMatch(m) && RegExp(r'routin\w*').hasMatch(m)) return true;
+    if (RegExp(r'creat\w*').hasMatch(m) && RegExp(r'routin\w*').hasMatch(m))
+      return true;
 
     return RegExp(r'rutin\w*').hasMatch(m) && _hasRoutineCreateVerb(m);
   }
 
   static bool _hasTrainingPlanIntent(String m) {
-    return _hasRoutineCreateVerb(m) || m.contains('entren') || m.contains('ejercicios para') || m.contains('qué hago') || m.contains('que hago') || m.contains('rutina') || m.contains('plan');
+    return _hasRoutineCreateVerb(m) ||
+        m.contains('entren') ||
+        m.contains('ejercicios para') ||
+        m.contains('qué hago') ||
+        m.contains('que hago') ||
+        m.contains('rutina') ||
+        m.contains('plan');
   }
 
   /// Petición de rutina que debe resolverse con JSON estructurado (preview guardable).
@@ -381,7 +431,9 @@ class AiCoachService {
     final m = _normalizeRoutineTypos(message);
     if (!_hasTrainingPlanIntent(m)) return false;
 
-    return _mentionsRoutineOrPlan(m) || isMultiRoutineProgramRequest(message) || parseTargetMuscles(message).isNotEmpty;
+    return _mentionsRoutineOrPlan(m) ||
+        isMultiRoutineProgramRequest(message) ||
+        parseTargetMuscles(message).isNotEmpty;
   }
 
   static const _routineRules = '''
@@ -414,11 +466,14 @@ REGLAS OBLIGATORIAS:
   }
 
   static int parseDurationMinutes(String message) {
-    final minMatch = RegExp(r'(\d+)\s*(min|minutos|mins?)', caseSensitive: false).firstMatch(message);
+    final minMatch =
+        RegExp(r'(\d+)\s*(min|minutos|mins?)', caseSensitive: false)
+            .firstMatch(message);
     if (minMatch != null) {
       return int.tryParse(minMatch.group(1)!) ?? 45;
     }
-    if (RegExp(r'1\s*h(ora|oras)?', caseSensitive: false).hasMatch(message)) return 60;
+    if (RegExp(r'1\s*h(ora|oras)?', caseSensitive: false).hasMatch(message))
+      return 60;
     if (RegExp(r'\b90\b', caseSensitive: false).hasMatch(message)) return 90;
     return 45;
   }
@@ -427,14 +482,23 @@ REGLAS OBLIGATORIAS:
     final m = _normalizeRoutineTypos(message);
     final found = <String>{};
 
-    if (m.contains('tren superior') || m.contains('parte superior') || m.contains('upper body')) {
+    if (m.contains('tren superior') ||
+        m.contains('parte superior') ||
+        m.contains('upper body')) {
       found.addAll(['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps']);
     }
-    if (m.contains('tren inferior') || m.contains('parte inferior') || m.contains('lower body') || m.contains('leg day') || m.contains('día de piernas') || m.contains('dia de piernas')) {
+    if (m.contains('tren inferior') ||
+        m.contains('parte inferior') ||
+        m.contains('lower body') ||
+        m.contains('leg day') ||
+        m.contains('día de piernas') ||
+        m.contains('dia de piernas')) {
       found.addAll(['Piernas', 'Glúteos']);
     }
     final fullLegs = (m.contains('pierna') || m.contains('leg')) &&
-        (m.contains('completa') || m.contains('completo') || m.contains('full'));
+        (m.contains('completa') ||
+            m.contains('completo') ||
+            m.contains('full'));
     if (fullLegs) found.addAll(['Piernas', 'Glúteos']);
     if (m.contains('push day') || (m.contains('push') && !m.contains('pull'))) {
       found.addAll(['Pecho', 'Hombros', 'Tríceps']);
@@ -595,7 +659,8 @@ REGLAS OBLIGATORIAS:
     final credentials = await _resolveCredentials(profile);
     final aiProvider = credentials.provider;
     final apiKey = credentials.apiKey;
-    final metrics = bodyMetrics ?? await _profileService.getBodyMetricSnapshots();
+    final metrics =
+        bodyMetrics ?? await _profileService.getBodyMetricSnapshots();
     final context = AiCoachContextBuilder.build(
       profile: profile,
       bodyMetrics: metrics,
@@ -609,7 +674,8 @@ REGLAS OBLIGATORIAS:
     final usesLb = profile != null && UnitConverter.isLb(profile.unitSystem);
     final weightUnit = usesLb ? 'libras (lb)' : 'kilogramos (kg)';
     final progressionHint = usesLb ? '+5 lb o +5%' : '+2.5 kg o +5%';
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final history = trimChatHistory(conversationHistory ?? const []);
     final systemPrompt = '''
 Eres FORGEN Coach, un entrenador personal experto en fuerza e hipertrofia.
@@ -644,7 +710,8 @@ $context
       case AiProvider.gemini:
         return _callGemini(apiKey, systemPrompt, userMessage, history: history);
       case AiProvider.anthropic:
-        return _callAnthropic(apiKey, systemPrompt, userMessage, history: history);
+        return _callAnthropic(apiKey, systemPrompt, userMessage,
+            history: history);
       case AiProvider.none:
         throw Exception('Proveedor no configurado');
     }
@@ -671,9 +738,14 @@ $context
     );
     final priorAdvice = priorCoachAdvice(history);
     final duration = parseDurationMinutes(userMessage);
-    final durationLine = userSpecifiedDuration(userMessage) ? 'Duración solicitada: $duration minutos.' : 'El usuario no indicó duración; diseña una rutina de aproximadamente $duration minutos.';
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
-    final routineLanguageHint = lang == 'en' ? 'Write the routine name and description in English.' : 'Escribe el nombre y la descripción de la rutina en español.';
+    final durationLine = userSpecifiedDuration(userMessage)
+        ? 'Duración solicitada: $duration minutos.'
+        : 'El usuario no indicó duración; diseña una rutina de aproximadamente $duration minutos.';
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final routineLanguageHint = lang == 'en'
+        ? 'Write the routine name and description in English.'
+        : 'Escribe el nombre y la descripción de la rutina en español.';
     final preparedCatalog = _prepareRoutineCatalog(
       catalog: catalog,
       userMessage: userMessage,
@@ -691,13 +763,15 @@ $context
         equipment: equipment,
         languageCode: lang,
         userId: profile?.id ?? '',
-        frequent: AiCoachRoutinePrompt.exerciseFrequency(recentWorkouts ?? const []),
+        frequent:
+            AiCoachRoutinePrompt.exerciseFrequency(recentWorkouts ?? const []),
       );
     }
     final aiCatalog = AiRoutineSanitizer.catalogForAi(preparedCatalog);
     final names = AiRoutineSanitizer.namesForMuscles(aiCatalog, targetMuscles);
     final equipmentSection = AiCoachRoutinePrompt.buildEquipmentSection(
-      availableEquipment: AiCoachRoutinePrompt.parseAvailableEquipment(userMessage),
+      availableEquipment:
+          AiCoachRoutinePrompt.parseAvailableEquipment(userMessage),
       languageCode: lang,
     );
     final userContext = await _loadUserContext(
@@ -711,7 +785,9 @@ $context
       routineLimit: routineLimit,
     );
     final muscleLine = targetMuscles.isEmpty
-        ? (priorAdvice == null ? 'equilibrada según el mensaje y el perfil' : 'según el consejo previo del chat (no inventes una full-body genérica si ese consejo era de un grupo concreto)')
+        ? (priorAdvice == null
+            ? 'equilibrada según el mensaje y el perfil'
+            : 'según el consejo previo del chat (no inventes una full-body genérica si ese consejo era de un grupo concreto)')
         : targetMuscles.join(', ');
     final priorBlock = priorAdvice == null
         ? ''
@@ -797,10 +873,15 @@ Si hay un consejo previo en el mensaje del usuario, conviértelo en la rutina JS
     );
     final priorAdvice = priorCoachAdvice(history);
     final duration = parseDurationMinutes(userMessage);
-    final durationLine = userSpecifiedDuration(userMessage) ? 'Duración por sesión: $duration minutos.' : 'El usuario no indicó duración; cada sesión debe durar aproximadamente $duration minutos.';
+    final durationLine = userSpecifiedDuration(userMessage)
+        ? 'Duración por sesión: $duration minutos.'
+        : 'El usuario no indicó duración; cada sesión debe durar aproximadamente $duration minutos.';
     final routineCount = expectedProgramRoutineCount(userMessage);
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
-    final routineLanguageHint = lang == 'en' ? 'Write routine names and descriptions in English.' : 'Escribe nombres y descripciones en español.';
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final routineLanguageHint = lang == 'en'
+        ? 'Write routine names and descriptions in English.'
+        : 'Escribe nombres y descripciones en español.';
     final preparedCatalog = _prepareRoutineCatalog(
       catalog: catalog,
       userMessage: userMessage,
@@ -808,7 +889,8 @@ Si hay un consejo previo en el mensaje del usuario, conviértelo en la rutina JS
     final aiCatalog = AiRoutineSanitizer.catalogForAi(preparedCatalog);
     final names = AiRoutineSanitizer.namesForMuscles(aiCatalog, targetMuscles);
     final equipmentSection = AiCoachRoutinePrompt.buildEquipmentSection(
-      availableEquipment: AiCoachRoutinePrompt.parseAvailableEquipment(userMessage),
+      availableEquipment:
+          AiCoachRoutinePrompt.parseAvailableEquipment(userMessage),
       languageCode: lang,
     );
     final userContext = await _loadUserContext(
@@ -821,7 +903,11 @@ Si hay un consejo previo en el mensaje del usuario, conviértelo en la rutina JS
       nutrition: nutrition,
       routineLimit: routineLimit,
     );
-    final muscleLine = targetMuscles.isEmpty ? (priorAdvice == null ? 'según el split y el perfil' : 'según el consejo previo del chat') : targetMuscles.join(', ');
+    final muscleLine = targetMuscles.isEmpty
+        ? (priorAdvice == null
+            ? 'según el split y el perfil'
+            : 'según el consejo previo del chat')
+        : targetMuscles.join(', ');
     final priorBlock = priorAdvice == null
         ? ''
         : '''
@@ -888,7 +974,10 @@ Si hay un consejo previo, respétalo al diseñar el programa.
     );
     if (parsed.isEmpty) return const [];
 
-    return parsed.map((routine) => ExerciseMatcher.enrich(routine, preparedCatalog)).where((routine) => routine.exercises.length >= 2).toList();
+    return parsed
+        .map((routine) => ExerciseMatcher.enrich(routine, preparedCatalog))
+        .where((routine) => routine.exercises.length >= 2)
+        .toList();
   }
 
   Future<Routine?> generateRoutine({
@@ -906,7 +995,9 @@ Si hay un consejo previo, respétalo al diseñar el programa.
     RoutineLimitStatus? routineLimit,
   }) async {
     final promptText = userMessage ?? targetMuscles.join(', ');
-    final preparedCatalog = catalog == null ? null : _prepareRoutineCatalog(catalog: catalog, userMessage: promptText);
+    final preparedCatalog = catalog == null
+        ? null
+        : _prepareRoutineCatalog(catalog: catalog, userMessage: promptText);
     final names = preparedCatalog != null
         ? AiRoutineSanitizer.namesForMuscles(
             AiRoutineSanitizer.catalogForAi(preparedCatalog),
@@ -915,7 +1006,8 @@ Si hay un consejo previo, respétalo al diseñar el programa.
         : <String>[];
     final lang = _resolveLanguageCode(profile: profile);
     final equipmentSection = AiCoachRoutinePrompt.buildEquipmentSection(
-      availableEquipment: AiCoachRoutinePrompt.parseAvailableEquipment(promptText),
+      availableEquipment:
+          AiCoachRoutinePrompt.parseAvailableEquipment(promptText),
       languageCode: lang,
     );
     final userContext = await _loadUserContext(
@@ -929,7 +1021,9 @@ Si hay un consejo previo, respétalo al diseñar el programa.
       routineLimit: routineLimit,
     );
 
-    final catalogHint = names.isEmpty ? '' : '\nUsa SOLO nombres de esta lista:\n${names.take(80).join(', ')}';
+    final catalogHint = names.isEmpty
+        ? ''
+        : '\nUsa SOLO nombres de esta lista:\n${names.take(80).join(', ')}';
 
     final prompt = '''
 Genera una rutina de gimnasio de $durationMinutes minutos enfocada en: ${targetMuscles.join(', ')}.
@@ -982,7 +1076,8 @@ $_routineRules
     required String userMessage,
   }) {
     final equipment = AiCoachRoutinePrompt.parseAvailableEquipment(userMessage);
-    final filtered = AiCoachRoutinePrompt.filterCatalogByEquipment(catalog, equipment);
+    final filtered =
+        AiCoachRoutinePrompt.filterCatalogByEquipment(catalog, equipment);
     return filtered.isEmpty ? catalog : filtered;
   }
 
@@ -1028,7 +1123,8 @@ cloud_query: de 2 a 6 palabras en inglés (músculo, gesto y equipo) para buscar
     final aligned = <String, String>{};
     const chunkSize = 30;
     for (var start = 0; start < names.length; start += chunkSize) {
-      final end = start + chunkSize > names.length ? names.length : start + chunkSize;
+      final end =
+          start + chunkSize > names.length ? names.length : start + chunkSize;
       final chunk = names.sublist(start, end);
       final request = ImportedExerciseAlignment.prompt(
         names: chunk,
@@ -1133,7 +1229,8 @@ No inventes ids. Responde únicamente JSON:
     }
     // Providers require the conversation to start with a user turn.
     if (messages.isNotEmpty && messages.first['role'] != 'user') {
-      messages.insert(0, {'role': 'user', 'content': '(contexto previo del coach)'});
+      messages.insert(
+          0, {'role': 'user', 'content': '(contexto previo del coach)'});
     }
     if (messages.isNotEmpty && messages.last['role'] == 'user') {
       messages.last = {
@@ -1168,19 +1265,17 @@ No inventes ids. Responde únicamente JSON:
         !_proxyUnavailableInSession &&
         SupabaseService.isAuthenticated) {
       try {
-        final proxyResp = await SupabaseService.client.functions
-            .invoke(
-              'ai-proxy',
-              body: {
-                'kind': 'chat',
-                'task': task.code,
-                'messages': messages,
-                'temperature': temperature,
-                'max_tokens': maxTokens,
-                'json_mode': structured,
-              },
-            )
-            .timeout(proxyTimeout);
+        final proxyResp = await SupabaseService.client.functions.invoke(
+          'ai-proxy',
+          body: {
+            'kind': 'chat',
+            'task': task.code,
+            'messages': messages,
+            'temperature': temperature,
+            'max_tokens': maxTokens,
+            'json_mode': structured,
+          },
+        ).timeout(proxyTimeout);
         if (proxyResp.status == 200 && proxyResp.data is Map) {
           final content = (proxyResp.data as Map)['content'] as String?;
           if (content != null && content.trim().isNotEmpty) {
@@ -1258,7 +1353,8 @@ No inventes ids. Responde únicamente JSON:
     );
 
     if (response.statusCode != 200) {
-      throw Exception('Error Gemini: ${response.statusCode} - ${response.body}');
+      throw Exception(
+          'Error Gemini: ${response.statusCode} - ${response.body}');
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -1284,7 +1380,8 @@ No inventes ids. Responde únicamente JSON:
         'model': 'claude-3-5-haiku-latest',
         'max_tokens': maxTokens,
         'system': system,
-        'messages': _providerChatMessages(history, user, assistantRole: 'assistant'),
+        'messages':
+            _providerChatMessages(history, user, assistantRole: 'assistant'),
         'temperature': temperature,
       }),
     );
@@ -1303,7 +1400,8 @@ No inventes ids. Responde únicamente JSON:
     List<String> targetMuscles = const [],
     UserProfile? profile,
   }) {
-    return _parseRoutineJson(response, targetMuscles: targetMuscles, profile: profile);
+    return _parseRoutineJson(response,
+        targetMuscles: targetMuscles, profile: profile);
   }
 
   static bool containsRoutineJson(String response) {
@@ -1315,7 +1413,8 @@ No inventes ids. Responde únicamente JSON:
   }
 
   static String withoutRoutineJson(String response) {
-    final withoutFence = response.replaceAll(RegExp(r'```json|```', caseSensitive: false), '');
+    final withoutFence =
+        response.replaceAll(RegExp(r'```json|```', caseSensitive: false), '');
     final start = withoutFence.indexOf('{');
     final head = (start < 0 ? withoutFence : withoutFence.substring(0, start))
         .replaceAll(RegExp(r'\bjson\b', caseSensitive: false), '')
@@ -1364,9 +1463,11 @@ No inventes ids. Responde únicamente JSON:
         if (json is Map<String, dynamic>) {
           final routines = json['routines'];
           if (routines is List) {
-            return _parseRoutineList(routines, targetMuscles: targetMuscles, profile: profile);
+            return _parseRoutineList(routines,
+                targetMuscles: targetMuscles, profile: profile);
           }
-          final single = _parseRoutineFromMap(json, targetMuscles: targetMuscles, profile: profile);
+          final single = _parseRoutineFromMap(json,
+              targetMuscles: targetMuscles, profile: profile);
           return single == null ? const [] : [single];
         }
       }
@@ -1376,7 +1477,8 @@ No inventes ids. Responde únicamente JSON:
         if (end <= arrayStart) return const [];
         final json = jsonDecode(cleaned.substring(arrayStart, end + 1));
         if (json is List) {
-          return _parseRoutineList(json, targetMuscles: targetMuscles, profile: profile);
+          return _parseRoutineList(json,
+              targetMuscles: targetMuscles, profile: profile);
         }
       }
     } catch (_) {
@@ -1393,7 +1495,8 @@ No inventes ids. Responde únicamente JSON:
     final routines = <Routine>[];
     for (final item in items) {
       if (item is! Map<String, dynamic>) continue;
-      final routine = _parseRoutineFromMap(item, targetMuscles: targetMuscles, profile: profile);
+      final routine = _parseRoutineFromMap(item,
+          targetMuscles: targetMuscles, profile: profile);
       if (routine != null) routines.add(routine);
     }
     return routines;
@@ -1405,9 +1508,13 @@ No inventes ids. Responde únicamente JSON:
     UserProfile? profile,
   }) {
     try {
-      final muscleValue = _jsonValue(json, const ['target_muscles', 'musculos', 'músculos']);
+      final muscleValue =
+          _jsonValue(json, const ['target_muscles', 'musculos', 'músculos']);
       final parsedMuscles = muscleValue is List
-          ? muscleValue.map((muscle) => muscle.toString()).where((muscle) => muscle.isNotEmpty).toList()
+          ? muscleValue
+              .map((muscle) => muscle.toString())
+              .where((muscle) => muscle.isNotEmpty)
+              .toList()
           : targetMuscles;
       final rawExercises = _jsonValue(json, const ['exercises', 'ejercicios']);
       if (rawExercises is! List) return null;
@@ -1417,7 +1524,10 @@ No inventes ids. Responde únicamente JSON:
         final item = rawExercises[i];
         if (item is! Map) continue;
         final ex = Map<String, dynamic>.from(item);
-        final name = _jsonValue(ex, const ['name', 'nombre', 'ejercicio'])?.toString().trim() ?? '';
+        final name = _jsonValue(ex, const ['name', 'nombre', 'ejercicio'])
+                ?.toString()
+                .trim() ??
+            '';
         if (name.isEmpty) continue;
         final loggingType = ExerciseLoggingType.fromJson(
           _jsonValue(ex, const ['logging_type'])?.toString(),
@@ -1430,38 +1540,50 @@ No inventes ids. Responde únicamente JSON:
             exerciseId: name,
             exerciseName: name,
             orderIndex: exercises.length,
-            targetSets: _jsonInt(_jsonValue(ex, const ['sets', 'series']), AppConstants.defaultSets),
+            targetSets: _jsonInt(_jsonValue(ex, const ['sets', 'series']),
+                AppConstants.defaultSets),
             targetReps: isCardio
                 ? 0
-                : _jsonInt(_jsonValue(ex, const ['reps', 'repeticiones']), AppConstants.defaultReps),
+                : _jsonInt(_jsonValue(ex, const ['reps', 'repeticiones']),
+                    AppConstants.defaultReps),
             targetWeight: isCardio
                 ? null
                 : GymWeight.snapKgOrNull(
-                    weight is num ? weight.toDouble() : double.tryParse('$weight'),
+                    weight is num
+                        ? weight.toDouble()
+                        : double.tryParse('$weight'),
                     profile?.unitSystem ?? 'kg',
                   ),
             restSeconds: isCardio
                 ? 0
                 : _jsonInt(
-                    _jsonValue(ex, const ['rest_seconds', 'descanso', 'descanso_segundos']),
+                    _jsonValue(ex, const [
+                      'rest_seconds',
+                      'descanso',
+                      'descanso_segundos'
+                    ]),
                     AppConstants.defaultRestSeconds,
                   ),
             loggingType: loggingType,
-            targetDurationSeconds: _jsonInt(_jsonValue(ex, const ['duration_seconds']), 0) == 0
-                ? null
-                : _jsonInt(_jsonValue(ex, const ['duration_seconds']), 0),
+            targetDurationSeconds:
+                _jsonInt(_jsonValue(ex, const ['duration_seconds']), 0) == 0
+                    ? null
+                    : _jsonInt(_jsonValue(ex, const ['duration_seconds']), 0),
           ),
         );
       }
 
       if (exercises.isEmpty) return null;
-      final rawName = _jsonValue(json, const ['name', 'nombre'])?.toString().trim();
+      final rawName =
+          _jsonValue(json, const ['name', 'nombre'])?.toString().trim();
 
       return Routine(
         id: '',
         userId: profile?.id ?? '',
         name: rawName == null || rawName.isEmpty ? 'Rutina IA' : rawName,
-        description: _jsonValue(json, const ['description', 'descripcion', 'descripción'])?.toString(),
+        description: _jsonValue(
+                json, const ['description', 'descripcion', 'descripción'])
+            ?.toString(),
         targetMuscles: parsedMuscles,
         exercises: exercises,
         createdAt: DateTime.now(),
@@ -1487,7 +1609,8 @@ No inventes ids. Responde únicamente JSON:
     return fallback;
   }
 
-  List<String> _catalogNamesForMuscles(List<Exercise> catalog, List<String> targetMuscles) {
+  List<String> _catalogNamesForMuscles(
+      List<Exercise> catalog, List<String> targetMuscles) {
     return AiRoutineSanitizer.namesForMuscles(
       AiRoutineSanitizer.catalogForAi(catalog),
       targetMuscles,
@@ -1504,7 +1627,8 @@ No inventes ids. Responde únicamente JSON:
     CoachNutritionSnapshot? nutrition,
     RoutineLimitStatus? routineLimit,
   }) async {
-    final metrics = bodyMetrics ?? await _profileService.getBodyMetricSnapshots();
+    final metrics =
+        bodyMetrics ?? await _profileService.getBodyMetricSnapshots();
     return AiCoachContextBuilder.build(
       profile: profile,
       bodyMetrics: metrics,
@@ -1767,7 +1891,9 @@ JSON:
             prompt: _foodGeminiPrompt(lang),
           );
         case AiProvider.anthropic:
-          final openAiKey = await _profileService.getApiKey(AiProvider.openai) ?? AiSecrets.openAiDefaultKey;
+          final openAiKey =
+              await _profileService.getApiKey(AiProvider.openai) ??
+                  AiSecrets.openAiDefaultKey;
           if (openAiKey == null || openAiKey.isEmpty) return null;
           return _callOpenAIWhisper(
             apiKey: openAiKey,
@@ -1833,7 +1959,8 @@ JSON:
   }) async {
     final spoken = utterance.trim();
     if (spoken.isEmpty) return null;
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final workoutLine = inWorkout
         ? 'Hay un entrenamiento abierto. Agregar un ejercicio es add_exercise, no create_routine.'
         : 'No hay un entrenamiento abierto. No uses log_set, log_sets, add_sets, remove_sets ni set_rest.';
@@ -1921,8 +2048,9 @@ No inventes peso, repeticiones ni segundos si no los dijo.
             prompt: prompt,
           );
         case AiProvider.anthropic:
-          final openAiKey = await _profileService.getApiKey(AiProvider.openai) ??
-              AiSecrets.openAiDefaultKey;
+          final openAiKey =
+              await _profileService.getApiKey(AiProvider.openai) ??
+                  AiSecrets.openAiDefaultKey;
           if (openAiKey == null || openAiKey.isEmpty) return null;
           return _callOpenAIWhisper(
             apiKey: openAiKey,
@@ -1966,18 +2094,16 @@ No inventes peso, repeticiones ni segundos si no los dijo.
         !_proxyUnavailableInSession &&
         SupabaseService.isAuthenticated) {
       try {
-        final proxyResp = await SupabaseService.client.functions
-            .invoke(
-              'ai-proxy',
-              body: {
-                'kind': 'transcribe',
-                'audio_base64': base64Encode(audioBytes),
-                'extension': fileExtension,
-                if (normalizedLang.isNotEmpty) 'language': normalizedLang,
-                'prompt': prompt,
-              },
-            )
-            .timeout(const Duration(seconds: 40));
+        final proxyResp = await SupabaseService.client.functions.invoke(
+          'ai-proxy',
+          body: {
+            'kind': 'transcribe',
+            'audio_base64': base64Encode(audioBytes),
+            'extension': fileExtension,
+            if (normalizedLang.isNotEmpty) 'language': normalizedLang,
+            'prompt': prompt,
+          },
+        ).timeout(const Duration(seconds: 40));
         if (proxyResp.status == 200 && proxyResp.data is Map) {
           final text = ((proxyResp.data as Map)['text'] as String?)?.trim();
           if (text != null && text.isNotEmpty) return text;
@@ -2085,6 +2211,48 @@ No inventes peso, repeticiones ni segundos si no los dijo.
     return text is String ? text : null;
   }
 
+  /// Lee una foto y devuelve el JSON del modelo. La imagen no se guarda.
+  Future<String?> readImageJson({
+    required List<int> imageBytes,
+    required String prompt,
+    UserProfile? profile,
+  }) async {
+    if (imageBytes.isEmpty) return null;
+    if (!await _profileService.hasUsableAiKey(profile)) return null;
+    final creds = await _resolveCredentials(profile);
+    try {
+      switch (creds.provider) {
+        case AiProvider.openai:
+          return await _callOpenAIVision(
+            creds.apiKey,
+            prompt,
+            imageBytes,
+            jsonMode: true,
+            task: OpenAiTask.foodVision,
+            maxTokens: 700,
+          );
+        case AiProvider.gemini:
+          return await _callGeminiVision(
+            creds.apiKey,
+            prompt,
+            imageBytes,
+            maxTokens: 700,
+          );
+        case AiProvider.anthropic:
+          return await _callAnthropicVision(
+            creds.apiKey,
+            prompt,
+            imageBytes,
+            maxTokens: 700,
+          );
+        case AiProvider.none:
+          return null;
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Estima macros desde foto (OpenAI vision o Gemini).
   Future<FoodNutritionEstimate?> estimateFoodFromImage({
     required List<int> imageBytes,
@@ -2186,7 +2354,9 @@ JSON:
 
     try {
       final aiProvider = _profileService.resolveAiProvider(profile);
-      final canUseVision = imageBytes != null && imageBytes.isNotEmpty && await _profileService.hasUsableAiKey(profile);
+      final canUseVision = imageBytes != null &&
+          imageBytes.isNotEmpty &&
+          await _profileService.hasUsableAiKey(profile);
 
       final String response;
       if (canUseVision) {
@@ -2195,11 +2365,14 @@ JSON:
         final visionPrompt = '$system\n\n$user';
         switch (aiProvider) {
           case AiProvider.openai:
-            response = await _callOpenAIVision(apiKey, visionPrompt, imageBytes);
+            response =
+                await _callOpenAIVision(apiKey, visionPrompt, imageBytes);
           case AiProvider.gemini:
-            response = await _callGeminiVision(apiKey, visionPrompt, imageBytes);
+            response =
+                await _callGeminiVision(apiKey, visionPrompt, imageBytes);
           case AiProvider.anthropic:
-            response = await _callAnthropicVision(apiKey, visionPrompt, imageBytes);
+            response =
+                await _callAnthropicVision(apiKey, visionPrompt, imageBytes);
           case AiProvider.none:
             return null;
         }
@@ -2248,8 +2421,10 @@ Reglas obligatorias:
 ''';
   }
 
-  String _foodRevisionUserPrompt(FoodNutritionEstimate previous, String correction) {
-    final contextJson = jsonEncode(FoodEstimateParser.toRevisionContext(previous));
+  String _foodRevisionUserPrompt(
+      FoodNutritionEstimate previous, String correction) {
+    final contextJson =
+        jsonEncode(FoodEstimateParser.toRevisionContext(previous));
     return '''
 ESTIMACIÓN ANTERIOR (base obligatoria):
 $contextJson
@@ -2298,20 +2473,18 @@ JSON:
         !_proxyUnavailableInSession &&
         SupabaseService.isAuthenticated) {
       try {
-        final proxyResp = await SupabaseService.client.functions
-            .invoke(
-              'ai-proxy',
-              body: {
-                'kind': 'vision',
-                'task': task.code,
-                'prompt': prompt,
-                'image_base64': b64,
-                'json_mode': jsonMode,
-                'max_tokens': maxTokens,
-                'temperature': temperature,
-              },
-            )
-            .timeout(const Duration(seconds: 50));
+        final proxyResp = await SupabaseService.client.functions.invoke(
+          'ai-proxy',
+          body: {
+            'kind': 'vision',
+            'task': task.code,
+            'prompt': prompt,
+            'image_base64': b64,
+            'json_mode': jsonMode,
+            'max_tokens': maxTokens,
+            'temperature': temperature,
+          },
+        ).timeout(const Duration(seconds: 50));
         if (proxyResp.status == 200 && proxyResp.data is Map) {
           final content = (proxyResp.data as Map)['content'] as String?;
           if (content != null && content.trim().isNotEmpty) return content;
@@ -2367,7 +2540,8 @@ JSON:
     CoachNutritionSnapshot? nutrition,
     String? languageCode,
   }) async {
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final context = await _loadUserContext(
       profile: profile,
       bodyMetrics: bodyMetrics,
@@ -2401,7 +2575,8 @@ JSON:
     UserProfile? profile,
     String? languageCode,
   }) async {
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final isEn = lang == 'en';
     final dayWord = isEn ? 'Day' : 'Día';
     final system = '''
@@ -2530,12 +2705,15 @@ Incluye shopping_list de la semana completa.
     UserProfile? profile,
     String? languageCode,
   }) async {
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final limits = <String>[
       if ((preferences ?? '').trim().isNotEmpty) preferences!.trim(),
-      if ((serving ?? '').trim().isNotEmpty) 'Porción ya indicada: ${serving!.trim()}',
+      if ((serving ?? '').trim().isNotEmpty)
+        'Porción ya indicada: ${serving!.trim()}',
     ].join('\n');
-    final carbClause = carbsG == null ? '' : ', ${carbsG.round()}g de carbohidratos';
+    final carbClause =
+        carbsG == null ? '' : ', ${carbsG.round()}g de carbohidratos';
     final fatClause = fatG == null ? '' : ' y ${fatG.round()}g de grasa';
     final system = '''
 Eres chef deportivo y nutricionista de FORGEN. ${languageInstruction(lang)}
@@ -2578,7 +2756,8 @@ ${limits.isEmpty ? '' : '\n$limits'}
     String? languageCode,
     String? mealLabel,
   }) async {
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final system = '''
 Eres chef deportivo y nutricionista de FORGEN. ${languageInstruction(lang)}
 Responde ÚNICAMENTE con JSON válido.
@@ -2633,7 +2812,8 @@ Es una comida del día. No cubras el presupuesto que queda para las otras.
     String? languageCode,
   }) async {
     final credentials = await _resolveCredentials(profile);
-    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final lang =
+        _resolveLanguageCode(languageCode: languageCode, profile: profile);
     final prompt = '''
 Eres coach de FORGEN, especialista en estética y simetría de culturismo natural. ${languageInstruction(lang)}
 No eres médico. No diagnostiques lesiones, porcentaje de grasa ni salud. No uses lenguaje que avergüence el cuerpo.

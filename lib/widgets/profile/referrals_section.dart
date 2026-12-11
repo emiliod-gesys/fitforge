@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/referrals/referral_rules.dart';
+import '../../core/tutorials/tutorial_targets.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -35,7 +36,10 @@ class ReferralsSection extends ConsumerWidget {
         padding: AppTokens.pagePaddingWithBottomInset(context),
         children: [
           if (code != null && code.isNotEmpty) ...[
-            ReferralCodeCopyRow(code: code),
+            KeyedSubtree(
+              key: TutorialTargets.referralCodeKey,
+              child: ReferralCodeCopyRow(code: code),
+            ),
             const SizedBox(height: AppTokens.space20),
           ],
           referralsAsync.when(
@@ -45,36 +49,57 @@ class ReferralsSection extends ConsumerWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FfSectionHeader(
-                    title: l10n.referralProgressTitle,
-                    subtitle: l10n.referralProgressSubtitle(
-                      active,
-                      referralProThreshold,
-                    ),
-                  ),
-                  _ProgressBar(
-                    active: active,
-                    needed: referralProThreshold,
+                  Column(
+                    key: TutorialTargets.referralProgressKey,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FfSectionHeader(
+                        title: l10n.referralProgressTitle,
+                        subtitle: l10n.referralProgressSubtitle(
+                          active,
+                          referralProThreshold,
+                        ),
+                      ),
+                      _ProgressBar(
+                        active: active,
+                        needed: referralProThreshold,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppTokens.space20),
-                  FfSectionHeader(title: l10n.referralConditionsTitle),
-                  Text(
-                    l10n.referralConditionsBody,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      height: 1.45,
-                      fontSize: 14,
-                    ),
+                  Column(
+                    key: TutorialTargets.referralRulesKey,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FfSectionHeader(title: l10n.referralConditionsTitle),
+                      Text(
+                        l10n.referralConditionsBody,
+                        style: const TextStyle(
+                          color: AppColors.textMuted,
+                          height: 1.45,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppTokens.space24),
-                  FfSectionHeader(title: l10n.referralListTitle),
-                  if (entries.isEmpty)
-                    Text(
-                      l10n.referralListEmpty,
-                      style: const TextStyle(color: AppColors.textMuted),
-                    )
-                  else
-                    ...entries.map((entry) => _ReferralTile(entry: entry)),
+                  Column(
+                    key: TutorialTargets.referralListKey,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FfSectionHeader(title: l10n.referralListTitle),
+                      if (entries.isEmpty)
+                        Text(
+                          l10n.referralListEmpty,
+                          style: const TextStyle(color: AppColors.textMuted),
+                        )
+                      else
+                        _ReferralTile(entry: entries.first),
+                    ],
+                  ),
+                  ...entries
+                      .skip(1)
+                      .map((entry) => _ReferralTile(entry: entry)),
                 ],
               );
             },

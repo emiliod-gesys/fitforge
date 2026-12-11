@@ -7,10 +7,12 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
+import androidx.core.app.NotificationCompat
 
 /**
  * Muestra el fin del descanso aunque el proceso de Flutter esté congelado.
@@ -70,8 +72,9 @@ object RestAlarmScheduler {
         val channelId = trayChannel(app, manager, playSound, vibrate)
         dismissOtherRest(manager, channelId)
         try {
-            val countdown = Notification.Builder(app, channelId)
+            val countdown = NotificationCompat.Builder(app, channelId)
                 .setSmallIcon(R.drawable.ic_stat_forgen)
+                .setLargeIcon(notificationLogo(app))
                 .setContentTitle(body.ifBlank { "FORGEN" })
                 .setWhen(atMillis)
                 .setShowWhen(true)
@@ -153,8 +156,9 @@ object RestAlarmScheduler {
             manager.cancel(REST_TAG, REST_NOTIFICATION_ID)
             manager.cancel(REST_NOTIFICATION_ID)
         }
-        val builder = Notification.Builder(app, channelId)
+        val builder = NotificationCompat.Builder(app, channelId)
             .setSmallIcon(R.drawable.ic_stat_forgen)
+            .setLargeIcon(notificationLogo(app))
             .setContentTitle(title)
             .setContentText(null)
             .setWhen(System.currentTimeMillis())
@@ -173,6 +177,9 @@ object RestAlarmScheduler {
         } catch (_: SecurityException) {
         }
     }
+
+    private fun notificationLogo(context: Context) =
+        BitmapFactory.decodeResource(context.resources, R.drawable.ic_forgen_notification)
 
     /// Quita avisos de descanso de canales viejos. Conserva el del canal actual
     /// para que [NotificationManager.notify] lo sustituya en el mismo lugar.

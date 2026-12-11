@@ -32,6 +32,7 @@ import '../data/cloud_exercise_catalog.dart';
 import '../services/exercise_service.dart';
 import '../services/activity_log_service.dart';
 import '../services/water_log_service.dart';
+import '../services/barcode_product_service.dart';
 import '../services/catalog_food_service.dart';
 import '../services/food_quick_add_service.dart';
 import '../services/food_service.dart';
@@ -279,7 +280,8 @@ final restTimerAlertModeProvider =
   return RestPreferences.getRestTimerAlertMode();
 });
 
-final notificationSettingsProvider = FutureProvider<NotificationSettings>((ref) async {
+final notificationSettingsProvider =
+    FutureProvider<NotificationSettings>((ref) async {
   ref.watch(authStateProvider);
   return NotificationSettingsStore.load();
 });
@@ -366,7 +368,8 @@ final milestoneTotalsProvider = FutureProvider((ref) async {
   return ref.watch(workoutServiceProvider).getMilestoneTotals(profile: profile);
 });
 
-final completedWorkoutDatesProvider = FutureProvider<List<DateTime>>((ref) async {
+final completedWorkoutDatesProvider =
+    FutureProvider<List<DateTime>>((ref) async {
   ref.watch(authStateProvider);
   return ref.watch(workoutServiceProvider).getCompletedWorkoutTimestamps();
 });
@@ -403,15 +406,19 @@ final muscleRecoveryProvider = FutureProvider((ref) async {
   return service.calculateMuscleRecovery(workouts, catalog: catalog);
 });
 
-final loggedExercisesProvider = FutureProvider<List<LoggedExerciseRef>>((ref) async {
+final loggedExercisesProvider =
+    FutureProvider<List<LoggedExerciseRef>>((ref) async {
   ref.watch(authStateProvider);
   return ref.watch(workoutServiceProvider).listLoggedExercises();
 });
 
 final progressExerciseCurveProvider =
-    FutureProvider.family<List<ExerciseSessionHistory>, String>((ref, exerciseId) async {
+    FutureProvider.family<List<ExerciseSessionHistory>, String>(
+        (ref, exerciseId) async {
   ref.watch(authStateProvider);
-  return ref.watch(workoutServiceProvider).getExerciseHistory(exerciseId, limit: 12);
+  return ref
+      .watch(workoutServiceProvider)
+      .getExerciseHistory(exerciseId, limit: 12);
 });
 
 final userExerciseNoteProvider =
@@ -622,6 +629,12 @@ final localManualFoodStoreProvider = Provider((ref) => LocalManualFoodStore());
 
 final openFoodFactsServiceProvider = Provider((ref) => OpenFoodFactsService());
 final catalogFoodServiceProvider = Provider((ref) => CatalogFoodService());
+final barcodeProductServiceProvider = Provider(
+  (ref) => BarcodeProductService(
+    catalog: ref.watch(catalogFoodServiceProvider),
+    vision: ref.watch(aiCoachServiceProvider).readImageJson,
+  ),
+);
 final foodQuickAddServiceProvider = Provider(
   (ref) => FoodQuickAddService(
     catalog: ref.watch(catalogFoodServiceProvider),
@@ -656,7 +669,8 @@ void reconcileFoodSelectedDay(WidgetRef ref) {
 
 void selectFoodDay(WidgetRef ref, DateTime day) {
   ref.read(foodSelectedDayProvider.notifier).state = foodCalendarDay(day);
-  ref.read(foodDayAnchoredOnProvider.notifier).state = foodCalendarDay(DateTime.now());
+  ref.read(foodDayAnchoredOnProvider.notifier).state =
+      foodCalendarDay(DateTime.now());
 }
 
 final foodEntriesProvider = FutureProvider<List<FoodEntry>>((ref) async {

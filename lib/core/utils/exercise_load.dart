@@ -107,6 +107,11 @@ abstract final class ExerciseLoad {
       if (exercise.perArmWeight) return true;
     }
 
+    // Una mancuerna por mano: el peso se puede anotar por brazo.
+    if (_isDumbbellRomanianDeadlift(_normalize(exerciseName), exercise)) {
+      return true;
+    }
+
     // Polea, cable, banda o elástica: se puede hacer a un brazo aunque el
     // nombre del catálogo sea la variante a dos manos.
     if (_isCableOrBandExercise(exercise, exerciseName)) return true;
@@ -337,6 +342,11 @@ abstract final class ExerciseLoad {
         (exerciseId != null && catalog != null
             ? _findInCatalog(exerciseId, catalog)
             : null);
+
+    // Mancuernas: cada mano lleva la suya, así que el lado es el brazo.
+    if (_isDumbbellRomanianDeadlift(_normalize(exerciseName), resolved)) {
+      return false;
+    }
 
     if (resolved != null) {
       final cat = _normalize(resolved.category);
@@ -981,6 +991,18 @@ abstract final class ExerciseLoad {
       'fly en polea',
     ];
     return patterns.any(n.contains);
+  }
+
+  /// Peso muerto rumano con una mancuerna en cada mano.
+  static bool _isDumbbellRomanianDeadlift(String n, Exercise? exercise) {
+    final isRdl = n.contains('rumano') || n.contains('romanian');
+    if (!isRdl) return false;
+    if (n.contains('mancuerna') || n.contains('dumbbell')) return true;
+    if (exercise == null) return false;
+    return exercise.equipment.any((equipment) {
+      final label = _normalize(equipment);
+      return label.contains('mancuerna') || label.contains('dumbbell');
+    });
   }
 
   static bool _singleDumbbellBothHands(String n) {

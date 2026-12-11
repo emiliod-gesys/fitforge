@@ -28,6 +28,7 @@ import '../../services/food_voice_note_recorder.dart';
 import '../../widgets/fitforge_loading_indicator.dart';
 import '../../widgets/food/barcode_scanner_view.dart';
 import '../../core/theme/app_accent.dart';
+import 'barcode_product_register_screen.dart';
 import 'food_detail_screen.dart';
 
 enum FoodAddMode { search, barcode, photo, quick, manual }
@@ -46,7 +47,8 @@ class FoodAddRouteArgs {
   });
 }
 
-final foodAddRouteArgsProvider = StateProvider<FoodAddRouteArgs?>((ref) => null);
+final foodAddRouteArgsProvider =
+    StateProvider<FoodAddRouteArgs?>((ref) => null);
 
 class FoodAddScreen extends ConsumerStatefulWidget {
   final MealType mealType;
@@ -97,7 +99,10 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
     _offDebounce?.cancel();
     final query = _filterController.text.trim();
     if (query.length < 2) {
-      if (_catalogResults.isNotEmpty || _catalogSearching || _offResults.isNotEmpty || _offSearching) {
+      if (_catalogResults.isNotEmpty ||
+          _catalogSearching ||
+          _offResults.isNotEmpty ||
+          _offSearching) {
         setState(() {
           _catalogResults = const [];
           _catalogSearching = false;
@@ -124,7 +129,8 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
     // Open Food Facts: debounce más largo (servicio externo con rate limit).
     if (searchPackaged) {
       _offDebounce = Timer(const Duration(milliseconds: 800), () async {
-        final results = await ref.read(openFoodFactsServiceProvider).searchByText(query);
+        final results =
+            await ref.read(openFoodFactsServiceProvider).searchByText(query);
         if (!mounted || _filterController.text.trim() != query) return;
         setState(() {
           _offResults = results;
@@ -155,7 +161,9 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
               userId,
               query: _filterController.text,
             );
-    final localEntries = local.map((template) => template.toPreviewEntry(mealType: widget.mealType)).toList();
+    final localEntries = local
+        .map((template) => template.toPreviewEntry(mealType: widget.mealType))
+        .toList();
     final seen = <String>{};
     final merged = <FoodEntry>[];
     for (final entry in [...localEntries, ...remote]) {
@@ -225,12 +233,36 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
     try {
-      final estimate = await ref.read(openFoodFactsServiceProvider).lookupBarcode(code);
+      final local =
+          await ref.read(catalogFoodServiceProvider).lookupBarcode(code);
+      if (!mounted) return;
+      if (local != null) {
+        setState(() => _loading = false);
+        await _openDetail(
+          local.toEstimate(ref.read(preferredLanguageProvider)),
+          FoodEntrySource.barcode,
+        );
+        return;
+      }
+      final estimate =
+          await ref.read(openFoodFactsServiceProvider).lookupBarcode(code);
       if (!mounted) return;
       if (estimate == null) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.foodBarcodeNotFound)),
+        setState(() => _loading = false);
+        final register =
+            await BarcodeProductRegisterScreen.offer(context, l10n);
+        if (!register || !mounted) return;
+        final food = await Navigator.of(context).push<CatalogFood>(
+          MaterialPageRoute(
+            builder: (_) => BarcodeProductRegisterScreen(barcode: code),
+          ),
         );
+        if (food != null && mounted) {
+          await _openDetail(
+            food.toEstimate(ref.read(preferredLanguageProvider)),
+            FoodEntrySource.barcode,
+          );
+        }
         return;
       }
       setState(() => _loading = false);
@@ -271,7 +303,8 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.inputCharLimitTrimmed(FoodQuickAddService.maxQueryLength),
+            context.l10n
+                .inputCharLimitTrimmed(FoodQuickAddService.maxQueryLength),
           ),
         ),
       );
@@ -316,12 +349,19 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
       final query = transcript?.trim();
       if (query == null || query.isEmpty) {
         final provider = profile?.aiProvider ?? AiProvider.none;
-        final unsupportedAnthropic =
-            provider == AiProvider.anthropic && !AiSecrets.hasEmbeddedOpenAi && (await ref.read(profileServiceProvider).getUserStoredApiKey(AiProvider.openai))?.isNotEmpty != true;
+        final unsupportedAnthropic = provider == AiProvider.anthropic &&
+            !AiSecrets.hasEmbeddedOpenAi &&
+            (await ref
+                        .read(profileServiceProvider)
+                        .getUserStoredApiKey(AiProvider.openai))
+                    ?.isNotEmpty !=
+                true;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              unsupportedAnthropic ? l10n.foodQuickAddVoiceNoteUnsupportedProvider : l10n.foodQuickAddVoiceNoteFailed,
+              unsupportedAnthropic
+                  ? l10n.foodQuickAddVoiceNoteUnsupportedProvider
+                  : l10n.foodQuickAddVoiceNoteFailed,
             ),
           ),
         );
@@ -373,11 +413,12 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
 
     setState(() => _loading = true);
     try {
-      final estimate = await ref.read(aiCoachServiceProvider).estimateFoodFromImage(
-            imageBytes: bytes,
-            profile: profile,
-            userContext: extraContext,
-          );
+      final estimate =
+          await ref.read(aiCoachServiceProvider).estimateFoodFromImage(
+                imageBytes: bytes,
+                profile: profile,
+                userContext: extraContext,
+              );
       if (!mounted) return;
       if (estimate == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -424,8 +465,11 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
     final photoAllowed = profile?.canUseFoodPhotoAi ?? false;
     final barcodeAllowed = profile?.canUseFoodBarcode ?? false;
     final summaryAsync = ref.watch(dailyNutritionProvider);
-    final mealEaten = summaryAsync.valueOrNull?.eatenForMeal(widget.mealType).caloriesKcal ?? 0;
-    final mealGoal = summaryAsync.valueOrNull?.mealCalorieGoal(widget.mealType) ?? 0;
+    final mealEaten =
+        summaryAsync.valueOrNull?.eatenForMeal(widget.mealType).caloriesKcal ??
+            0;
+    final mealGoal =
+        summaryAsync.valueOrNull?.mealCalorieGoal(widget.mealType) ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -487,7 +531,8 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
                         languageCode: ref.watch(preferredLanguageProvider),
                         onSelect: _openFromEntry,
                         onSelectCatalog: _openFromCatalog,
-                        onSelectPackaged: (estimate) => _openDetail(estimate, FoodEntrySource.search),
+                        onSelectPackaged: (estimate) =>
+                            _openDetail(estimate, FoodEntrySource.search),
                       ),
                     FoodAddMode.barcode => barcodeAllowed
                         ? FoodBarcodeScannerView(
@@ -517,7 +562,9 @@ class _FoodAddScreenState extends ConsumerState<FoodAddScreen> {
                         onDeleteSaved: (id) async {
                           final userId = ref.read(authUserIdProvider);
                           if (userId == null) return;
-                          await ref.read(localManualFoodStoreProvider).delete(userId, id);
+                          await ref
+                              .read(localManualFoodStoreProvider)
+                              .delete(userId, id);
                           await _loadManualSaved();
                           await _loadRecent();
                         },
@@ -575,9 +622,15 @@ class _SearchPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final searching = filterController.text.trim().length >= 2;
-    final showCatalogSection = searching && (catalogResults.isNotEmpty || catalogSearching);
-    final showPackagedSection = searching && (offResults.isNotEmpty || offSearching);
-    final showEmptyState = !catalogSearching && !offSearching && catalogResults.isEmpty && offResults.isEmpty && recent.isEmpty;
+    final showCatalogSection =
+        searching && (catalogResults.isNotEmpty || catalogSearching);
+    final showPackagedSection =
+        searching && (offResults.isNotEmpty || offSearching);
+    final showEmptyState = !catalogSearching &&
+        !offSearching &&
+        catalogResults.isEmpty &&
+        offResults.isEmpty &&
+        recent.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -608,7 +661,9 @@ class _SearchPane extends StatelessWidget {
                     if (showCatalogSection) ...[
                       Text(
                         l10n.foodCatalogSection,
-                        style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 8),
                       if (catalogSearching && catalogResults.isEmpty)
@@ -618,7 +673,8 @@ class _SearchPane extends StatelessWidget {
                             child: SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5),
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2.5),
                             ),
                           ),
                         )
@@ -635,18 +691,23 @@ class _SearchPane extends StatelessWidget {
                     if (recent.isNotEmpty) ...[
                       Text(
                         l10n.foodRecentSearches,
-                        style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 8),
                       ...recent.map(
-                        (entry) => _RecentFoodTile(entry: entry, onTap: () => onSelect(entry)),
+                        (entry) => _RecentFoodTile(
+                            entry: entry, onTap: () => onSelect(entry)),
                       ),
                       const SizedBox(height: 12),
                     ],
                     if (showPackagedSection) ...[
                       Text(
                         l10n.foodPackagedSection,
-                        style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 8),
                       if (offSearching && offResults.isEmpty)
@@ -656,7 +717,8 @@ class _SearchPane extends StatelessWidget {
                             child: SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5),
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2.5),
                             ),
                           ),
                         )
@@ -690,7 +752,9 @@ class _PackagedFoodTile extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         title: Text(
-          brand != null && brand.isNotEmpty ? '${estimate.name} · $brand' : estimate.name,
+          brand != null && brand.isNotEmpty
+              ? '${estimate.name} · $brand'
+              : estimate.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -747,9 +811,13 @@ class _RecentFoodTile extends StatelessWidget {
 
   const _RecentFoodTile({required this.entry, required this.onTap});
 
-  bool get _isAi => entry.source == FoodEntrySource.aiPhoto || entry.source == FoodEntrySource.aiText || entry.source == FoodEntrySource.quick;
+  bool get _isAi =>
+      entry.source == FoodEntrySource.aiPhoto ||
+      entry.source == FoodEntrySource.aiText ||
+      entry.source == FoodEntrySource.quick;
 
-  bool get _isManual => entry.source == FoodEntrySource.manual && entry.userId == 'local';
+  bool get _isManual =>
+      entry.source == FoodEntrySource.manual && entry.userId == 'local';
 
   @override
   Widget build(BuildContext context) {
@@ -760,9 +828,13 @@ class _RecentFoodTile extends StatelessWidget {
         onTap: onTap,
         title: Row(
           children: [
-            Expanded(child: Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            if (_isAi) Icon(Icons.auto_awesome, size: 16, color: context.accentColor),
-            if (_isManual) const Icon(Icons.edit_note, size: 16, color: AppColors.textMuted),
+            Expanded(
+                child: Text(entry.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis)),
+            if (_isAi)
+              Icon(Icons.auto_awesome, size: 16, color: context.accentColor),
+            if (_isManual)
+              const Icon(Icons.edit_note, size: 16, color: AppColors.textMuted),
           ],
         ),
         subtitle: Text(
@@ -817,7 +889,8 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
     super.dispose();
   }
 
-  double _parseDouble(String text) => double.tryParse(text.replaceAll(',', '.')) ?? 0;
+  double _parseDouble(String text) =>
+      double.tryParse(text.replaceAll(',', '.')) ?? 0;
 
   Future<void> _submit() async {
     final l10n = context.l10n;
@@ -842,7 +915,9 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
       final gramsText = _servingController.text.trim();
       final grams = double.tryParse(gramsText.replaceAll(',', '.'));
       final referenceGrams = grams != null && grams > 0 ? grams : 100.0;
-      final servingDescription = gramsText.isEmpty ? null : FoodServingParser.formatAmount(referenceGrams, 'g');
+      final servingDescription = gramsText.isEmpty
+          ? null
+          : FoodServingParser.formatAmount(referenceGrams, 'g');
 
       final template = ManualFoodTemplate(
         id: _editingId ?? '',
@@ -865,12 +940,21 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
     _editingId = template.id;
     _nameController.text = template.name;
     _caloriesController.text = '${template.caloriesKcal}';
-    _proteinController.text = template.proteinG > 0 ? template.proteinG.toStringAsFixed(1) : '';
-    _carbsController.text = template.carbsG > 0 ? template.carbsG.toStringAsFixed(1) : '';
-    _fatController.text = template.fatG > 0 ? template.fatG.toStringAsFixed(1) : '';
-    _fiberController.text = template.fiberG > 0 ? template.fiberG.toStringAsFixed(1) : '';
-    final grams = FoodServingParser.amountFromDescription(template.servingDescription);
-    _servingController.text = grams != null && grams > 0 ? (grams == grams.roundToDouble() ? '${grams.toInt()}' : grams.toStringAsFixed(1)) : '';
+    _proteinController.text =
+        template.proteinG > 0 ? template.proteinG.toStringAsFixed(1) : '';
+    _carbsController.text =
+        template.carbsG > 0 ? template.carbsG.toStringAsFixed(1) : '';
+    _fatController.text =
+        template.fatG > 0 ? template.fatG.toStringAsFixed(1) : '';
+    _fiberController.text =
+        template.fiberG > 0 ? template.fiberG.toStringAsFixed(1) : '';
+    final grams =
+        FoodServingParser.amountFromDescription(template.servingDescription);
+    _servingController.text = grams != null && grams > 0
+        ? (grams == grams.roundToDouble()
+            ? '${grams.toInt()}'
+            : grams.toStringAsFixed(1))
+        : '';
   }
 
   @override
@@ -910,7 +994,8 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
                   Expanded(
                     child: TextField(
                       controller: _proteinController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: decoration('${l10n.macroProtein} (g)'),
                     ),
                   ),
@@ -918,7 +1003,8 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
                   Expanded(
                     child: TextField(
                       controller: _carbsController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: decoration('${l10n.macroCarbs} (g)'),
                     ),
                   ),
@@ -930,7 +1016,8 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
                   Expanded(
                     child: TextField(
                       controller: _fatController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: decoration('${l10n.macroFat} (g)'),
                     ),
                   ),
@@ -938,7 +1025,8 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
                   Expanded(
                     child: TextField(
                       controller: _fiberController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: decoration('${l10n.macroFiber} (g)'),
                     ),
                   ),
@@ -947,7 +1035,8 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
               const SizedBox(height: 10),
               TextField(
                 controller: _servingController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 decoration: decoration(l10n.foodManualGramsLabel),
               ),
               SizedBox(height: 16),
@@ -962,25 +1051,30 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
                     ? const SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       )
                     : Text(l10n.foodManualAddAction),
               ),
               const SizedBox(height: 20),
               Text(
                 l10n.foodManualSavedFoods,
-                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, color: AppColors.textMuted),
               ),
               const SizedBox(height: 8),
               if (widget.saved.isEmpty)
-                Text(l10n.foodManualNoSaved, style: const TextStyle(color: AppColors.textMuted))
+                Text(l10n.foodManualNoSaved,
+                    style: const TextStyle(color: AppColors.textMuted))
               else
                 ...widget.saved.map(
                   (template) => Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
-                      title: Text(template.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(QuantityFormat.kcal(template.caloriesKcal)),
+                      title: Text(template.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle:
+                          Text(QuantityFormat.kcal(template.caloriesKcal)),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -991,11 +1085,13 @@ class _ManualAddPaneState extends State<_ManualAddPane> {
                           ),
                           IconButton(
                             tooltip: l10n.delete,
-                            icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.error),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 20, color: AppColors.error),
                             onPressed: () => widget.onDeleteSaved(template.id),
                           ),
                           IconButton(
-                            icon: Icon(Icons.add_circle, color: context.accentColor),
+                            icon: Icon(Icons.add_circle,
+                                color: context.accentColor),
                             onPressed: () => widget.onSelectSaved(template),
                           ),
                         ],
@@ -1030,7 +1126,8 @@ class _QuickAddPane extends StatefulWidget {
   State<_QuickAddPane> createState() => _QuickAddPaneState();
 }
 
-class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _QuickAddPaneState extends State<_QuickAddPane>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final SpeechToText _speech = SpeechToText();
   final FoodVoiceNoteRecorder _voiceNoteRecorder = FoodVoiceNoteRecorder();
   bool _speechReady = false;
@@ -1076,7 +1173,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       if (_voiceNoteRecording && !_voiceNoteFinishing) {
         unawaited(_finishVoiceNote());
       }
@@ -1108,7 +1206,9 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
             _starting = false;
             _setListening(true);
           });
-        } else if (status == 'done' || status == 'notListening' || status == 'stopped') {
+        } else if (status == 'done' ||
+            status == 'notListening' ||
+            status == 'stopped') {
           setState(() {
             _starting = false;
             _setListening(false);
@@ -1186,36 +1286,36 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
 
     try {
       await _speech.listen(
-      onResult: (result) {
-        if (!mounted) return;
-        final words = result.recognizedWords.trim();
-        if (words.isEmpty) return;
-        final spacer = _dictationPrefix.isEmpty ? '' : ' ';
-        final next = '$_dictationPrefix$spacer$words';
-        final max = FoodQuickAddService.maxQueryLength;
-        final over = next.length > max;
-        widget.controller.text = over ? next.substring(0, max) : next;
-        widget.controller.selection = TextSelection.collapsed(
-          offset: widget.controller.text.length,
-        );
-        if (over) {
-          unawaited(_speech.stop());
-          setState(() {
-            _starting = false;
-            _setListening(false);
-          });
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(content: Text(l10n.inputCharLimitTrimmed(max))),
-            );
-        }
-      },
-      listenOptions: SpeechListenOptions(
-        localeId: locale,
-        listenMode: ListenMode.dictation,
-      ),
-    );
+        onResult: (result) {
+          if (!mounted) return;
+          final words = result.recognizedWords.trim();
+          if (words.isEmpty) return;
+          final spacer = _dictationPrefix.isEmpty ? '' : ' ';
+          final next = '$_dictationPrefix$spacer$words';
+          final max = FoodQuickAddService.maxQueryLength;
+          final over = next.length > max;
+          widget.controller.text = over ? next.substring(0, max) : next;
+          widget.controller.selection = TextSelection.collapsed(
+            offset: widget.controller.text.length,
+          );
+          if (over) {
+            unawaited(_speech.stop());
+            setState(() {
+              _starting = false;
+              _setListening(false);
+            });
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(content: Text(l10n.inputCharLimitTrimmed(max))),
+              );
+          }
+        },
+        listenOptions: SpeechListenOptions(
+          localeId: locale,
+          listenMode: ListenMode.dictation,
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _starting = false);
@@ -1358,7 +1458,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                     SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: accent),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2.5, color: accent),
                     )
                   else
                     ScaleTransition(
@@ -1370,7 +1471,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                           color: accent,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.mic, color: Colors.white, size: 20),
+                        child: const Icon(Icons.mic,
+                            color: Colors.white, size: 20),
                       ),
                     ),
                   const SizedBox(width: 12),
@@ -1379,7 +1481,9 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _starting ? l10n.foodQuickAddDictatePreparing : l10n.foodQuickAddDictateListening,
+                          _starting
+                              ? l10n.foodQuickAddDictatePreparing
+                              : l10n.foodQuickAddDictateListening,
                           style: TextStyle(
                             color: accent,
                             fontWeight: FontWeight.w700,
@@ -1390,7 +1494,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                           const SizedBox(height: 2),
                           Text(
                             l10n.foodQuickAddDictateStop,
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                            style: const TextStyle(
+                                color: AppColors.textMuted, fontSize: 12),
                           ),
                         ],
                       ],
@@ -1414,7 +1519,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                 color: AppColors.error.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: _voiceNoteRecording ? 0.75 : 0.35),
+                  color: AppColors.error
+                      .withValues(alpha: _voiceNoteRecording ? 0.75 : 0.35),
                   width: _voiceNoteRecording ? 1.5 : 1,
                 ),
               ),
@@ -1424,7 +1530,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                     const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.error),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2.5, color: AppColors.error),
                     )
                   else
                     Container(
@@ -1434,7 +1541,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                         color: AppColors.error,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.fiber_manual_record, color: Colors.white, size: 20),
+                      child: const Icon(Icons.fiber_manual_record,
+                          color: Colors.white, size: 20),
                     ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1442,7 +1550,10 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _voiceNoteFinishing ? l10n.foodQuickAddVoiceNoteProcessing : l10n.foodQuickAddVoiceNoteRecording(_voiceNoteElapsed.inSeconds),
+                          _voiceNoteFinishing
+                              ? l10n.foodQuickAddVoiceNoteProcessing
+                              : l10n.foodQuickAddVoiceNoteRecording(
+                                  _voiceNoteElapsed.inSeconds),
                           style: const TextStyle(
                             color: AppColors.error,
                             fontWeight: FontWeight.w700,
@@ -1453,7 +1564,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                           const SizedBox(height: 2),
                           Text(
                             l10n.foodQuickAddVoiceNoteStop,
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                            style: const TextStyle(
+                                color: AppColors.textMuted, fontSize: 12),
                           ),
                         ],
                       ],
@@ -1463,7 +1575,8 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
                     IconButton(
                       tooltip: l10n.foodQuickAddVoiceNoteStop,
                       onPressed: _toggleVoiceNote,
-                      icon: const Icon(Icons.stop_circle, color: AppColors.error, size: 28),
+                      icon: const Icon(Icons.stop_circle,
+                          color: AppColors.error, size: 28),
                     ),
                 ],
               ),
@@ -1517,7 +1630,9 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
               suffixIcon: Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: IconButton(
-                  tooltip: _dictationActive ? l10n.foodQuickAddDictateStop : l10n.foodQuickAddDictate,
+                  tooltip: _dictationActive
+                      ? l10n.foodQuickAddDictateStop
+                      : l10n.foodQuickAddDictate,
                   onPressed: _inputLocked ? null : _toggleDictation,
                   icon: Container(
                     width: 36,
@@ -1566,14 +1681,20 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
           OutlinedButton.icon(
             onPressed: _inputLocked ? null : _toggleDictation,
             icon: Icon(
-              _dictationActive ? Icons.stop_circle_outlined : Icons.mic_none_outlined,
+              _dictationActive
+                  ? Icons.stop_circle_outlined
+                  : Icons.mic_none_outlined,
               color: _dictationActive ? AppColors.error : accent,
             ),
-            label: Text(_dictationActive ? l10n.foodQuickAddDictateStop : l10n.foodQuickAddDictate),
+            label: Text(_dictationActive
+                ? l10n.foodQuickAddDictateStop
+                : l10n.foodQuickAddDictate),
             style: OutlinedButton.styleFrom(
               foregroundColor: _dictationActive ? AppColors.error : accent,
               side: BorderSide(
-                color: _dictationActive ? AppColors.error.withValues(alpha: 0.55) : accent.withValues(alpha: 0.45),
+                color: _dictationActive
+                    ? AppColors.error.withValues(alpha: 0.55)
+                    : accent.withValues(alpha: 0.45),
               ),
               minimumSize: const Size.fromHeight(44),
             ),
@@ -1585,18 +1706,26 @@ class _QuickAddPaneState extends State<_QuickAddPane> with SingleTickerProviderS
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: (_inputLocked && !_voiceNoteRecording) ? null : _toggleVoiceNote,
+            onPressed: (_inputLocked && !_voiceNoteRecording)
+                ? null
+                : _toggleVoiceNote,
             icon: Icon(
-              _voiceNoteRecording ? Icons.stop_circle_outlined : Icons.graphic_eq_rounded,
+              _voiceNoteRecording
+                  ? Icons.stop_circle_outlined
+                  : Icons.graphic_eq_rounded,
               color: _voiceNoteRecording ? AppColors.error : accent,
             ),
             label: Text(
-              _voiceNoteRecording ? l10n.foodQuickAddVoiceNoteStop : l10n.foodQuickAddVoiceNote,
+              _voiceNoteRecording
+                  ? l10n.foodQuickAddVoiceNoteStop
+                  : l10n.foodQuickAddVoiceNote,
             ),
             style: OutlinedButton.styleFrom(
               foregroundColor: _voiceNoteRecording ? AppColors.error : accent,
               side: BorderSide(
-                color: _voiceNoteRecording ? AppColors.error.withValues(alpha: 0.55) : accent.withValues(alpha: 0.45),
+                color: _voiceNoteRecording
+                    ? AppColors.error.withValues(alpha: 0.55)
+                    : accent.withValues(alpha: 0.45),
               ),
               minimumSize: const Size.fromHeight(44),
             ),
@@ -1642,7 +1771,8 @@ class _PhotoPane extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.lock_outline, size: 48, color: AppColors.textMuted.withValues(alpha: 0.7)),
+            Icon(Icons.lock_outline,
+                size: 48, color: AppColors.textMuted.withValues(alpha: 0.7)),
             const SizedBox(height: 16),
             Text(
               lockedMessage,
@@ -1674,7 +1804,8 @@ class _PhotoPane extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.border),
           ),
-          child: Icon(Icons.photo_camera_outlined, size: 64, color: context.accentColor),
+          child: Icon(Icons.photo_camera_outlined,
+              size: 64, color: context.accentColor),
         ),
         const SizedBox(height: 16),
         Text(
@@ -1733,8 +1864,18 @@ class _ModeTabs extends StatelessWidget {
     final items = [
       (FoodAddMode.search, Icons.search, l10n.foodModeSearch, false),
       (FoodAddMode.quick, Icons.bolt, l10n.foodModeQuick, false),
-      (FoodAddMode.photo, Icons.photo_camera_outlined, l10n.foodModePhoto, photoLocked),
-      (FoodAddMode.barcode, Icons.qr_code_scanner, l10n.foodModeBarcode, barcodeLocked),
+      (
+        FoodAddMode.photo,
+        Icons.photo_camera_outlined,
+        l10n.foodModePhoto,
+        photoLocked
+      ),
+      (
+        FoodAddMode.barcode,
+        Icons.qr_code_scanner,
+        l10n.foodModeBarcode,
+        barcodeLocked
+      ),
       (FoodAddMode.manual, Icons.edit_note, l10n.foodModeManual, false),
     ];
 
@@ -1767,10 +1908,14 @@ class _ModeTabs extends StatelessWidget {
                   width: 84,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: selected && !locked ? context.accentColor.withValues(alpha: 0.15) : AppColors.card,
+                    color: selected && !locked
+                        ? context.accentColor.withValues(alpha: 0.15)
+                        : AppColors.card,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: selected && !locked ? context.accentColor : AppColors.border,
+                      color: selected && !locked
+                          ? context.accentColor
+                          : AppColors.border,
                     ),
                   ),
                   child: Column(
@@ -1778,12 +1923,16 @@ class _ModeTabs extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Icon(item.$2, color: selected && !locked ? accent : AppColors.textMuted),
+                          Icon(item.$2,
+                              color: selected && !locked
+                                  ? accent
+                                  : AppColors.textMuted),
                           if (locked)
                             Positioned(
                               right: -6,
                               top: -4,
-                              child: Icon(Icons.lock, size: 12, color: AppColors.textMuted),
+                              child: Icon(Icons.lock,
+                                  size: 12, color: AppColors.textMuted),
                             ),
                         ],
                       ),
@@ -1796,7 +1945,9 @@ class _ModeTabs extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           height: 1.1,
-                          color: selected && !locked ? accent : AppColors.textMuted,
+                          color: selected && !locked
+                              ? accent
+                              : AppColors.textMuted,
                         ),
                       ),
                     ],
@@ -1817,7 +1968,8 @@ class _FoodPhotoContextDialog extends StatefulWidget {
   const _FoodPhotoContextDialog({required this.imageBytes});
 
   @override
-  State<_FoodPhotoContextDialog> createState() => _FoodPhotoContextDialogState();
+  State<_FoodPhotoContextDialog> createState() =>
+      _FoodPhotoContextDialogState();
 }
 
 class _FoodPhotoContextDialogState extends State<_FoodPhotoContextDialog> {
@@ -1867,7 +2019,8 @@ class _FoodPhotoContextDialogState extends State<_FoodPhotoContextDialog> {
               const SizedBox(height: 12),
               Text(
                 l10n.foodPhotoContextHint,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                style:
+                    const TextStyle(color: AppColors.textMuted, fontSize: 13),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -1888,7 +2041,8 @@ class _FoodPhotoContextDialogState extends State<_FoodPhotoContextDialog> {
                   ),
                   const Spacer(),
                   FilledButton(
-                    onPressed: () => Navigator.pop(context, _controller.text.trim()),
+                    onPressed: () =>
+                        Navigator.pop(context, _controller.text.trim()),
                     style: FilledButton.styleFrom(
                       backgroundColor: context.accentColor,
                       foregroundColor: Colors.white,

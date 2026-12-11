@@ -75,3 +75,44 @@ abstract final class PlanUpgrade {
     );
   }
 }
+
+/// Quita el cobalto de una función de pago cuando la cuenta es gratis.
+class PlanFeatureLock extends StatelessWidget {
+  static const ColorFilter grayscale = ColorFilter.matrix(<double>[
+    0.2126,
+    0.7152,
+    0.0722,
+    0,
+    0,
+    0.2126,
+    0.7152,
+    0.0722,
+    0,
+    0,
+    0.2126,
+    0.7152,
+    0.0722,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ]);
+
+  final bool locked;
+  final Widget child;
+
+  const PlanFeatureLock({
+    super.key,
+    required this.locked,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!locked) return child;
+    return ColorFiltered(colorFilter: grayscale, child: child);
+  }
+}

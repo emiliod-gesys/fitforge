@@ -28,9 +28,13 @@ abstract final class TutorialNavigation {
       final routines = ref.read(routinesProvider).valueOrNull ?? const [];
       if (firstWorkoutTutorialRoutine(routines) == null) return;
     }
-    if (tour.id == TutorialCatalog.smartRoutine) {
+    if (tour.id == TutorialCatalog.smartRoutine ||
+        tour.id == TutorialCatalog.mealPlanner) {
       final profile = ref.read(profileProvider).valueOrNull;
-      if (!(profile?.subscriptionTier.hasSmartRoutine ?? false)) return;
+      final allowed = tour.id == TutorialCatalog.mealPlanner
+          ? (profile?.canUseMealPlanner ?? false)
+          : (profile?.subscriptionTier.hasSmartRoutine ?? false);
+      if (!allowed) return;
     }
     ref.read(tutorialControllerProvider.notifier).start(tour.id);
     goTo(ref, tour.route, TutorialNav.go);

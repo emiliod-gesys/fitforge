@@ -21,10 +21,11 @@ const restSilentChannelId = 'fitforge_rest_status';
 const restSilentChannelName = 'Aviso de descanso';
 const _restBellSound = RawResourceAndroidNotificationSound('rest_timer_bell');
 
-/// Nombre del drawable, sin @mipmap. El icono de la barra tiene que ser
-/// blanco y con transparencia; el launcher a color hace que Android
-/// descarte la notificación.
+/// Silueta blanca del logo. Android tiñe el icono de la barra; el logo a
+/// color va en el aviso grande.
 const _notificationIcon = 'ic_stat_forgen';
+const _notificationLargeIcon = DrawableResourceAndroidBitmap('ic_forgen_notification');
+const _notificationColor = Color(0xFF4A9EFF);
 const _restAlarmChannel = MethodChannel('forgen/rest_alarm');
 
 /// Mismo identificador que [RestAlarmScheduler.REST_TAG] en Android.
@@ -40,6 +41,8 @@ const _androidSocialDetails = AndroidNotificationDetails(
   visibility: NotificationVisibility.public,
   category: AndroidNotificationCategory.social,
   icon: _notificationIcon,
+  largeIcon: _notificationLargeIcon,
+  color: _notificationColor,
   playSound: true,
   enableVibration: true,
 );
@@ -172,6 +175,8 @@ class LocalNotificationService {
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.alarm,
         icon: _notificationIcon,
+        largeIcon: _notificationLargeIcon,
+        color: _notificationColor,
         tag: _restNotificationTag,
         playSound: playSound,
         enableVibration: enableVibration,
@@ -392,6 +397,8 @@ class LocalNotificationService {
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.alarm,
         icon: _notificationIcon,
+        largeIcon: _notificationLargeIcon,
+        color: _notificationColor,
         tag: _restNotificationTag,
         playSound: false,
         enableVibration: false,

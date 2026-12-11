@@ -56,6 +56,7 @@ abstract final class TutorialCatalog {
   static const setWarmup = 'setWarmup';
   static const setDropset = 'setDropset';
   static const setFailure = 'setFailure';
+  static const referrals = 'referrals';
 
   static const practiceWorkoutTourIds = {
     workoutSession,
@@ -481,6 +482,46 @@ abstract final class TutorialCatalog {
       subtitle: (l10n) => l10n.tutorialSetFailureSubtitle,
       badgeTitle: (l10n) => l10n.tutorialSetFailureBadgeTitle,
       badgeBody: (l10n) => l10n.tutorialSetFailureBadgeBody,
+    ),
+    TutorialTour(
+      id: referrals,
+      route: '/profile?section=hub',
+      icon: Icons.group_add_outlined,
+      advanced: true,
+      title: (l10n) => l10n.tutorialReferralsTitle,
+      subtitle: (l10n) => l10n.tutorialReferralsSubtitle,
+      steps: [
+        TutorialStep(
+          targetId: TutorialTargets.referralEntry,
+          route: '/profile?section=hub',
+          title: (l10n) => l10n.tutorialReferralsEntryTitle,
+          body: (l10n) => l10n.tutorialReferralsEntryBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.referralCode,
+          route: '/profile?section=referrals',
+          title: (l10n) => l10n.tutorialReferralsCodeTitle,
+          body: (l10n) => l10n.tutorialReferralsCodeBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.referralProgress,
+          route: '/profile?section=referrals',
+          title: (l10n) => l10n.tutorialReferralsProgressTitle,
+          body: (l10n) => l10n.tutorialReferralsProgressBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.referralRules,
+          route: '/profile?section=referrals',
+          title: (l10n) => l10n.tutorialReferralsRulesTitle,
+          body: (l10n) => l10n.tutorialReferralsRulesBody,
+        ),
+        TutorialStep(
+          targetId: TutorialTargets.referralList,
+          route: '/profile?section=referrals',
+          title: (l10n) => l10n.tutorialReferralsListTitle,
+          body: (l10n) => l10n.tutorialReferralsListBody,
+        ),
+      ],
     ),
   ];
 

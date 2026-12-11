@@ -32,7 +32,10 @@ String tutorialLegacyDonePrefKey(String tourId) =>
 /// Tutoriales que el plan actual no puede completar. No cuentan como pendientes.
 Set<String> tutorialUnavailableIds(SubscriptionTier? tier) {
   if (tier == null || tier.hasSmartRoutine) return const {};
-  return const {TutorialCatalog.smartRoutine};
+  return const {
+    TutorialCatalog.smartRoutine,
+    TutorialCatalog.mealPlanner,
+  };
 }
 
 Set<String> tutorialCompletedIdsForUser(

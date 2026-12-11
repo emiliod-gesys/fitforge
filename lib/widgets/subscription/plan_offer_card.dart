@@ -17,6 +17,7 @@ List<String> planOfferBenefits(AppLocalizations l10n, SubscriptionTier tier) {
         l10n.onboardingPlanBenefitGymrat2,
         l10n.onboardingPlanBenefitGymrat3,
         l10n.onboardingPlanBenefitGymrat4,
+        l10n.onboardingPlanBenefitGymrat5,
       ],
     SubscriptionTier.gymratPro => [
         l10n.onboardingPlanBenefitPro1,
@@ -24,6 +25,7 @@ List<String> planOfferBenefits(AppLocalizations l10n, SubscriptionTier tier) {
         l10n.onboardingPlanBenefitPro3,
         l10n.onboardingPlanBenefitPro4,
         l10n.onboardingPlanBenefitPro5,
+        l10n.onboardingPlanBenefitPro6,
       ],
   };
 }

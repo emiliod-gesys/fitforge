@@ -48,7 +48,15 @@ class SocialService {
   }
 
   Future<void> acceptFriendRequest(String friendshipId) async {
-    await _client.from('friendships').update({'status': 'accepted'}).eq('id', friendshipId);
+    final rows = await _client
+        .from('friendships')
+        .update({'status': 'accepted'})
+        .eq('id', friendshipId)
+        .eq('status', 'pending')
+        .select('id');
+    if ((rows as List).isEmpty) {
+      throw StateError('friend_request_gone');
+    }
   }
 
   Future<void> removeFriendship(String friendshipId) async {

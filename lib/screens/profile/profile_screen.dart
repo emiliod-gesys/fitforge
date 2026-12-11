@@ -10,6 +10,7 @@ import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/tutorials/tutorial_catalog.dart';
+import '../../core/tutorials/tutorial_targets.dart';
 import '../../core/tutorials/tutorial_navigation.dart';
 import '../../core/tutorials/tutorial_workout_session.dart';
 import '../../core/utils/age_calculator.dart';
@@ -118,13 +119,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   void _openSectionFromRoute() {
-    final section = widget.initialSection ??
-        GoRouterState.of(context).uri.queryParameters['section'];
+    final section = GoRouterState.of(context).uri.queryParameters['section'] ??
+        widget.initialSection;
     if (section == null || section.isEmpty) return;
 
     final mapped = switch (section) {
       'tutorials' => _ProfileSection.tutorials,
       'plan' => _ProfileSection.plan,
+      'referrals' => _ProfileSection.referrals,
+      'hub' => _ProfileSection.hub,
       _ => null,
     };
     if (mapped == null) return;
@@ -133,7 +136,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final title = switch (mapped) {
       _ProfileSection.tutorials => context.l10n.tutorialsTitle,
       _ProfileSection.plan => context.l10n.profileHubPlanTitle,
-      _ => context.l10n.profileTitle,
+      _ProfileSection.referrals => context.l10n.profileHubReferralsTitle,
+      _ => null,
     };
 
     _openedFromQuery = section;
@@ -151,7 +155,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     super.dispose();
   }
 
-  void _openSection(_ProfileSection section, String title) {
+  void _openSection(_ProfileSection section, String? title) {
     setState(() {
       _section = section;
       _sectionTitle = title;
@@ -324,9 +328,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     title: Localizations.localeOf(context).languageCode == 'en'
                         ? 'Import Hevy / Strong CSV'
                         : 'Importar desde Hevy o Strong',
-                    subtitle: Localizations.localeOf(context).languageCode == 'en'
-                        ? 'Bring your historical workouts, PRs & streaks'
-                        : 'Trae tus entrenos anteriores, PRs y calendario',
+                    subtitle:
+                        Localizations.localeOf(context).languageCode == 'en'
+                            ? 'Bring your historical workouts, PRs & streaks'
+                            : 'Trae tus entrenos anteriores, PRs y calendario',
                     onTap: () => context.push('/profile/import-csv'),
                   ),
                   const SizedBox(height: AppTokens.space12),
@@ -350,6 +355,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ],
                   const SizedBox(height: AppTokens.space12),
                   FfHubTile(
+                    key: TutorialTargets.referralEntryKey,
                     icon: Icons.group_add_outlined,
                     title: l10n.profileHubReferralsTitle,
                     subtitle: l10n.profileHubReferralsSubtitle,
@@ -1063,18 +1069,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       orElse: () => null,
     );
     final needsSmartPlan = tour.id == TutorialCatalog.smartRoutine;
-    final profileAsync = needsSmartPlan ? ref.watch(profileProvider) : null;
+    final needsMealPlan = tour.id == TutorialCatalog.mealPlanner;
+    final profileAsync =
+        needsSmartPlan || needsMealPlan ? ref.watch(profileProvider) : null;
     final smartLocked = needsSmartPlan &&
         profileAsync!.hasValue &&
         !(profileAsync.valueOrNull?.subscriptionTier.hasSmartRoutine ?? false);
-    final locked = (needsRoutine && hasRoutine == false) || smartLocked;
+    final mealLocked = needsMealPlan &&
+        profileAsync!.hasValue &&
+        !(profileAsync.valueOrNull?.canUseMealPlanner ?? false);
+    final locked =
+        (needsRoutine && hasRoutine == false) || smartLocked || mealLocked;
 
-    return FfListRow(
+    final row = FfListRow(
       icon: tour.icon,
       title: tour.title(l10n),
       subtitle: needsRoutine && hasRoutine == false
           ? l10n.tutorialWorkoutSessionNeedsRoutine
-          : smartLocked
+          : smartLocked || mealLocked
               ? l10n.featureGymratPlansOnly
               : tour.subtitle(l10n),
       trailing: Row(
@@ -1113,9 +1125,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             return;
           }
         }
-        if (needsSmartPlan) {
+        if (needsSmartPlan || needsMealPlan) {
           if (!profileAsync!.hasValue) return;
-          if (smartLocked) {
+          if (smartLocked || mealLocked) {
             PlanUpgrade.openPlan(context);
             return;
           }
@@ -1123,6 +1135,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         TutorialNavigation.start(ref, tour);
       },
     );
+    return PlanFeatureLock(locked: mealLocked, child: row);
   }
 
   Widget _offlineSection(BuildContext pageContext) {

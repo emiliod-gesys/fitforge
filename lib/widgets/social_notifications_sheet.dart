@@ -212,13 +212,30 @@ class SocialNotificationsSheet extends ConsumerWidget {
       );
     } catch (e) {
       if (!context.mounted) return;
+      final raw = '$e';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(l10n.saveFailed('$e')),
-          backgroundColor: AppColors.error,
+          content: Text(
+            raw.contains('friend_request_gone')
+                ? l10n.friendRequestUnavailable
+                : l10n.saveFailed(raw),
+          ),
+          backgroundColor: raw.contains('friend_request_gone') ? null : AppColors.error,
         ),
       );
     }
+  }
+
+  bool _pendingFriendRequest(
+    SocialNotification notification,
+    Set<String> pendingIds,
+    bool friendshipsReady,
+  ) {
+    final id = notification.referenceId;
+    if (!notification.isFriendRequest || id == null) return false;
+    if (pendingIds.contains(id)) return true;
+    if (!friendshipsReady) return notification.isUnread;
+    return false;
   }
 
   IconData _iconFor(SocialNotification notification) {
@@ -236,6 +253,14 @@ class SocialNotificationsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final notificationsAsync = ref.watch(socialNotificationsProvider);
+    final friendships = ref.watch(friendshipsProvider);
+    final uid = ref.watch(authStateProvider).valueOrNull?.session?.user.id;
+    final pendingFriendIds = <String>{
+      for (final friendship in friendships.valueOrNull ?? const <Friendship>[])
+        if (friendship.status == FriendshipStatus.pending &&
+            (uid == null || friendship.isIncoming(uid)))
+          friendship.id,
+    };
 
     return Material(
       color: AppColors.card,
@@ -307,8 +332,17 @@ class SocialNotificationsSheet extends ConsumerWidget {
                       final isShare = notification.isRoutineShare && notification.isUnread;
                       final isTrainerReq =
                           notification.isTrainerRequest && notification.isUnread;
-                      final isFriendReq =
-                          notification.isFriendRequest && notification.isUnread;
+                      final isFriendReq = _pendingFriendRequest(
+                        notification,
+                        pendingFriendIds,
+                        friendships.hasValue,
+                      );
+                      final friendRequestGone = notification.isFriendRequest &&
+                          notification.referenceId != null &&
+                          friendships.hasValue &&
+                          !pendingFriendIds.contains(notification.referenceId) &&
+                          !(friendships.valueOrNull ?? const <Friendship>[])
+                              .any((friendship) => friendship.id == notification.referenceId);
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -393,6 +427,17 @@ class SocialNotificationsSheet extends ConsumerWidget {
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          if (friendRequestGone)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
+                              child: Text(
+                                l10n.friendRequestUnavailable,
+                                style: const TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                           if (isFriendReq && notification.referenceId != null)

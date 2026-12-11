@@ -46,6 +46,11 @@ abstract final class TutorialTargets {
   static const workoutAddSet = 'workoutAddSet';
   static const workoutRemoveSet = 'workoutRemoveSet';
   static const workoutSetType = 'workoutSetType';
+  static const referralEntry = 'referralEntry';
+  static const referralCode = 'referralCode';
+  static const referralProgress = 'referralProgress';
+  static const referralRules = 'referralRules';
+  static const referralList = 'referralList';
 
   static final navTrainKey = GlobalKey(debugLabel: 'tutorial_navTrain');
   static final navFoodKey = GlobalKey(debugLabel: 'tutorial_navFood');
@@ -120,6 +125,14 @@ abstract final class TutorialTargets {
       GlobalKey(debugLabel: 'tutorial_workoutRemoveSet');
   static final workoutSetTypeKey =
       GlobalKey(debugLabel: 'tutorial_workoutSetType');
+  static final referralEntryKey =
+      GlobalKey(debugLabel: 'tutorial_referralEntry');
+  static final referralCodeKey = GlobalKey(debugLabel: 'tutorial_referralCode');
+  static final referralProgressKey =
+      GlobalKey(debugLabel: 'tutorial_referralProgress');
+  static final referralRulesKey =
+      GlobalKey(debugLabel: 'tutorial_referralRules');
+  static final referralListKey = GlobalKey(debugLabel: 'tutorial_referralList');
 
   static GlobalKey? keyFor(String targetId) {
     return switch (targetId) {
@@ -167,6 +180,11 @@ abstract final class TutorialTargets {
       workoutAddSet => workoutAddSetKey,
       workoutRemoveSet => workoutRemoveSetKey,
       workoutSetType => workoutSetTypeKey,
+      referralEntry => referralEntryKey,
+      referralCode => referralCodeKey,
+      referralProgress => referralProgressKey,
+      referralRules => referralRulesKey,
+      referralList => referralListKey,
       _ => null,
     };
   }

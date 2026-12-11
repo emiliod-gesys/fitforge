@@ -74,6 +74,69 @@ void main() {
   });
 
   group('ExerciseLoad.supportsPerArmToggle', () {
+    test('dumbbell romanian deadlift offers per-arm, not per-leg', () {
+      const rdl = Exercise(
+        catalogId: 'ext_1652',
+        name: 'Peso muerto rumano con mancuernas',
+        category: 'Piernas',
+        muscles: ['Isquiotibiales', 'Glúteos'],
+        equipment: ['Mancuernas'],
+      );
+      const catalog = [rdl];
+
+      expect(
+        ExerciseLoad.supportsPerArmToggle(rdl.id, catalog, rdl.name),
+        isTrue,
+      );
+      expect(
+        ExerciseLoad.supportsPerArmToggle(
+          'ext_1652',
+          const [],
+          'Dumbbell Romanian Deadlift',
+        ),
+        isTrue,
+      );
+      expect(
+        ExerciseLoad.isLowerBodySideLoad(
+          exerciseName: rdl.name,
+          exercise: rdl,
+        ),
+        isFalse,
+      );
+      expect(
+        ExerciseLoad.resolvePerArmWeight(
+          exerciseId: rdl.id,
+          catalog: catalog,
+          exerciseName: rdl.name,
+        ),
+        isFalse,
+      );
+      expect(
+        ExerciseLoad.resolvePerArmWeight(
+          exerciseId: rdl.id,
+          catalog: catalog,
+          exerciseName: rdl.name,
+          sessionOverride: true,
+        ),
+        isTrue,
+      );
+      expect(
+        ExerciseLoad.volumeMultiplier(
+          rdl.name,
+          perArmWeight: true,
+        ),
+        2,
+      );
+      expect(
+        ExerciseLoad.supportsPerArmToggle(
+          'ff_back_romanian_deadlift',
+          const [],
+          'Peso muerto rumano con barra',
+        ),
+        isFalse,
+      );
+    });
+
     test('leg extension machine supports combined/per-leg toggle', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final catalog = await BundledExerciseCatalog.load(locale: 'es');

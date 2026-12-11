@@ -2883,6 +2883,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get friendRequestDeclined => 'Solicitud de amistad rechazada.';
 
   @override
+  String get friendRequestUnavailable => 'Esta solicitud ya no está pendiente.';
+
+  @override
   String get noProfileAccess =>
       'No tienes acceso a este perfil o no sois amigos.';
 
@@ -3848,6 +3851,57 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get foodBarcodeNotFound =>
       'Producto no encontrado en la base de datos.';
+
+  @override
+  String get foodBarcodeRegisterOffer =>
+      'Puedes registrarlo con una foto de la tabla nutricional y otra del frente. Las fotos solo se usan para comprobar los datos y no se guardan.';
+
+  @override
+  String get foodBarcodeRegisterAction => 'Registrar producto';
+
+  @override
+  String get foodBarcodeRegisterTitle => 'Registrar producto';
+
+  @override
+  String get foodBarcodeRegisterHint =>
+      'FORGEN toma el nombre de la foto del frente y comprueba que la tabla nutricional se lea bien.';
+
+  @override
+  String get foodBarcodeRegisterName => 'Nombre del producto';
+
+  @override
+  String get foodBarcodeRegisterNutrition => 'Tabla nutricional';
+
+  @override
+  String get foodBarcodeRegisterFront => 'Frente del producto';
+
+  @override
+  String get foodBarcodeRegisterRetake => 'Tomar otra foto';
+
+  @override
+  String get foodBarcodeRegisterReading => 'FORGEN está revisando las fotos…';
+
+  @override
+  String get foodBarcodeRegisterMissing => 'Toma las dos fotos.';
+
+  @override
+  String get foodBarcodeRegisterUnreadable =>
+      'No se pudo leer la tabla nutricional. Tómala de cerca, con luz y sin recortar los números.';
+
+  @override
+  String get foodBarcodeRegisterFrontUnread =>
+      'No se pudo leer el nombre en el frente del producto.';
+
+  @override
+  String get foodBarcodeRegisterNameMismatch =>
+      'El nombre no coincide con el que se lee en el frente del empaque.';
+
+  @override
+  String get foodBarcodeRegisterRejected => 'Ese nombre no se puede usar.';
+
+  @override
+  String get foodBarcodeRegisterFailed =>
+      'No se pudo guardar el producto. Inténtalo de nuevo.';
 
   @override
   String get foodBarcodeHint =>
@@ -4842,6 +4896,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Código de barras + color de acento';
 
   @override
+  String get onboardingPlanBenefitGymrat5 => 'Chef IA';
+
+  @override
   String get onboardingPlanBenefitPro1 => '50 rutinas guardadas';
 
   @override
@@ -4856,6 +4913,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get onboardingPlanBenefitPro5 => 'Asistente de voz Hey Forgen';
+
+  @override
+  String get onboardingPlanBenefitPro6 => 'Chef IA';
 
   @override
   String get onboardingPlanPaidSoon =>
@@ -5213,7 +5273,49 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tutorialsAdvancedSubtitle =>
-      'Rutinas, rutina inteligente, superseries, el entreno en vivo y cómo registrar comidas';
+      'Rutinas, rutina inteligente, superseries, el entreno en vivo, cómo registrar comidas y el programa de referidos';
+
+  @override
+  String get tutorialReferralsTitle => 'Programa de referidos';
+
+  @override
+  String get tutorialReferralsSubtitle =>
+      'Comparte tu código y consigue Gymrat o Gymrat Pro';
+
+  @override
+  String get tutorialReferralsEntryTitle => 'Está en tu perfil';
+
+  @override
+  String get tutorialReferralsEntryBody =>
+      'Entra en Referidos para ver tu código, cuántos invitados siguen activos y si el plan de referidos está vigente.';
+
+  @override
+  String get tutorialReferralsCodeTitle => 'Tu código';
+
+  @override
+  String get tutorialReferralsCodeBody =>
+      'Compártelo con quien quieras invitar. Esa persona lo escribe al crear su cuenta. Tócalo para copiarlo.';
+
+  @override
+  String get tutorialReferralsProgressTitle => 'Los que cuentan';
+
+  @override
+  String get tutorialReferralsProgressBody =>
+      'Con 3 referidos activos tienes Gymrat. Con 5, Gymrat Pro. La barra se llena hasta 5.';
+
+  @override
+  String get tutorialReferralsRulesTitle => 'Cuándo siguen activos';
+
+  @override
+  String get tutorialReferralsRulesBody =>
+      'La primera semana en la app siempre cuenta. Desde la segunda, necesitan al menos 2 entrenos en la semana anterior, de lunes a domingo. Si bajas de 3 o de 5, el plan baja o se quita. Una compra en la tienda no cambia.';
+
+  @override
+  String get tutorialReferralsListTitle => 'Cada invitado';
+
+  @override
+  String get tutorialReferralsListBody =>
+      'Activo suma para el plan. Inactivo ya usó tu código, pero esta semana no cumple los entrenos.';
 
   @override
   String get tutorialRoutinesTitle => 'Crear una rutina';
