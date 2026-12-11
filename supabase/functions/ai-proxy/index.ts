@@ -82,7 +82,8 @@ Deno.serve(async (req: Request) => {
   if (kind === "transcribe") {
     const audioBase64 = String(body.audio_base64 ?? "");
     const extension = String(body.extension ?? "m4a");
-    const language = String(body.language ?? "es") === "en" ? "en" : "es";
+    const requested = String(body.language ?? "").toLowerCase();
+    const language = requested === "en" || requested === "es" ? requested : "";
     const prompt = String(body.prompt ?? "");
     if (!audioBase64) {
       return json({ error: "missing_audio" }, 400);
@@ -97,7 +98,7 @@ Deno.serve(async (req: Request) => {
     for (const model of ["gpt-4o-mini-transcribe", "whisper-1"]) {
       const form = new FormData();
       form.append("model", model);
-      form.append("language", language);
+      if (language) form.append("language", language);
       if (prompt) form.append("prompt", prompt);
       form.append(
         "file",

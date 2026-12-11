@@ -23,7 +23,7 @@ extension SubscriptionFeatures on SubscriptionTier {
   /// Modo entrenador personal (pestaña Alumnos).
   bool get hasTrainerMode => this == SubscriptionTier.gymratPro;
 
-  /// «Hey Forgen» con la app abierta. Solo el plan, sin clave propia.
+  /// Asistente de voz con botón flotante. Solo el plan, sin clave propia.
   bool get hasVoiceAssistant => this == SubscriptionTier.gymratPro;
 
   /// Mensajes diarios del Coach IA con la IA incluida en el plan.

@@ -959,7 +959,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get voiceAssistantDescription =>
-      'Escucha «Hey Forgen» mientras la app está abierta';
+      'Botón flotante: tócalo y dile a Forgen qué hacer';
 
   @override
   String get voiceAssistantIntroTitle =>
@@ -967,7 +967,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get voiceAssistantIntroBody =>
-      'Con la app abierta di «Hey Forgen» y luego la orden.\n\n• Crear una rutina: «crea una rutina de hombros y brazos».\n• En un entrenamiento, agregar un ejercicio: «agrega curl de bíceps con mancuernas».\n• Con el ejercicio abierto, registrar una serie: «registra 60 libras y 12 reps».\n• Agregar o quitar series: «agrega una serie» o «quita la última serie».\n• Cambiar el descanso: «descanso de 90 segundos».\n• Preguntar cómo vas de comida o cuál es tu récord.\n\nEl micrófono sigue escuchando hasta que apagues esta opción.';
+      'Toca el botón flotante del micrófono. Forgen dice «Dime» y te escucha hasta que hagas una pausa, o hasta que vuelvas a tocar el botón. Arrástralo para cambiarlo de lugar.\n\n• Crear una rutina: «crea una rutina de hombros y brazos».\n• En un entrenamiento, agregar un ejercicio: «agrega curl de bíceps con mancuernas».\n• Con el ejercicio abierto, registrar una serie: «registra 60 libras y 12 reps».\n• Series de calentamiento, dropsets o al fallo: «agrega dropsets, hice 8 reps con 150, 6 con 100 y 7 con 80».\n• En una serie normal, el RIR: «anota 80 kilos por 8 con rir 2».\n• Anotar comida: «comí 200 gramos de pollo». Si no dices desayuno, almuerzo o cena, Forgen elige según la hora.\n• Agregar o quitar series: «agrega una serie» o «quita la última serie».\n• Cambiar el descanso: «descanso de 90 segundos».\n• Preguntar cómo vas de comida o cuál es tu récord.\n\nEl micrófono solo se abre cuando tocas el botón.';
 
   @override
   String get voiceAssistantIntroClose => 'Entendido';

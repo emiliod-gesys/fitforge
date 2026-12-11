@@ -951,14 +951,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceAssistantDescription =>
-      'Listens for Hey Forgen while the app is open';
+      'Floating button: tap it and tell Forgen what to do';
 
   @override
   String get voiceAssistantIntroTitle => 'What Forgen can do by voice (BETA)';
 
   @override
   String get voiceAssistantIntroBody =>
-      'With the app open, say Hey Forgen and then the command.\n\n• Create a routine: \"make a shoulder and arm routine\".\n• During a workout, add an exercise: \"add a dumbbell biceps curl\".\n• With the exercise open, log a set: \"log 60 pounds and 12 reps\".\n• Add or remove sets: \"add a set\" or \"remove the last set\".\n• Change the rest: \"rest 90 seconds\".\n• Ask how your food is going or what your record is.\n\nThe microphone keeps listening until you turn this off.';
+      'Tap the floating mic button. Forgen says \"Tell me\" and listens until you pause, or until you tap the button again. Drag it to move it.\n\n• Create a routine: \"make a shoulder and arm routine\".\n• During a workout, add an exercise: \"add a dumbbell biceps curl\".\n• With the exercise open, log a set: \"log 60 pounds and 12 reps\".\n• Warm-up, drop or failure sets: \"add drop sets, I did 8 reps with 150, 6 with 100 and 7 with 80\".\n• RIR on a normal set: \"log 80 kilos for 8 with RIR 2\".\n• Log food: \"I ate 200 grams of chicken\". If you don\'t say breakfast, lunch or dinner, Forgen picks it from the time.\n• Add or remove sets: \"add a set\" or \"remove the last set\".\n• Change the rest: \"rest 90 seconds\".\n• Ask how your food is going or what your record is.\n\nThe microphone only opens when you tap the button.';
 
   @override
   String get voiceAssistantIntroClose => 'Got it';

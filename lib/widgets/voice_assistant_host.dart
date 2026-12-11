@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
@@ -34,10 +33,12 @@ import '../providers/app_providers.dart';
 import '../services/ai_coach_service.dart';
 import '../services/exercise_service.dart';
 import '../services/voice_action_runner.dart';
+import 'voice_floating_button.dart';
 
-enum _VoicePhase { idle, wake, command, confirm, busy }
+enum _VoicePhase { idle, listening, busy }
 
-/// Escucha «Hey Forgen» con la app abierta, solo en Gymrat Pro.
+/// Botón flotante del asistente, solo en Gymrat Pro. El micrófono se abre al
+/// tocarlo y se cierra al terminar cada turno.
 class VoiceAssistantHost extends ConsumerStatefulWidget {
   const VoiceAssistantHost({super.key});
 
@@ -47,29 +48,29 @@ class VoiceAssistantHost extends ConsumerStatefulWidget {
 
 class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
     with WidgetsBindingObserver {
+  static const _noSpeechTimeout = Duration(seconds: 7);
+
   final AudioRecorder _recorder = AudioRecorder();
   final VoiceEar _ear = VoiceEar();
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _player = AudioPlayer();
   late final Future<void> _playerReady = _preparePlayer();
   StreamSubscription<Uint8List>? _mic;
+  Timer? _noSpeech;
 
   _VoicePhase _phase = _VoicePhase.idle;
   int _turn = 0;
   VoicePending? _pending;
-  bool _micDenied = false;
-  bool _reportedUnavailable = false;
   bool _resumed = true;
-  bool _streamOpen = false;
-  bool _recovering = false;
-  bool _transcribing = false;
   Map<String, String>? _maleVoice;
   bool? _maleVoiceEnglish;
-  Uint8List? _queued;
   String _title = '';
   String _heard = '';
   bool _visible = false;
   bool _yesNo = false;
+
+  /// El micrófono ya está abierto, pero «Dime» sigue sonando: se descarta ese audio.
+  bool _holdMic = false;
 
   bool get _english {
     final code = ref.read(appLocaleProvider).languageCode;
@@ -95,15 +96,13 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
     unawaited(_tts.setPitch(0.92));
     unawaited(_tts.setVolume(1));
     unawaited(_playerReady);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_arm());
-    });
   }
 
   @override
   void dispose() {
     VoiceMicGate.holdCount.removeListener(_onGate);
     WidgetsBinding.instance.removeObserver(this);
+    _noSpeech?.cancel();
     unawaited(_closeMic());
     unawaited(_tts.stop());
     unawaited(_player.dispose());
@@ -112,205 +111,249 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _resumed = state == AppLifecycleState.resumed;
-    if (_resumed) {
-      unawaited(_arm());
-    } else {
-      unawaited(_stop(hide: true));
-    }
+    // inactive llega con el permiso del micrófono; no corta el turno.
+    if (state == AppLifecycleState.inactive) return;
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed == _resumed) return;
+    _resumed = resumed;
+    if (!resumed) _cancelTurn();
+    if (mounted) setState(() {});
   }
 
   void _onGate() {
     if (!mounted) return;
-    if (VoiceMicGate.holdCount.value > 0) {
-      unawaited(_stop(hide: true));
-    } else {
-      unawaited(_arm());
-    }
+    if (VoiceMicGate.holdCount.value > 0) _cancelTurn();
+    setState(() {});
   }
 
-  Future<void> _stop({required bool hide}) async {
-    _phase = _VoicePhase.idle;
-    _pending = null;
-    _ear.reset();
-    await _closeMic();
-    if (!mounted) return;
-    if (hide && _visible) {
-      setState(() {
-        _visible = false;
-        _yesNo = false;
-        _heard = '';
-      });
-    }
-  }
-
-  Future<void> _closeMic() async {
-    _streamOpen = false;
-    await _mic?.cancel();
-    _mic = null;
-    if (await _recorder.isRecording()) {
-      await _recorder.stop();
-    }
-  }
-
-  Future<void> _arm() async {
-    if (!mounted || !_allowed) return;
-    if (_streamOpen) {
-      if (_phase == _VoicePhase.idle) _phase = _VoicePhase.wake;
+  void _setPhase(_VoicePhase phase) {
+    if (_phase == phase) return;
+    if (!mounted) {
+      _phase = phase;
       return;
     }
-    if (_micDenied) return;
+    setState(() => _phase = phase);
+  }
 
-    final granted = await _recorder.hasPermission();
+  void _onButtonTap() {
+    switch (_phase) {
+      case _VoicePhase.idle:
+        unawaited(_startTurn());
+      case _VoicePhase.listening:
+        unawaited(_stopListening());
+      case _VoicePhase.busy:
+        _cancelTurn();
+    }
+  }
+
+  Future<void> _startTurn() async {
     if (!mounted || !_allowed) return;
+    final turn = ++_turn;
+    _pending = null;
+    setState(() {
+      _phase = _VoicePhase.listening;
+      _visible = false;
+      _yesNo = false;
+      _heard = '';
+    });
+    final granted = await _recorder.hasPermission();
+    if (!mounted || turn != _turn) return;
     if (!granted) {
-      _micDenied = true;
+      _setPhase(_VoicePhase.idle);
       _tellOnce(VoiceLines.micDenied(_english));
       return;
     }
+    // Abrir antes de «Dime»: si el micrófono arranca después, se pierde
+    // «hice dropsets» y solo queda el resto de la frase.
+    final opened = await _openMic();
+    if (!mounted || turn != _turn) {
+      await _closeMic();
+      return;
+    }
+    if (!opened) {
+      _setPhase(_VoicePhase.idle);
+      _tellOnce(VoiceLines.micUnavailable(_english));
+      return;
+    }
+    _holdMic = true;
+    await _playAck();
+    if (!mounted || turn != _turn || !_allowed) {
+      if (turn == _turn) {
+        _holdMic = false;
+        await _closeMic();
+      }
+      return;
+    }
+    _holdMic = false;
+    _armEar(turn);
+  }
 
+  /// Abre el micrófono para una toma. También se usa para el sí/no.
+  Future<void> _listen(int turn) async {
+    _setPhase(_VoicePhase.listening);
+    final opened = await _openMic();
+    if (!mounted || turn != _turn) {
+      await _closeMic();
+      return;
+    }
+    if (!opened) {
+      _pending = null;
+      setState(() {
+        _phase = _VoicePhase.idle;
+        _visible = false;
+      });
+      _tellOnce(VoiceLines.micUnavailable(_english));
+      return;
+    }
+    _armEar(turn);
+  }
+
+  void _armEar(int turn) {
+    _ear.begin();
+    _noSpeech?.cancel();
+    _noSpeech = Timer(_noSpeechTimeout, () {
+      if (turn != _turn || _phase != _VoicePhase.listening) return;
+      if (_ear.heardSpeech) return;
+      unawaited(_takeDone(null, timedOut: true));
+    });
+  }
+
+  Future<bool> _openMic() async {
+    await _closeMic();
     try {
       final stream = await _recorder.startStream(
         const RecordConfig(
           encoder: AudioEncoder.pcm16bits,
           sampleRate: 16000,
           numChannels: 1,
-          echoCancel: true,
-          noiseSuppress: true,
-          autoGain: true,
+          // El cancelador de eco y la ganancia automática se comen la primera
+          // palabra justo después de que suena «Dime».
+          echoCancel: false,
+          noiseSuppress: false,
+          autoGain: false,
           audioInterruption: AudioInterruptionMode.none,
         ),
       );
-      _streamOpen = true;
-      if (_phase == _VoicePhase.idle) _phase = _VoicePhase.wake;
       _mic = stream.listen(
         _onPcm,
-        onError: (_) {
-          if (!mounted) return;
-          unawaited(_recoverMic());
-        },
-        onDone: () {
-          if (!mounted) return;
-          unawaited(_recoverMic());
-        },
+        onError: (_) => unawaited(_stopListening()),
+        onDone: () => unawaited(_stopListening()),
       );
+      return true;
     } catch (_) {
-      _streamOpen = false;
-      _phase = _VoicePhase.idle;
-      if (!_reportedUnavailable) {
-        _reportedUnavailable = true;
-        _tellOnce(VoiceLines.micUnavailable(_english));
-      }
+      return false;
     }
+  }
+
+  Future<void> _closeMic() async {
+    final mic = _mic;
+    _mic = null;
+    await mic?.cancel();
+    try {
+      if (await _recorder.isRecording()) await _recorder.stop();
+    } catch (_) {}
   }
 
   void _onPcm(Uint8List chunk) {
-    if (!_streamOpen) return;
-    final uttered = _ear.add(chunk);
-    if (uttered == null) return;
-    if (_phase != _VoicePhase.wake &&
-        _phase != _VoicePhase.command &&
-        _phase != _VoicePhase.confirm) {
-      return;
+    if (_holdMic || _phase != _VoicePhase.listening || !_ear.listening) return;
+    final pcm = _ear.add(chunk);
+    if (pcm != null) {
+      unawaited(_takeDone(pcm));
+    } else if (!_ear.listening) {
+      unawaited(_takeDone(null, timedOut: true));
     }
-    if (_transcribing) {
-      _queued = uttered;
-      return;
-    }
-    unawaited(_onUtterance(uttered));
   }
 
-  Future<void> _onUtterance(Uint8List pcm) async {
-    if (_transcribing || !mounted) return;
+  /// Segundo toque: cierra la toma con lo que alcanzó a oír.
+  Future<void> _stopListening() async {
+    if (_phase != _VoicePhase.listening) return;
+    await _takeDone(_ear.finish());
+  }
+
+  Future<void> _takeDone(Uint8List? pcm, {bool timedOut = false}) async {
+    if (_phase != _VoicePhase.listening) return;
     final turn = _turn;
-    _transcribing = true;
-    try {
-      final text = await ref.read(aiCoachServiceProvider).transcribeUtterance(
-            audioBytes: pcm16ToWav(pcm),
-            profile: ref.read(profileProvider).valueOrNull,
-          );
-      final words = text?.trim() ?? '';
-      if (!mounted || turn != _turn || words.isEmpty || !_allowed) return;
-      setState(() => _heard = words);
-      if (_phase == _VoicePhase.command) {
-        await _handleSpoken(words);
-        return;
-      }
-      if (_phase == _VoicePhase.confirm) {
-        await _finishCommand(words);
-        return;
-      }
-      if (_phase == _VoicePhase.wake && VoiceWakePhrase.strip(words) != null) {
-        await _fireWake(words);
-      }
-    } catch (_) {
-    } finally {
-      _transcribing = false;
-      final next = _queued;
-      _queued = null;
-      if (next != null && mounted) unawaited(_onUtterance(next));
-    }
-  }
+    _noSpeech?.cancel();
+    _ear.cancel();
+    _setPhase(_VoicePhase.busy);
+    await _closeMic();
+    if (!mounted || turn != _turn) return;
 
-  Future<void> _fireWake(String words) async {
-    if (!mounted || _phase != _VoicePhase.wake) return;
-    final remainder = VoiceWakePhrase.strip(words);
-    if (remainder == null) return;
-
-    _phase = _VoicePhase.busy;
-    _ear.ignoreFor(const Duration(seconds: 2));
-    await HapticFeedback.mediumImpact();
-    if (!mounted) return;
-    setState(() {
-      _visible = true;
-      _title = VoiceLines.ack(_english);
-      _heard = '';
-      _yesNo = false;
-    });
-    await _playAck();
-    if (!mounted || !_allowed) return;
-    if (remainder.isNotEmpty) {
-      await _handleSpoken(remainder);
+    if (pcm == null) {
+      _pending = null;
+      if (timedOut) {
+        await _finishTurn(VoiceLines.notHeard(_english), quiet: true);
+      } else {
+        _cancelTurn();
+      }
       return;
     }
-    _listenForCommand();
-  }
 
-  Future<void> _recoverMic() async {
-    if (_recovering) return;
-    _recovering = true;
-    final keepTake = _phase == _VoicePhase.command || _phase == _VoicePhase.confirm;
+    String words;
     try {
-      await _closeMic();
-      if (!mounted || !_allowed) return;
-      await _arm();
-      if (keepTake) await _listenForCommand();
-    } finally {
-      _recovering = false;
+      words = (await ref.read(aiCoachServiceProvider).transcribeUtterance(
+                audioBytes: pcm16ToWav(pcm),
+                profile: ref.read(profileProvider).valueOrNull,
+              ))
+              ?.trim() ??
+          '';
+    } catch (_) {
+      words = '';
     }
-  }
-
-  Future<void> _ensureMicLive() async {
-    if (!mounted || !_allowed) return;
-    final paused = _streamOpen && await _recorder.isPaused();
-    if (paused) {
-      try {
-        await _recorder.resume();
+    if (!mounted || turn != _turn) return;
+    final command = VoiceWakePhrase.strip(words) ?? words;
+    if (command.trim().isEmpty) {
+      await _finishTurn(VoiceLines.didNotCatch(_english));
+      return;
+    }
+    setState(() => _heard = words);
+    await _guard(turn, () async {
+      if (_pending != null) {
+        final understood = await _understand(command, confirming: true);
+        if (!mounted || turn != _turn) return;
+        await _apply(understood.intent);
         return;
-      } catch (_) {}
-    }
-    final recording = _streamOpen && await _recorder.isRecording();
-    if (recording) return;
-    await _closeMic();
-    await _arm();
+      }
+      await _handleSpoken(command);
+    });
   }
 
-  Future<void> _listenForCommand() async {
-    if (!mounted || !_allowed) return;
-    await _ensureMicLive();
-    if (!mounted || !_allowed) return;
-    _phase = _pending != null ? _VoicePhase.confirm : _VoicePhase.command;
-    _ear.beginTake();
+  /// Si una acción falla, el botón no se queda girando.
+  Future<void> _guard(int turn, Future<void> Function() body) async {
+    try {
+      await body();
+    } catch (_) {
+      if (!mounted || turn != _turn) return;
+      await _finishTurn(VoiceLines.failed(_english));
+    }
+  }
+
+  /// Corta lo que esté pasando: toma, lectura en voz alta o tarjeta.
+  void _cancelTurn() {
+    _turn++;
+    _pending = null;
+    _holdMic = false;
+    _noSpeech?.cancel();
+    _ear.cancel();
+    unawaited(_closeMic());
+    unawaited(_tts.stop());
+    unawaited(_player.stop());
+    if (!mounted) {
+      _phase = _VoicePhase.idle;
+      _visible = false;
+      return;
+    }
+    setState(() {
+      _phase = _VoicePhase.idle;
+      _visible = false;
+      _yesNo = false;
+      _heard = '';
+    });
+  }
+
+  void _endTurn() {
+    _pending = null;
+    _setPhase(_VoicePhase.idle);
   }
 
   bool _onActiveWorkout() {
@@ -353,13 +396,60 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
       await _finishTurn(VoiceLines.didNotCatch(_english));
       return;
     }
-    final intent = parseVoiceCommand(text, confirming: false);
+    final turn = _turn;
+    final understood = await _understand(text, confirming: false);
+    if (!mounted || turn != _turn) return;
+    await _dispatch(text, understood);
+  }
+
+  Future<VoiceUnderstanding> _understand(
+    String words, {
+    required bool confirming,
+  }) async {
+    try {
+      final read = await ref.read(aiCoachServiceProvider).interpretVoiceUtterance(
+            utterance: words,
+            profile: ref.read(profileProvider).valueOrNull,
+            inWorkout: _onActiveWorkout() ||
+                ref.read(activeWorkoutProvider).valueOrNull != null,
+            confirming: confirming,
+            languageCode: ref.read(appLocaleProvider).languageCode,
+          );
+      if (read != null) return read.tunedToSpeech(words);
+    } catch (_) {}
+    final local = VoiceUnderstanding.local(words, confirming: confirming);
+    final inWorkout = _onActiveWorkout() ||
+        ref.read(activeWorkoutProvider).valueOrNull != null;
+    if (local.askCoach &&
+        inWorkout &&
+        !voiceAsksForNewRoutine(words) &&
+        _namesOneExercise(words)) {
+      final query = voiceExerciseQuery(words);
+      if (query.isNotEmpty) {
+        return VoiceUnderstanding(VoiceAddExercise(query)).tunedToSpeech(words);
+      }
+    }
+    return local.tunedToSpeech(words);
+  }
+
+  Future<void> _dispatch(String text, VoiceUnderstanding read) async {
+    final intent = read.intent;
     if (intent is VoiceAddSets || intent is VoiceRemoveLastSet) {
       final count = intent is VoiceAddSets ? intent.count : (intent as VoiceRemoveLastSet).count;
       final say = await VoiceActionRunner(ref).adjustSets(
         english: _english,
         add: intent is VoiceAddSets,
         count: count,
+        setType: intent is VoiceAddSets ? intent.setType : 'normal',
+      );
+      await _finishTurn(say);
+      return;
+    }
+    if (intent is VoiceLogSets) {
+      final say = await VoiceActionRunner(ref).logSpokenSets(
+        english: _english,
+        setType: intent.setType,
+        entries: intent.entries,
       );
       await _finishTurn(say);
       return;
@@ -382,24 +472,23 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
       await _finishTurn(say);
       return;
     }
-    final workout = await _liveWorkout();
-    final wantsExercise = voiceWantsExerciseAdded(text);
-    final asksRoutine = voiceAsksForNewRoutine(text);
-    if (wantsExercise && !asksRoutine) {
+    if (intent is VoiceAddExercise) {
+      final workout = await _liveWorkout();
       if (workout == null) {
         await _finishTurn(VoiceLines.noWorkout(_english));
         return;
       }
-      await _addSpokenExercise(text, workout);
+      await _addSpokenExercise(intent.query, workout);
       return;
     }
-    if (workout != null && !asksRoutine && _namesOneExercise(text)) {
-      await _addSpokenExercise(text, workout);
-      return;
-    }
-    final routineRequest = AiCoachService.voiceShouldBuildRoutine(text);
-    if (routineRequest && (workout == null || asksRoutine)) {
+    if (read.createRoutine) {
       await _offerRoutine(text);
+      return;
+    }
+    if (intent is VoiceAskDay ||
+        intent is VoiceAskWorkout ||
+        intent is VoiceAskRecord) {
+      await _apply(intent);
       return;
     }
     if (voiceCommandIsAction(intent)) {
@@ -462,8 +551,6 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
 
   Future<void> _offerRoutine(String text) async {
     final turn = _turn;
-    _phase = _VoicePhase.busy;
-    _ear.cancelTake();
     if (!mounted) return;
     final thinking = VoiceLines.thinking(_english);
     setState(() {
@@ -532,11 +619,12 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
 
   Future<void> _showRoutine(Routine routine) async {
     if (!mounted) return;
+    final turn = _turn;
     setState(() => _visible = false);
-    _phase = _VoicePhase.wake;
     ref.read(pendingVoiceRoutineProvider.notifier).state = routine;
     ref.read(routerProvider).push('/routines/new?voice=1', extra: routine);
     await _speak(VoiceLines.routineReady(_english, routine.name));
+    if (turn == _turn) _endTurn();
   }
 
   Future<List<Exercise>> _catalogForRoutine(
@@ -593,8 +681,6 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
 
   Future<void> _answerWithCoach(String words) async {
     final turn = _turn;
-    _phase = _VoicePhase.busy;
-    _ear.cancelTake();
     if (!mounted) return;
     final thinking = VoiceLines.thinking(_english);
     setState(() {
@@ -654,7 +740,7 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
     });
     await _speak(spoken);
     if (!mounted || turn != _turn) return;
-    _phase = _VoicePhase.wake;
+    _endTurn();
   }
 
   Future<Routine?> _routineFromCoachText(String answer, String request) async {
@@ -727,42 +813,15 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
         .trim();
   }
 
-  void _dismissCard() {
-    _turn++;
-    _pending = null;
-    _queued = null;
-    _ear.cancelTake();
-    _phase = _VoicePhase.wake;
-    unawaited(_tts.stop());
-    unawaited(_player.stop());
-    unawaited(_ensureMicLive());
-    if (!mounted) return;
-    setState(() {
-      _visible = false;
-      _yesNo = false;
-      _heard = '';
-    });
-  }
-
-  Future<void> _finishCommand(String words) async {
-    _phase = _VoicePhase.busy;
-    final wake = VoiceWakePhrase.strip(words);
-    if (wake != null && wake.isEmpty) {
-      _phase = _VoicePhase.wake;
-      await _fireWake(words);
-      return;
-    }
-    final command = wake ?? words;
-    await _apply(parseVoiceCommand(command, confirming: _pending != null));
-  }
-
   Future<void> _apply(VoiceIntent intent) async {
     final english = _english;
+    final turn = _turn;
     if (_pending != null) {
       if (intent is VoiceConfirmYes) {
         final pending = _pending!;
         _pending = null;
         final say = await VoiceActionRunner(ref).confirm(pending, english: english);
+        if (!mounted || turn != _turn) return;
         await _finishTurn(say);
         return;
       }
@@ -773,43 +832,49 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
       }
       setState(() => _title = VoiceLines.sayYesOrNo(english));
       await _speak(VoiceLines.sayYesOrNo(english));
-      _listenForCommand();
+      if (!mounted || turn != _turn || !_allowed) return;
+      await _listen(turn);
       return;
     }
 
     final proposal = await VoiceActionRunner(ref).propose(intent, english: english);
+    if (!mounted || turn != _turn) return;
     _pending = proposal.pending;
-    if (!mounted) return;
     setState(() {
       _visible = true;
       _title = proposal.say;
       _yesNo = proposal.pending != null;
     });
     await _speak(proposal.say);
-    if (!mounted || !_allowed) return;
+    if (!mounted || turn != _turn || !_allowed) return;
     if (proposal.pending != null) {
-      _listenForCommand();
+      await _listen(turn);
       return;
     }
     await _finishTurn(proposal.say, alreadySpoken: true);
   }
 
-  Future<void> _finishTurn(String say, {bool alreadySpoken = false}) async {
+  Future<void> _finishTurn(
+    String say, {
+    bool alreadySpoken = false,
+    bool quiet = false,
+  }) async {
+    final turn = _turn;
     _pending = null;
     if (!mounted) return;
     setState(() {
       _visible = true;
       _title = say;
       _yesNo = false;
-      _heard = '';
     });
-    if (!alreadySpoken) await _speak(say);
-    if (!mounted) return;
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
+    if (!alreadySpoken && !quiet) await _speak(say);
+    if (!mounted || turn != _turn) return;
+    _endTurn();
+    await Future<void>.delayed(
+      Duration(milliseconds: quiet ? 1600 : 900),
+    );
+    if (!mounted || turn != _turn) return;
     setState(() => _visible = false);
-    _phase = _VoicePhase.wake;
-    if (!_streamOpen) await _arm();
   }
 
   Future<void> _preparePlayer() async {
@@ -830,31 +895,29 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
   }
 
   Future<void> _playAck() async {
-    _ear.ignoreFor(const Duration(seconds: 2));
+    final turn = _turn;
     try {
       await _playerReady;
       await _player.stop();
+      final done = _player.onPlayerComplete.first;
       await _player.play(
         AssetSource(_english ? 'sounds/voice_tell_me.mp3' : 'sounds/voice_dime.mp3'),
       );
-      await _player.onPlayerComplete.first.timeout(const Duration(seconds: 3));
+      await done.timeout(const Duration(seconds: 3));
     } catch (_) {
-      await _speak(VoiceLines.ack(_english));
+      if (turn == _turn) await _speak(VoiceLines.ack(_english));
     }
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
   }
 
   Future<void> _speak(String text) async {
     final spoken = text.trim();
     if (spoken.isEmpty) return;
-    final seconds = (spoken.length / 12).ceil().clamp(4, 90);
-    _ear.ignoreFor(Duration(seconds: seconds));
     try {
       await _preferMaleVoice();
       await _tts.stop();
       await _tts.speak(spoken);
     } catch (_) {}
-    _ear.releaseIgnore();
     await Future<void>.delayed(const Duration(milliseconds: 300));
   }
 
@@ -931,42 +994,65 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _onYes() => unawaited(_apply(const VoiceConfirmYes()));
+  void _onYes() => unawaited(_answerFromCard(const VoiceConfirmYes()));
 
-  void _onNo() => unawaited(_apply(const VoiceConfirmNo()));
+  void _onNo() => unawaited(_answerFromCard(const VoiceConfirmNo()));
+
+  Future<void> _answerFromCard(VoiceIntent answer) async {
+    if (_pending == null) return;
+    _noSpeech?.cancel();
+    _ear.cancel();
+    _setPhase(_VoicePhase.busy);
+    await _closeMic();
+    if (!mounted) return;
+    await _guard(_turn, () => _apply(answer));
+  }
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(voiceAssistantEnabledProvider);
+    final voiceOn = ref.watch(voiceAssistantEnabledProvider).valueOrNull ?? false;
+    final canUse =
+        ref.watch(profileProvider).valueOrNull?.canUseVoiceAssistant ?? false;
     ref.listen(profileProvider, (previous, next) {
-      final allowed = next.valueOrNull?.canUseVoiceAssistant ?? false;
-      if (!allowed) {
-        unawaited(_stop(hide: true));
-      } else if (_phase == _VoicePhase.idle) {
-        unawaited(_arm());
-      }
+      if (!next.hasValue) return;
+      if (!(next.valueOrNull?.canUseVoiceAssistant ?? false)) _cancelTurn();
     });
     ref.listen(voiceAssistantEnabledProvider, (previous, next) {
-      if (!next.hasValue) return;
-      if (next.requireValue) {
-        if (_phase == _VoicePhase.idle) unawaited(_arm());
-      } else {
-        unawaited(_stop(hide: true));
-      }
-    });
-    ref.listen(appLocaleProvider, (previous, next) {
-      if (_phase == _VoicePhase.idle) unawaited(_arm());
+      if (next.hasValue && !next.requireValue) _cancelTurn();
     });
 
-    if (!_visible) return const SizedBox.shrink();
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final showButton = voiceOn &&
+        canUse &&
+        _resumed &&
+        VoiceMicGate.holdCount.value == 0 &&
+        (!typing || _phase != _VoicePhase.idle);
+    if (!_visible && !showButton) return const SizedBox.shrink();
 
     return Stack(
       fit: StackFit.expand,
       children: [
+        if (_visible) ..._card(context),
+        if (showButton)
+          VoiceFloatingButton(
+            label: context.l10n.voiceAssistant,
+            mode: switch (_phase) {
+              _VoicePhase.idle => VoiceButtonMode.idle,
+              _VoicePhase.listening => VoiceButtonMode.listening,
+              _VoicePhase.busy => VoiceButtonMode.working,
+            },
+            onTap: _onButtonTap,
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _card(BuildContext context) {
+    return [
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: _dismissCard,
+            onTap: _cancelTurn,
           ),
         ),
         Positioned(
@@ -1027,7 +1113,6 @@ class _VoiceAssistantHostState extends ConsumerState<VoiceAssistantHost>
             ),
           ),
         ),
-      ],
-    );
+    ];
   }
 }

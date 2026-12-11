@@ -1070,6 +1070,7 @@ No inventes ids. Responde únicamente JSON:
     OpenAiTask task = OpenAiTask.coachChat,
     int? maxTokens,
     Duration? proxyTimeout,
+    bool? jsonMode,
   }) async {
     final credentials = await _resolveCredentials(profile);
     final aiProvider = credentials.provider;
@@ -1087,6 +1088,7 @@ No inventes ids. Responde únicamente JSON:
           task: task,
           maxTokens: maxTokens ?? 2400,
           proxyTimeout: proxyTimeout ?? const Duration(seconds: 35),
+          jsonMode: jsonMode,
         );
       case AiProvider.gemini:
         return _callGemini(
@@ -1153,7 +1155,9 @@ No inventes ids. Responde únicamente JSON:
     OpenAiTask task = OpenAiTask.coachChat,
     int maxTokens = 2400,
     Duration proxyTimeout = const Duration(seconds: 35),
+    bool? jsonMode,
   }) async {
+    final structured = jsonMode ?? task.jsonMode;
     final messages = [
       {'role': 'system', 'content': system},
       ..._providerChatMessages(history, user, assistantRole: 'assistant'),
@@ -1173,7 +1177,7 @@ No inventes ids. Responde únicamente JSON:
                 'messages': messages,
                 'temperature': temperature,
                 'max_tokens': maxTokens,
-                'json_mode': task.jsonMode,
+                'json_mode': structured,
               },
             )
             .timeout(proxyTimeout);
@@ -1196,7 +1200,7 @@ No inventes ids. Responde únicamente JSON:
       'messages': messages,
       'max_tokens': maxTokens,
       'temperature': temperature,
-      if (task.jsonMode) 'response_format': {'type': 'json_object'},
+      if (structured) 'response_format': {'type': 'json_object'},
     };
 
     final response = await http.post(
@@ -1804,16 +1808,83 @@ JSON:
     required UserProfile? profile,
   }) {
     final lang = _resolveLanguageCode(profile: profile);
+    // Lista de vocabulario, no una frase de ejemplo. Whisper trata el prompt
+    // como texto ya dicho y se come el inicio si se parece a «hice un dropset».
     final prompt = lang == 'en'
-        ? 'Hey Forgen. A short fitness command.'
-        : 'Hey Forgen. Una orden corta de entrenamiento.';
+        ? 'drop set, dropset, dropsets, warm-up, to failure, RIR, pounds, kilos, reps, breakfast, lunch, dinner.'
+        : 'dropset, dropsets, droset, calentamiento, aproximacion, al fallo, rir, libras, kilos, reps, desayuno, almuerzo, cena.';
     return _transcribeWithPrompt(
       audioBytes: audioBytes,
       mimeType: 'audio/wav',
       fileExtension: 'wav',
       profile: profile,
       prompt: prompt,
+      lockLanguage: false,
     );
+  }
+
+  /// gpt-4o decide la acción. El parser local solo entra si esta llamada falla.
+  Future<VoiceUnderstanding?> interpretVoiceUtterance({
+    required String utterance,
+    required UserProfile? profile,
+    required bool inWorkout,
+    required bool confirming,
+    String? languageCode,
+  }) async {
+    final spoken = utterance.trim();
+    if (spoken.isEmpty) return null;
+    final lang = _resolveLanguageCode(languageCode: languageCode, profile: profile);
+    final workoutLine = inWorkout
+        ? 'Hay un entrenamiento abierto. Agregar un ejercicio es add_exercise, no create_routine.'
+        : 'No hay un entrenamiento abierto. No uses log_set, log_sets, add_sets, remove_sets ni set_rest.';
+    final confirmLine = confirming
+        ? 'Hay una acción esperando sí o no. Usa confirm_yes o confirm_no.'
+        : 'No uses confirm_yes ni confirm_no.';
+    final system = '''
+Eres el intérprete del asistente de voz de FORGEN. ${languageInstruction(lang)}
+Responde ÚNICAMENTE con JSON.
+$workoutLine
+$confirmLine
+intent:
+- add_exercise: sumar un ejercicio al entrenamiento. query es el ejercicio, músculo o equipo, sin el verbo.
+- add_sets: más series del ejercicio actual, sin peso ni reps dichas. count de 1 a 8. set_type es normal, warmup, dropset o failure.
+- log_sets: anotó una o varias series, con reps y peso. sets lleva cada serie en el orden en que la dijo. set_type sale de las palabras de la frase y NUNCA es normal si esas palabras están:
+  warmup: aproximación, aproximaciones, serie de aproximación, calentamiento, calentamientos, series de calentamiento, warm up, warm-up, series de entrada, series preparatorias, para calentar.
+  dropset: drop set, dropsets, drops, serie descendente, descendentes, bajada, bajadas, bajar el peso. Si lo dice una sola vez al inicio, TODAS las series de esa frase son dropset.
+  failure: al fallo, hasta el fallo, al fallo muscular, failure, sin reserva.
+  normal: varias series dichas de una vez, aunque el peso baje y aunque diga primero y luego. Si la persona dijo RIR, «en reserva» o «me quedaron N», el tipo es normal. Si no lo dijo, no inventes rir. «dropset», «droset», «troset» o «drop set» en el texto es set_type dropset.
+  Aunque sea una sola serie, si nombró el tipo usa log_sets y no log_set. Cada serie puede traer rir (0 a 10) si dijo RIR, «en reserva», «me quedaron N» o «reps en reserva». El rir va solo en series normales. Si no lo dijo, omite rir.
+- remove_sets: quitar series. count de 1 a 8.
+- log_set: una sola serie normal, con un solo peso y unas reps. weight, reps, unit (kg, lb o null) y rir si lo dijo.
+- log_food: comió algo o pide anotarlo. query es la comida, sin el verbo y sin el nombre de la comida del día. meal es breakfast, lunch, dinner, snack, o null si no dijo cuál. «Comí pollo» no dice la comida del día: meal null. «En la cena una hamburguesa» es dinner. «Cómo voy de comida» es ask_day, no log_food.
+- set_rest: cambiar el descanso. seconds entre 10 y 600.
+- ask_day: cómo va el día, la comida, las calorías o la proteína.
+- ask_workout: cómo va el entrenamiento abierto.
+- ask_record: su récord. query es el ejercicio.
+- create_routine: armar una rutina nueva, no un ejercicio suelto.
+- answer: una pregunta u otra información que no es una acción de la lista.
+- unknown: no se entiende.
+Si dice varios pares de reps y peso, van todos en sets y no los juntes en un solo log_set.
+«Agrega series de calentamiento, 10 con 60 y 8 con 80» es log_sets con set_type warmup.
+«Hice dropsets, 8 con 150, 6 con 100 y 7 con 80» es log_sets con set_type dropset, aunque suene a series normales.
+«Hice dropsets, la primera con 75 libras 12 reps, la segunda con 55 libras 10 reps» es log_sets set_type dropset, unit lb. El tipo vale aunque vaya al inicio y aunque diga la primera y la segunda.
+«Hice un dropset, primero 150 libras con 8 reps, luego con 100 libras y 6 reps» es log_sets set_type dropset, unit lb, en ese orden. No es log_set ni set_type normal.
+«Primero 150 libras con 8 y RIR 2, luego 140 libras con 8 y RIR 2» es log_sets set_type normal, con rir en cada serie. No es dropset.
+«Anota 80 kilos por 8 con rir 2» es log_set con rir 2.
+{"intent":"log_food","query":"200 gramos de pollo con arroz","meal":"dinner"}
+No inventes peso, repeticiones ni segundos si no los dijo.
+{"intent":"log_sets","set_type":"dropset","sets":[{"reps":8,"weight":150,"unit":null},{"reps":6,"weight":100,"unit":null},{"reps":7,"weight":80,"unit":null}]}
+''';
+    final raw = await _complete(
+      profile: profile,
+      systemPrompt: system,
+      userPrompt: spoken,
+      task: OpenAiTask.coachChat,
+      temperature: 0.1,
+      maxTokens: 600,
+      jsonMode: true,
+    );
+    return VoiceUnderstanding.fromModel(_extractJsonMap(raw));
   }
 
   Future<String?> _transcribeWithPrompt({
@@ -1822,9 +1893,10 @@ JSON:
     required String fileExtension,
     required UserProfile? profile,
     required String prompt,
+    bool lockLanguage = true,
   }) async {
     if (audioBytes.isEmpty) return null;
-    final lang = _resolveLanguageCode(profile: profile);
+    final lang = lockLanguage ? _resolveLanguageCode(profile: profile) : '';
     final provider = _profileService.resolveAiProvider(profile);
     try {
       switch (provider) {
@@ -1884,7 +1956,11 @@ JSON:
     required String language,
     required String prompt,
   }) async {
-    final normalizedLang = language == 'en' ? 'en' : 'es';
+    final normalizedLang = language == 'en'
+        ? 'en'
+        : language == 'es'
+            ? 'es'
+            : '';
     final isByok = await _usesUserOwnedOpenAiKey();
     if (!isByok &&
         !_proxyUnavailableInSession &&
@@ -1897,7 +1973,7 @@ JSON:
                 'kind': 'transcribe',
                 'audio_base64': base64Encode(audioBytes),
                 'extension': fileExtension,
-                'language': normalizedLang,
+                if (normalizedLang.isNotEmpty) 'language': normalizedLang,
                 'prompt': prompt,
               },
             )
@@ -1922,7 +1998,9 @@ JSON:
         );
         request.headers['Authorization'] = 'Bearer $apiKey';
         request.fields['model'] = model;
-        request.fields['language'] = normalizedLang;
+        if (normalizedLang.isNotEmpty) {
+          request.fields['language'] = normalizedLang;
+        }
         request.fields['prompt'] = prompt;
         request.files.add(
           http.MultipartFile.fromBytes(

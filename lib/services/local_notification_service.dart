@@ -27,6 +27,10 @@ const _restBellSound = RawResourceAndroidNotificationSound('rest_timer_bell');
 const _notificationIcon = 'ic_stat_forgen';
 const _restAlarmChannel = MethodChannel('forgen/rest_alarm');
 
+/// Mismo identificador que [RestAlarmScheduler.REST_TAG] en Android.
+const _restNotificationTag = 'forgen_rest';
+const _restTrayId = 20000;
+
 const _androidSocialDetails = AndroidNotificationDetails(
   socialChannelId,
   socialChannelName,
@@ -168,6 +172,7 @@ class LocalNotificationService {
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.alarm,
         icon: _notificationIcon,
+        tag: _restNotificationTag,
         playSound: playSound,
         enableVibration: enableVibration,
         sound: playSound ? _restBellSound : null,
@@ -225,15 +230,35 @@ class LocalNotificationService {
     final mode = audible
         ? (alertMode ?? await RestPreferences.getRestTimerAlertMode())
         : null;
+    if (Platform.isAndroid) {
+      final channelMode = alertMode ?? await RestPreferences.getRestTimerAlertMode();
+      final playSound = channelMode == RestTimerAlertMode.sound ||
+          channelMode == RestTimerAlertMode.both;
+      final vibrate = channelMode == RestTimerAlertMode.vibration ||
+          channelMode == RestTimerAlertMode.both;
+      try {
+        await _restAlarmChannel.invokeMethod<void>('finish', {
+          'title': title,
+          'playSound': playSound,
+          'vibrate': vibrate,
+          'silent': !audible,
+        });
+        await _rememberRestSession(id);
+        return;
+      } catch (error, stack) {
+        debugPrint('Aviso nativo de descanso falló: $error\n$stack');
+      }
+    }
+    // Primero se quita el aviso activo. El de fin entra en ese mismo lugar.
+    await _cancelNativeRestAlarm(id, keepVisible: false);
     await _plugin.show(
-      _restNotificationId(id),
+      _restTrayId,
       title,
       body,
       mode == null
           ? await _silentRestDetails()
           : await _restDetails(mode),
     );
-    await _cancelNativeRestAlarm(id, keepVisible: true);
     await _rememberRestSession(id);
   }
 
@@ -256,7 +281,7 @@ class LocalNotificationService {
 
     final mode = alertMode ?? await RestPreferences.getRestTimerAlertMode();
     final details = await _restDetails(mode);
-    final notificationId = _restNotificationId(id);
+    const notificationId = _restTrayId;
 
     if (Platform.isAndroid) {
       final playSound =
@@ -264,6 +289,7 @@ class LocalNotificationService {
       final vibrate =
           mode == RestTimerAlertMode.vibration || mode == RestTimerAlertMode.both;
       try {
+        await _plugin.cancel(notificationId, tag: _restNotificationTag);
         await _plugin.cancel(notificationId);
         await _restAlarmChannel.invokeMethod<void>('schedule', {
           'id': notificationId,
@@ -318,7 +344,8 @@ class LocalNotificationService {
     await _cancelNativeRestAlarm(id, keepVisible: false);
     if (!_initialized) await initialize();
     if (!_initialized) return;
-    await _plugin.cancel(_restNotificationId(id));
+    await _plugin.cancel(_restTrayId, tag: _restNotificationTag);
+    await _plugin.cancel(_restTrayId);
     await _forgetRestSession(id);
   }
 
@@ -365,6 +392,7 @@ class LocalNotificationService {
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.alarm,
         icon: _notificationIcon,
+        tag: _restNotificationTag,
         playSound: false,
         enableVibration: false,
       ),
@@ -376,9 +404,9 @@ class LocalNotificationService {
     );
   }
 
-  int _restNotificationId(int sessionId) => 20000 + sessionId;
+  int _restNotificationId(int sessionId) => _restTrayId;
 
-  int _restCountdownId(int sessionId) => 30000 + sessionId;
+  int _restCountdownId(int sessionId) => _restTrayId;
 
   Future<void> showRemoteMessage(RemoteMessage message) async {
     final payload = _parseRemoteMessage(message);

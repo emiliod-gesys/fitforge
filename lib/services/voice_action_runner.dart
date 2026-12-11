@@ -1,14 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/utils/exercise_load.dart';
+import '../core/utils/pantry_meal_budget.dart';
 import '../core/utils/exercise_logging_resolver.dart';
 import '../core/utils/exercise_text_search.dart';
 import '../core/utils/unit_converter.dart';
 import '../core/voice/voice_command.dart';
 import '../core/voice/voice_exercise_match.dart';
 import '../core/voice/voice_lines.dart';
+import '../core/voice/voice_set_plan.dart';
 import 'rest_preferences.dart';
 import '../models/exercise.dart';
+import '../models/food_entry.dart';
 import '../models/exercise_logging.dart';
 import '../models/profile.dart';
 import '../models/workout.dart';
@@ -72,18 +75,36 @@ class VoiceActionRunner {
         return VoiceProposal(await _record(english, query));
       case VoiceAddExercise(:final query):
         return _proposeAdd(english, query);
-      case VoiceAddSets(:final count):
+      case VoiceAddSets(:final count, :final setType):
         return VoiceProposal(
-          await adjustSets(english: english, add: true, count: count),
+          await adjustSets(
+            english: english,
+            add: true,
+            count: count,
+            setType: setType,
+          ),
         );
-      case VoiceLogSet(:final weight, :final reps, :final unit):
+      case VoiceLogSets(:final setType, :final entries):
+        return VoiceProposal(
+          await logSpokenSets(
+            english: english,
+            setType: setType,
+            entries: entries,
+          ),
+        );
+      case VoiceLogSet(:final weight, :final reps, :final unit, :final rir):
         return VoiceProposal(
           await logFocusedSet(
             english: english,
             weight: weight,
             reps: reps,
             unit: unit,
+            rir: rir,
           ),
+        );
+      case VoiceLogFood(:final query, :final meal):
+        return VoiceProposal(
+          await logFood(english: english, query: query, meal: meal),
         );
       case VoiceSetRest(:final seconds):
         return VoiceProposal(await setRest(english: english, seconds: seconds));
@@ -151,6 +172,7 @@ class VoiceActionRunner {
     required bool english,
     required bool add,
     required int count,
+    String setType = 'normal',
   }) async {
     final workout = await _activeWorkout();
     if (workout == null) return VoiceLines.noWorkout(english);
@@ -167,7 +189,18 @@ class VoiceActionRunner {
     if (exercise == null) return VoiceLines.needOpenExercise(english);
 
     final amount = count.clamp(1, 8);
+    final type = WorkoutSetType.fromJson(setType);
     try {
+      if (add && type != WorkoutSetType.normal) {
+        await _insertBlankSets(workout, exercise, type, amount);
+        _ref.invalidate(activeWorkoutProvider);
+        return VoiceLines.addedTypedSets(
+          english,
+          amount,
+          type.code,
+          exercise.exerciseName,
+        );
+      }
       if (add) {
         await _insertSets(workout, exercise, amount);
         _ref.invalidate(activeWorkoutProvider);
@@ -252,6 +285,39 @@ class VoiceActionRunner {
     }
   }
 
+  Future<void> _insertBlankSets(
+    Workout workout,
+    WorkoutExercise exercise,
+    WorkoutSetType type,
+    int count,
+  ) async {
+    final service = _ref.read(workoutServiceProvider);
+    final sorted = [...exercise.sets]
+      ..sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    if (type == WorkoutSetType.warmup) {
+      final placed = VoiceSetPlan.addBlankWarmups(existing: sorted, count: count);
+      for (final set in placed.saves) {
+        await service.logSet(exercise.id, set, workoutId: workout.id);
+      }
+      return;
+    }
+    var number = sorted.isEmpty ? 1 : sorted.last.setNumber + 1;
+    for (var i = 0; i < count; i++) {
+      await service.logSet(
+        exercise.id,
+        WorkoutSet(
+          id: '',
+          setNumber: number,
+          reps: 0,
+          completed: false,
+          setType: type,
+        ),
+        workoutId: workout.id,
+      );
+      number++;
+    }
+  }
+
   Future<VoiceProposal> _proposeAdd(bool english, String query) async {
     final workout = await _activeWorkout();
     if (workout == null) return VoiceProposal(VoiceLines.noWorkout(english));
@@ -296,6 +362,7 @@ class VoiceActionRunner {
     required double weight,
     required int reps,
     required String? unit,
+    int? rir,
   }) async {
     final workout = await _activeWorkout();
     if (workout == null) return VoiceLines.noWorkout(english);
@@ -327,6 +394,7 @@ class VoiceActionRunner {
           (exercise.sets.isEmpty ? 1 : exercise.sets.last.setNumber + 1),
       weight: kg,
       reps: reps,
+      rir: rir ?? existing?.rir,
       completed: true,
       loggingType: existing?.loggingType ?? ExerciseLoggingType.strength,
     );
@@ -344,9 +412,124 @@ class VoiceActionRunner {
         weight: label,
         reps: reps,
         exercise: exercise.exerciseName,
+        rir: set.rir,
       );
     } catch (_) {
       return VoiceLines.couldNotLog(english);
+    }
+  }
+
+  Future<String> logSpokenSets({
+    required bool english,
+    required String setType,
+    required List<VoiceLoggedEntry> entries,
+  }) async {
+    final workout = await _activeWorkout();
+    if (workout == null) return VoiceLines.noWorkout(english);
+    final focusId = _ref.read(activeWorkoutFocusProvider);
+    WorkoutExercise? exercise;
+    if (focusId != null) {
+      for (final item in workout.exercises) {
+        if (item.id == focusId) {
+          exercise = item;
+          break;
+        }
+      }
+    }
+    if (exercise == null) return VoiceLines.needOpenExercise(english);
+
+    final profileUnit = _ref.read(profileProvider).valueOrNull?.unitSystem ?? 'kg';
+    final type = WorkoutSetType.fromJson(setType);
+    final spoken = [
+      for (final entry in entries)
+        VoicePlannedLoad(
+          weightKg: entry.weight == null
+              ? null
+              : UnitConverter.displayToKg(entry.weight!, entry.unit ?? profileUnit),
+          reps: entry.reps,
+          rir: type == WorkoutSetType.normal ? entry.rir : null,
+        ),
+    ];
+    final planned = VoiceSetPlan.apply(
+      existing: exercise.sets,
+      type: type,
+      spoken: spoken,
+    );
+    if (planned.logged.isEmpty) return VoiceLines.couldNotLog(english);
+    try {
+      final service = _ref.read(workoutServiceProvider);
+      for (final set in planned.saves) {
+        await service.logSet(exercise.id, set, workoutId: workout.id);
+      }
+      _ref.invalidate(activeWorkoutProvider);
+      _ref.read(activeWorkoutVoiceLogTickProvider.notifier).state++;
+      return VoiceLines.loggedTypedSets(
+        english,
+        planned.logged.length,
+        type.code,
+        exercise.exerciseName,
+        rir: _sharedRir(planned.logged),
+      );
+    } catch (_) {
+      return VoiceLines.couldNotLog(english);
+    }
+  }
+
+  int? _sharedRir(List<WorkoutSet> sets) {
+    if (sets.isEmpty || sets.first.rir == null) return null;
+    final rir = sets.first.rir;
+    for (final set in sets) {
+      if (set.rir != rir) return null;
+    }
+    return rir;
+  }
+
+  Future<String> logFood({
+    required bool english,
+    required String query,
+    required String? meal,
+  }) async {
+    final type = switch (meal) {
+      'breakfast' => MealType.breakfast,
+      'lunch' => MealType.lunch,
+      'dinner' => MealType.dinner,
+      'snack' => MealType.snack,
+      _ => PantryMealBudget.mealAt(DateTime.now().hour),
+    };
+    final estimate = await _ref.read(foodQuickAddServiceProvider).estimate(
+          query: query,
+          profile: _ref.read(profileProvider).valueOrNull,
+        );
+    if (estimate == null || estimate.name.trim().isEmpty) {
+      return VoiceLines.couldNotLogFood(english);
+    }
+    try {
+      selectFoodDay(_ref, DateTime.now());
+      await _ref.read(foodServiceProvider).addEntry(
+            mealType: type,
+            name: estimate.name.trim(),
+            brand: estimate.brand,
+            caloriesKcal: estimate.caloriesKcal,
+            proteinG: estimate.proteinG,
+            carbsG: estimate.carbsG,
+            fatG: estimate.fatG,
+            fiberG: estimate.fiberG,
+            sugarG: estimate.sugarG,
+            sodiumMg: estimate.sodiumMg,
+            saturatedFatG: estimate.saturatedFatG,
+            servingDescription: estimate.servingDescription,
+            source: FoodEntrySource.aiText,
+          );
+      _ref.invalidate(foodEntriesProvider);
+      _ref.invalidate(dailyNutritionProvider);
+      return VoiceLines.loggedFood(
+        english,
+        name: estimate.name.trim(),
+        meal: type.name,
+        calories: estimate.caloriesKcal,
+      );
+    } catch (_) {
+      return VoiceLines.couldNotLogFood(english);
     }
   }
 

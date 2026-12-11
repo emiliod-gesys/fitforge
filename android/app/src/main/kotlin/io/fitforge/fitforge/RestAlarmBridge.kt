@@ -39,6 +39,16 @@ class RestAlarmBridge(
                 )
                 result.success(null)
             }
+            "finish" -> {
+                RestAlarmScheduler.showFinished(
+                    appContext,
+                    call.argument<String>("title") ?: "FORGEN",
+                    call.argument<Boolean>("playSound") ?: true,
+                    call.argument<Boolean>("vibrate") ?: true,
+                    call.argument<Boolean>("silent") ?: false,
+                )
+                result.success(null)
+            }
             "cancel" -> {
                 val id = call.argument<Int>("id")
                 val countdownId = call.argument<Int>("countdownId") ?: 0

@@ -58,10 +58,13 @@ abstract final class VoiceLines {
     required String weight,
     required int reps,
     required String exercise,
-  }) =>
-      english
-          ? 'Logged $weight for $reps on $exercise.'
-          : 'Registré $weight por $reps en $exercise.';
+    int? rir,
+  }) {
+    final reserve = rir == null ? '' : ', RIR $rir';
+    return english
+        ? 'Logged $weight for $reps$reserve on $exercise.'
+        : 'Registré $weight por $reps$reserve en $exercise.';
+  }
 
   static String restUpdated(bool english, int seconds) {
     if (seconds >= 60 && seconds % 60 == 0) {
@@ -164,11 +167,91 @@ abstract final class VoiceLines {
   static String noRecord(bool english) =>
       english ? "I don't have that record." : 'No tengo ese récord.';
 
+  static String loggedTypedSets(
+    bool english,
+    int count,
+    String setType,
+    String exercise, {
+    int? rir,
+  }) {
+    final kind = _setKind(english, setType, count);
+    final reserve = rir == null ? '' : ', RIR $rir';
+    if (english) return 'Logged $count $kind$reserve on $exercise.';
+    return 'Anoté $count $kind$reserve en $exercise.';
+  }
+
+  static String loggedFood(
+    bool english, {
+    required String name,
+    required String meal,
+    required int calories,
+  }) {
+    final slot = _mealName(english, meal);
+    if (english) return 'Logged $name for $slot, $calories calories.';
+    return 'Anoté $name en $slot, $calories calorías.';
+  }
+
+  static String couldNotLogFood(bool english) => english
+      ? "I couldn't log that food."
+      : 'No pude anotar esa comida.';
+
+  static String _mealName(bool english, String meal) {
+    if (english) {
+      return switch (meal) {
+        'breakfast' => 'breakfast',
+        'lunch' => 'lunch',
+        'dinner' => 'dinner',
+        _ => 'a snack',
+      };
+    }
+    return switch (meal) {
+      'breakfast' => 'el desayuno',
+      'lunch' => 'el almuerzo',
+      'dinner' => 'la cena',
+      _ => 'el snack',
+    };
+  }
+
+  static String addedTypedSets(
+    bool english,
+    int count,
+    String setType,
+    String exercise,
+  ) {
+    final kind = _setKind(english, setType, count);
+    if (english) return 'Added $count $kind on $exercise.';
+    return 'Agregué $count $kind en $exercise.';
+  }
+
+  static String _setKind(bool english, String setType, int count) {
+    if (english) {
+      return switch (setType) {
+        'warmup' => count == 1 ? 'warm-up set' : 'warm-up sets',
+        'dropset' => count == 1 ? 'dropset' : 'dropsets',
+        'failure' => count == 1 ? 'set to failure' : 'sets to failure',
+        _ => count == 1 ? 'set' : 'sets',
+      };
+    }
+    return switch (setType) {
+      'warmup' => count == 1 ? 'serie de aproximación' : 'series de aproximación',
+      'dropset' => count == 1 ? 'dropset' : 'dropsets',
+      'failure' => count == 1 ? 'serie al fallo' : 'series al fallo',
+      _ => count == 1 ? 'serie' : 'series',
+    };
+  }
+
+  static String notHeard(bool english) =>
+      english ? "I didn't hear anything." : 'No te escuché.';
+
+  static String failed(bool english) => english
+      ? 'Something went wrong. Try again.'
+      : 'Algo falló. Intenta de nuevo.';
+
   static String micDenied(bool english) => english
-      ? 'FORGEN needs the microphone for Hey Forgen.'
-      : 'FORGEN necesita el micrófono para Hey Forgen.';
+      ? 'FORGEN needs the microphone for the voice assistant.'
+      : 'FORGEN necesita el micrófono para el asistente de voz.';
 
   static String micUnavailable(bool english) => english
-      ? "This phone can't hear Hey Forgen."
-      : 'Este teléfono no puede escuchar Hey Forgen.';
+      ? "The microphone couldn't open. Try again."
+      : 'No se pudo abrir el micrófono. Intenta de nuevo.';
 }
