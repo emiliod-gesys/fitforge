@@ -6053,4 +6053,156 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedRetry => 'Try again';
+
+  @override
+  String get trainingPlanTitle => 'Build a weekly plan';
+
+  @override
+  String get trainingPlanButtonSubtitle =>
+      'Days, time, priority and equipment: one routine per training day';
+
+  @override
+  String get trainingDaysTitle => 'How many days a week will you train?';
+
+  @override
+  String get trainingDaysSubtitle =>
+      'We\'ll build a routine for each training day.';
+
+  @override
+  String trainingDaysOption(int count) {
+    return '$count days';
+  }
+
+  @override
+  String get trainingDaysSplit2 => 'Full body in both sessions';
+
+  @override
+  String get trainingDaysSplit3 =>
+      'Full body, or upper and lower based on your priority';
+
+  @override
+  String get trainingDaysSplit4 => 'Upper body and lower body, twice';
+
+  @override
+  String get trainingDaysSplit5 => 'Upper, lower, plus push and pull days';
+
+  @override
+  String get trainingDaysSplit6 => 'Push, pull and legs, twice a week';
+
+  @override
+  String get trainingDaysRecommended => 'Recommended';
+
+  @override
+  String get trainingFocusTitle => 'What do you want to improve first?';
+
+  @override
+  String get trainingFocusSubtitle =>
+      'That area gets more volume without neglecting the rest of your body.';
+
+  @override
+  String get trainingFocusSpecific => 'Or a specific muscle';
+
+  @override
+  String get trainingFocusBodyHint => 'You can also tap the body';
+
+  @override
+  String get trainingEquipmentTitle => 'What equipment do you have?';
+
+  @override
+  String get trainingEquipmentSubtitle =>
+      'We use the most common exercises you can do with your equipment.';
+
+  @override
+  String get trainingEquipmentCustomHint =>
+      'Select what you have. Your bodyweight always counts.';
+
+  @override
+  String get trainingPlanSelectDays => 'Choose how many days you\'ll train.';
+
+  @override
+  String get trainingPlanSelectFocus => 'Choose what to prioritize.';
+
+  @override
+  String get trainingPlanSelectEquipment => 'Choose the equipment you have.';
+
+  @override
+  String get trainingPlanSeePlan => 'See my plan';
+
+  @override
+  String trainingPlanPreviewTitle(int count) {
+    return 'Your $count-day plan';
+  }
+
+  @override
+  String get trainingPlanPreviewSubtitle =>
+      'You can edit each routine after saving it.';
+
+  @override
+  String trainingPlanSave(int count) {
+    return 'Save $count routines';
+  }
+
+  @override
+  String trainingPlanSaved(int count) {
+    return 'Done, $count routines saved.';
+  }
+
+  @override
+  String get trainingPlanEmpty =>
+      'We couldn\'t find exercises for that equipment. Try another option.';
+
+  @override
+  String get routineCleanupTitle => 'Make room for your plan';
+
+  @override
+  String routineCleanupBody(int planCount, int used, int limit, int needed) {
+    return 'Your plan has $planCount routines and you already have $used of $limit. Pick at least $needed to delete.';
+  }
+
+  @override
+  String routineCleanupSelected(int selected, int needed) {
+    return '$selected of $needed selected';
+  }
+
+  @override
+  String get routineCleanupWarning => 'Deleted routines can\'t be recovered.';
+
+  @override
+  String get trainingSessionTitle => 'How long is each training day?';
+
+  @override
+  String get trainingSessionSubtitle =>
+      'That decides how long each workout is.';
+
+  @override
+  String get trainingSessionOneHourHint =>
+      'About 6 exercises, done within the hour.';
+
+  @override
+  String get trainingSessionNinetyHint =>
+      'About 8 exercises, between one and two hours.';
+
+  @override
+  String get trainingSessionTwoHoursHint =>
+      'More exercises and an extra set on the main lifts.';
+
+  @override
+  String get trainingCardioTitle => 'Cardio at the end?';
+
+  @override
+  String trainingCardioHint(int minutes) {
+    return '$minutes min at the end of each day.';
+  }
+
+  @override
+  String get trainingPlanSelectSession => 'Choose how long each workout lasts.';
+
+  @override
+  String get trainingPlanSelectCardio =>
+      'Choose whether to finish with cardio.';
+
+  @override
+  String routineCleanupConfirm(int count) {
+    return 'Delete $count and save';
+  }
 }

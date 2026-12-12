@@ -6104,4 +6104,158 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get feedRetry => 'Reintentar';
+
+  @override
+  String get trainingPlanTitle => 'Crear plan semanal';
+
+  @override
+  String get trainingPlanButtonSubtitle =>
+      'Días, tiempo, prioridad y equipo: te armamos una rutina por día';
+
+  @override
+  String get trainingDaysTitle => '¿Cuántos días a la semana vas a entrenar?';
+
+  @override
+  String get trainingDaysSubtitle =>
+      'Armamos una rutina para cada día de entrenamiento.';
+
+  @override
+  String trainingDaysOption(int count) {
+    return '$count días';
+  }
+
+  @override
+  String get trainingDaysSplit2 => 'Cuerpo completo en las dos sesiones';
+
+  @override
+  String get trainingDaysSplit3 =>
+      'Cuerpo completo, o torso y pierna según tu prioridad';
+
+  @override
+  String get trainingDaysSplit4 => 'Tren superior y tren inferior, dos veces';
+
+  @override
+  String get trainingDaysSplit5 => 'Torso, pierna y días de empuje y tirón';
+
+  @override
+  String get trainingDaysSplit6 =>
+      'Empuje, tirón y pierna, dos veces por semana';
+
+  @override
+  String get trainingDaysRecommended => 'Recomendado';
+
+  @override
+  String get trainingFocusTitle => '¿Qué quieres mejorar primero?';
+
+  @override
+  String get trainingFocusSubtitle =>
+      'Esa zona recibe más volumen, sin descuidar el resto del cuerpo.';
+
+  @override
+  String get trainingFocusSpecific => 'O un músculo en específico';
+
+  @override
+  String get trainingFocusBodyHint => 'También puedes tocar el maniquí';
+
+  @override
+  String get trainingEquipmentTitle => '¿Con qué equipo cuentas?';
+
+  @override
+  String get trainingEquipmentSubtitle =>
+      'Usamos los ejercicios más comunes que puedes hacer con tu equipo.';
+
+  @override
+  String get trainingEquipmentCustomHint =>
+      'Marca lo que tienes. Tu peso corporal siempre cuenta.';
+
+  @override
+  String get trainingPlanSelectDays => 'Elige cuántos días vas a entrenar.';
+
+  @override
+  String get trainingPlanSelectFocus => 'Elige qué quieres priorizar.';
+
+  @override
+  String get trainingPlanSelectEquipment => 'Elige el equipo que tienes.';
+
+  @override
+  String get trainingPlanSeePlan => 'Ver mi plan';
+
+  @override
+  String trainingPlanPreviewTitle(int count) {
+    return 'Tu plan de $count días';
+  }
+
+  @override
+  String get trainingPlanPreviewSubtitle =>
+      'Puedes editar cada rutina después de guardarla.';
+
+  @override
+  String trainingPlanSave(int count) {
+    return 'Guardar $count rutinas';
+  }
+
+  @override
+  String trainingPlanSaved(int count) {
+    return 'Listo, guardamos $count rutinas.';
+  }
+
+  @override
+  String get trainingPlanEmpty =>
+      'No encontramos ejercicios con ese equipo. Prueba con otra opción.';
+
+  @override
+  String get routineCleanupTitle => 'Haz espacio para tu plan';
+
+  @override
+  String routineCleanupBody(int planCount, int used, int limit, int needed) {
+    return 'Tu plan trae $planCount rutinas y ya tienes $used de $limit. Elige al menos $needed para borrar.';
+  }
+
+  @override
+  String routineCleanupSelected(int selected, int needed) {
+    return '$selected de $needed elegidas';
+  }
+
+  @override
+  String get routineCleanupWarning =>
+      'Las rutinas borradas no se pueden recuperar.';
+
+  @override
+  String get trainingSessionTitle => '¿Cuánto tiempo le dedicas a cada día?';
+
+  @override
+  String get trainingSessionSubtitle =>
+      'Con eso definimos qué tan largo queda el entreno.';
+
+  @override
+  String get trainingSessionOneHourHint =>
+      'Unos 6 ejercicios, para terminar en una hora.';
+
+  @override
+  String get trainingSessionNinetyHint =>
+      'Unos 8 ejercicios, entre la hora y las dos.';
+
+  @override
+  String get trainingSessionTwoHoursHint =>
+      'Más ejercicios y una serie extra en los básicos.';
+
+  @override
+  String get trainingCardioTitle => '¿Cardio al final?';
+
+  @override
+  String trainingCardioHint(int minutes) {
+    return '$minutes min al cierre de cada día.';
+  }
+
+  @override
+  String get trainingPlanSelectSession =>
+      'Elige cuánto va a durar cada entreno.';
+
+  @override
+  String get trainingPlanSelectCardio => 'Elige si quieres cardio al final.';
+
+  @override
+  String routineCleanupConfirm(int count) {
+    return 'Borrar $count y guardar';
+  }
 }

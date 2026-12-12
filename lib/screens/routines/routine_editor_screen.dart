@@ -960,7 +960,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
           : '';
       return '${details.first.reps}$weightPart · ${l10n.restPeriod(ex.restSeconds)}';
     }
-    final repsSummary = details.map((s) => s.reps).join('/');
+    final repsSummary = details.map((s) => s.isWarmup ? 'W' : '${s.reps}').join('/');
     final weightPart = details.every((s) => s.weight == details.first.weight) &&
             details.first.weight != null
         ? ' · ${UnitConverter.formatMass(details.first.weight, unitSystem)}'

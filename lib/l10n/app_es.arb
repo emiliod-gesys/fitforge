@@ -2210,5 +2210,90 @@
   "feedPlanRequired": "Publicar en el feed es para Gymrat y Gymrat Pro.",
   "routinePostToFeed": "Publicar en el feed",
   "feedLoadFailed": "No se pudo cargar el feed",
-  "feedRetry": "Reintentar"
+  "feedRetry": "Reintentar",
+  "trainingPlanTitle": "Crear plan semanal",
+  "trainingPlanButtonSubtitle": "Días, tiempo, prioridad y equipo: te armamos una rutina por día",
+  "trainingDaysTitle": "¿Cuántos días a la semana vas a entrenar?",
+  "trainingDaysSubtitle": "Armamos una rutina para cada día de entrenamiento.",
+  "trainingDaysOption": "{count} días",
+  "@trainingDaysOption": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingDaysSplit2": "Cuerpo completo en las dos sesiones",
+  "trainingDaysSplit3": "Cuerpo completo, o torso y pierna según tu prioridad",
+  "trainingDaysSplit4": "Tren superior y tren inferior, dos veces",
+  "trainingDaysSplit5": "Torso, pierna y días de empuje y tirón",
+  "trainingDaysSplit6": "Empuje, tirón y pierna, dos veces por semana",
+  "trainingDaysRecommended": "Recomendado",
+  "trainingFocusTitle": "¿Qué quieres mejorar primero?",
+  "trainingFocusSubtitle": "Esa zona recibe más volumen, sin descuidar el resto del cuerpo.",
+  "trainingFocusSpecific": "O un músculo en específico",
+  "trainingFocusBodyHint": "También puedes tocar el maniquí",
+  "trainingEquipmentTitle": "¿Con qué equipo cuentas?",
+  "trainingEquipmentSubtitle": "Usamos los ejercicios más comunes que puedes hacer con tu equipo.",
+  "trainingEquipmentCustomHint": "Marca lo que tienes. Tu peso corporal siempre cuenta.",
+  "trainingPlanSelectDays": "Elige cuántos días vas a entrenar.",
+  "trainingPlanSelectFocus": "Elige qué quieres priorizar.",
+  "trainingPlanSelectEquipment": "Elige el equipo que tienes.",
+  "trainingPlanSeePlan": "Ver mi plan",
+  "trainingPlanPreviewTitle": "Tu plan de {count} días",
+  "@trainingPlanPreviewTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingPlanPreviewSubtitle": "Puedes editar cada rutina después de guardarla.",
+  "trainingPlanSave": "Guardar {count} rutinas",
+  "@trainingPlanSave": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingPlanSaved": "Listo, guardamos {count} rutinas.",
+  "@trainingPlanSaved": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingPlanEmpty": "No encontramos ejercicios con ese equipo. Prueba con otra opción.",
+  "routineCleanupTitle": "Haz espacio para tu plan",
+  "routineCleanupBody": "Tu plan trae {planCount} rutinas y ya tienes {used} de {limit}. Elige al menos {needed} para borrar.",
+  "@routineCleanupBody": {
+    "placeholders": {
+      "planCount": { "type": "int" },
+      "used": { "type": "int" },
+      "limit": { "type": "int" },
+      "needed": { "type": "int" }
+    }
+  },
+  "routineCleanupSelected": "{selected} de {needed} elegidas",
+  "@routineCleanupSelected": {
+    "placeholders": {
+      "selected": { "type": "int" },
+      "needed": { "type": "int" }
+    }
+  },
+  "routineCleanupWarning": "Las rutinas borradas no se pueden recuperar.",
+  "trainingSessionTitle": "¿Cuánto tiempo le dedicas a cada día?",
+  "trainingSessionSubtitle": "Con eso definimos qué tan largo queda el entreno.",
+  "trainingSessionOneHourHint": "Unos 6 ejercicios, para terminar en una hora.",
+  "trainingSessionNinetyHint": "Unos 8 ejercicios, entre la hora y las dos.",
+  "trainingSessionTwoHoursHint": "Más ejercicios y una serie extra en los básicos.",
+  "trainingCardioTitle": "¿Cardio al final?",
+  "trainingCardioHint": "{minutes} min al cierre de cada día.",
+  "@trainingCardioHint": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "trainingPlanSelectSession": "Elige cuánto va a durar cada entreno.",
+  "trainingPlanSelectCardio": "Elige si quieres cardio al final.",
+  "routineCleanupConfirm": "Borrar {count} y guardar",
+  "@routineCleanupConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  }
 }

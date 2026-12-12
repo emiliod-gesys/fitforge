@@ -605,15 +605,17 @@ class WorkoutService {
       query = query.neq('id', keepWorkoutId);
     }
 
-    await query;
+    await withNetworkTimeout(query);
   }
 
   Future<List<WorkoutExercise>> _getWorkoutExercises(String workoutId) async {
-    final exercisesData = await _client
-        .from('workout_exercises')
-        .select('*, workout_sets(*)')
-        .eq('workout_id', workoutId)
-        .order('order_index', ascending: true);
+    final exercisesData = await withNetworkTimeout(
+      _client
+          .from('workout_exercises')
+          .select('*, workout_sets(*)')
+          .eq('workout_id', workoutId)
+          .order('order_index', ascending: true),
+    );
 
     final exercises = <WorkoutExercise>[];
     for (final ex in exercisesData as List) {
@@ -973,29 +975,33 @@ class WorkoutService {
     );
     if (entries.isEmpty) return [];
 
-    final setsByWeId = await _loadSetsByWeIds(entries.map((e) => e.weId).toList());
-    final deduped = ExerciseHistoryUtils.dedupeEntriesByWorkout(entries, setsByWeId);
-
-    deduped.sort((a, b) {
-      final aDate = SupabaseDateTime.parse(a.workout['completed_at'] as String);
-      final bDate = SupabaseDateTime.parse(b.workout['completed_at'] as String);
-      return bDate.compareTo(aDate);
-    });
-
+    final groups = _groupEntriesByWorkoutNewestFirst(entries);
     final history = <ExerciseSessionHistory>[];
-    for (final entry in deduped.take(limit)) {
-      final sets = setsByWeId[entry.weId] ?? const [];
-      final meaningful = PreviousSetUtils.sortedMeaningfulSets(sets);
-      if (meaningful.isEmpty) continue;
+    const batch = 6;
+    for (var i = 0; i < groups.length && history.length < limit; i += batch) {
+      final end = i + batch > groups.length ? groups.length : i + batch;
+      final slice = groups.sublist(i, end);
+      final setsByWeId = await _loadSetsByWeIds([
+        for (final group in slice) ...group.map((entry) => entry.weId),
+      ]);
+      for (final group in slice) {
+        if (history.length >= limit) break;
+        final deduped = ExerciseHistoryUtils.dedupeEntriesByWorkout(group, setsByWeId);
+        if (deduped.isEmpty) continue;
+        final entry = deduped.first;
+        final sets = setsByWeId[entry.weId] ?? const [];
+        final meaningful = PreviousSetUtils.sortedMeaningfulSets(sets);
+        if (meaningful.isEmpty) continue;
 
-      history.add(ExerciseSessionHistory(
-        workoutId: entry.workout['id'] as String,
-        workoutName: entry.workout['name'] as String? ?? 'Entrenamiento',
-        date: SupabaseDateTime.parse(entry.workout['completed_at'] as String),
-        sets: meaningful,
-        loggedExerciseName: entry.exerciseName,
-        notes: entry.notes,
-      ));
+        history.add(ExerciseSessionHistory(
+          workoutId: entry.workout['id'] as String,
+          workoutName: entry.workout['name'] as String? ?? 'Entrenamiento',
+          date: SupabaseDateTime.parse(entry.workout['completed_at'] as String),
+          sets: meaningful,
+          loggedExerciseName: entry.exerciseName,
+          notes: entry.notes,
+        ));
+      }
     }
     return history;
   }
@@ -1054,20 +1060,20 @@ class WorkoutService {
     }
 
     try {
-      final entry = await withNetworkTimeout(
-        _lastCompletedWorkoutExerciseEntry(
+      final latest = await withNetworkTimeout(
+        _latestCompletedSession(
           exerciseId,
           excludeWorkoutId: excludeWorkoutId,
         ),
       );
-      if (entry == null) {
+      if (latest == null) {
         return _previousSetsCache?.loadSession(userId, exerciseId);
       }
 
-      final completedRaw = entry.workout['completed_at'] as String?;
+      final completedRaw = latest.entry.workout['completed_at'] as String?;
       final completedAt =
           completedRaw == null ? null : SupabaseDateTime.parse(completedRaw);
-      final sets = await withNetworkTimeout(_loadSetsForWorkoutExercise(entry.weId));
+      final sets = latest.sets;
       if (sets.isEmpty) return _previousSetsCache?.loadSession(userId, exerciseId);
       final suggestion = ExerciseHistoryUtils.setsForNextWorkoutSuggestion(sets);
       if (suggestion.isEmpty) {
@@ -1087,7 +1093,9 @@ class WorkoutService {
     }
   }
 
-  Future<WorkoutExerciseEntry?> _lastCompletedWorkoutExerciseEntry(
+  /// La sesión más reciente y sus series. Solo pide las series de ese entreno,
+  /// no las de todo el historial.
+  Future<({WorkoutExerciseEntry entry, List<WorkoutSet> sets})?> _latestCompletedSession(
     String exerciseId, {
     String? excludeWorkoutId,
   }) async {
@@ -1095,18 +1103,32 @@ class WorkoutService {
       exerciseId,
       excludeWorkoutId: excludeWorkoutId,
     );
-    if (entries.isEmpty) return null;
+    final groups = _groupEntriesByWorkoutNewestFirst(entries);
+    if (groups.isEmpty) return null;
 
-    final setsByWeId = await _loadSetsByWeIds(entries.map((e) => e.weId).toList());
-    final deduped = ExerciseHistoryUtils.dedupeEntriesByWorkout(entries, setsByWeId);
+    final setsByWeId = await _loadSetsByWeIds(groups.first.map((e) => e.weId).toList());
+    final deduped = ExerciseHistoryUtils.dedupeEntriesByWorkout(groups.first, setsByWeId);
+    if (deduped.isEmpty) return null;
+    final entry = deduped.first;
+    return (entry: entry, sets: setsByWeId[entry.weId] ?? const []);
+  }
 
-    deduped.sort((a, b) {
-      final aDate = SupabaseDateTime.parse(a.workout['completed_at'] as String);
-      final bDate = SupabaseDateTime.parse(b.workout['completed_at'] as String);
-      return bDate.compareTo(aDate);
-    });
-
-    return deduped.first;
+  List<List<WorkoutExerciseEntry>> _groupEntriesByWorkoutNewestFirst(
+    List<WorkoutExerciseEntry> entries,
+  ) {
+    final sorted = [...entries]..sort((a, b) {
+        final aDate = SupabaseDateTime.parse(a.workout['completed_at'] as String);
+        final bDate = SupabaseDateTime.parse(b.workout['completed_at'] as String);
+        return bDate.compareTo(aDate);
+      });
+    final groups = <String, List<WorkoutExerciseEntry>>{};
+    final order = <String>[];
+    for (final entry in sorted) {
+      final id = entry.workout['id'] as String;
+      if (!groups.containsKey(id)) order.add(id);
+      groups.putIfAbsent(id, () => []).add(entry);
+    }
+    return [for (final id in order) groups[id]!];
   }
 
   Future<List<WorkoutExerciseEntry>> _completedExerciseEntries(
@@ -1146,22 +1168,25 @@ class WorkoutService {
     final result = <String, List<WorkoutSet>>{};
     if (weIds.isEmpty) return result;
 
-    for (final weId in weIds) {
-      result[weId] = await _loadSetsForWorkoutExercise(weId);
+    final chunks = _chunkIds(weIds, size: 80);
+    final responses = await Future.wait([
+      for (final chunk in chunks)
+        _client
+            .from('workout_sets')
+            .select()
+            .inFilter('workout_exercise_id', chunk)
+            .order('set_number', ascending: true),
+    ]);
+
+    for (final setsData in responses) {
+      for (final row in setsData as List) {
+        final map = Map<String, dynamic>.from(row as Map);
+        final weId = map['workout_exercise_id'] as String?;
+        if (weId == null) continue;
+        result.putIfAbsent(weId, () => []).add(WorkoutSet.fromJson(map));
+      }
     }
     return result;
-  }
-
-  Future<List<WorkoutSet>> _loadSetsForWorkoutExercise(String weId) async {
-    final setsData = await _client
-        .from('workout_sets')
-        .select()
-        .eq('workout_exercise_id', weId)
-        .order('set_number', ascending: true);
-
-    return (setsData as List)
-        .map((s) => WorkoutSet.fromJson(s as Map<String, dynamic>))
-        .toList();
   }
 
   /// Expuesto para pantallas que añaden series durante el entreno.
@@ -1565,22 +1590,27 @@ class WorkoutService {
     int? activeCaloriesKcal,
     DateTime? startedAt,
   }) async {
-    final row = await _client
-        .from('workouts')
-        .update({
-          if (startedAt != null) 'started_at': startedAt.toIso8601String(),
-          'completed_at': completedAt.toIso8601String(),
-          'duration_minutes': durationMinutes,
-          'total_volume': totalVolume,
-          if (activeCaloriesKcal != null) 'active_calories_kcal': activeCaloriesKcal,
-        })
-        .eq('id', workoutId)
-        .select(
-          'validation_status, validation_reasons, hyrox_validation_status, hyrox_validation_reasons',
-        )
-        .maybeSingle();
+    final row = await withNetworkTimeout(
+      _client
+          .from('workouts')
+          .update({
+            if (startedAt != null) 'started_at': startedAt.toIso8601String(),
+            'completed_at': completedAt.toIso8601String(),
+            'duration_minutes': durationMinutes,
+            'total_volume': totalVolume,
+            if (activeCaloriesKcal != null)
+              'active_calories_kcal': activeCaloriesKcal,
+          })
+          .eq('id', workoutId)
+          .select(
+            'validation_status, validation_reasons, hyrox_validation_status, hyrox_validation_reasons',
+          )
+          .maybeSingle(),
+    );
 
-    await _updatePersonalRecords(workoutId);
+    try {
+      await withNetworkTimeout(_updatePersonalRecords(workoutId));
+    } catch (_) {}
 
     if (row == null) return null;
     final map = Map<String, dynamic>.from(row);

@@ -19,6 +19,7 @@ import '../../screens/progress/bluegym_shorts_screen.dart';
 import '../../screens/progress/progress_screen.dart';
 import '../../screens/routines/routine_editor_screen.dart';
 import '../../screens/routines/routine_list_screen.dart';
+import '../../screens/routines/training_plan_screen.dart';
 import '../../screens/social/friend_profile_screen.dart';
 import '../../screens/social/feed_post_detail_screen.dart';
 import '../../screens/social/social_screen.dart';
@@ -256,6 +257,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/routines/smart',
         builder: (_, __) => const SmartRoutinePage(),
+      ),
+      GoRoute(
+        path: '/routines/plan',
+        builder: (_, __) => const TrainingPlanScreen(),
       ),
       GoRoute(
         path: '/routines/:id/edit',

@@ -12,6 +12,12 @@ import '../providers/app_providers.dart';
 import 'localized_exercise_name.dart';
 import 'similar_exercise_picker_sheet.dart';
 
+String _doseLabel(RoutineExercise exercise) {
+  final warmups = exercise.targetSetDetails.where((set) => set.isWarmup).length;
+  if (warmups <= 0) return '${exercise.targetSets}×${exercise.targetReps}';
+  return '$warmups W + ${exercise.targetSets - warmups}×${exercise.targetReps}';
+}
+
 class EditRoutineDialog extends ConsumerStatefulWidget {
   final Routine routine;
 
@@ -170,7 +176,7 @@ class _EditRoutineDialogState extends ConsumerState<EditRoutineDialog> {
                                 style: const TextStyle(fontSize: 14),
                               ),
                               Text(
-                                '${ex.targetSets}×${ex.targetReps}',
+                                _doseLabel(ex),
                                 style: const TextStyle(
                                   color: AppColors.textMuted,
                                   fontSize: 13,

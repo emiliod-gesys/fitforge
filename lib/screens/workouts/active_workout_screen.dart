@@ -11,6 +11,7 @@ import '../../core/workout/workout_validation.dart';
 import '../../core/runner/runner_models.dart';
 import '../../core/runner/runner_standards.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/connection_error.dart';
 import '../../core/utils/supabase_datetime.dart';
 import '../../core/utils/workout_exercise_navigation.dart';
 import '../../core/utils/superset_groups.dart';
@@ -777,13 +778,19 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       setState(() => _completing = true);
     }
 
-    File? finishPhoto;
-    if (mounted) {
-      finishPhoto = await WorkoutFinishPhotoScreen.show(context);
-    }
-    if (!mounted) return false;
-
+    var leftScreen = false;
     try {
+      // El diálogo de confirmación todavía se está cerrando. Si la foto se
+      // abre en ese mismo instante, la ruta no aparece y el spinner se queda.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return false;
+
+      File? finishPhoto;
+      if (mounted) {
+        finishPhoto = await WorkoutFinishPhotoScreen.show(context);
+      }
+      if (!mounted) return false;
+
       Workout effectiveWorkout;
       if (_isRunnerWorkout && _workoutHasCompletedCardio(workout)) {
         effectiveWorkout = _mergedWorkout(workout);
@@ -841,7 +848,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       ]);
       Map<String, BodyMetricSnapshot>? bodyMetrics;
       try {
-        bodyMetrics = await ref.read(bodyMetricSnapshotsProvider.future);
+        bodyMetrics = await ref
+            .read(bodyMetricSnapshotsProvider.future)
+            .timeout(networkRequestTimeout);
       } catch (_) {
         bodyMetrics = null;
       }
@@ -859,11 +868,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
         try {
           milestoneTotalsBefore = await ref
               .read(workoutServiceProvider)
-              .getMilestoneTotals(profile: profile);
+              .getMilestoneTotals(profile: profile)
+              .timeout(networkRequestTimeout);
         } catch (_) {}
         try {
-          personalRecordsBefore =
-              await ref.read(personalRecordsProvider.future);
+          personalRecordsBefore = await ref
+              .read(personalRecordsProvider.future)
+              .timeout(networkRequestTimeout);
         } catch (_) {}
       }
 
@@ -894,7 +905,12 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       );
 
       ref.invalidate(pendingSyncCountProvider);
-      await ref.read(watchWorkoutCoordinatorProvider).clear();
+      try {
+        await ref
+            .read(watchWorkoutCoordinatorProvider)
+            .clear()
+            .timeout(networkRequestTimeout);
+      } catch (_) {}
 
       WorkoutValidationResult validation = completionValidation?.validation ??
           WorkoutValidator.validate(
@@ -935,14 +951,17 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
               hyroxValidation?.status == HyroxValidationStatus.rejected);
       if (!skipXp && isOnline) {
         try {
-          xpAward = await ref.read(profileServiceProvider).awardWorkoutXp(
+          xpAward = await ref
+              .read(profileServiceProvider)
+              .awardWorkoutXp(
                 workoutId: effectiveWorkout.id,
                 totalVolumeKg: volume,
                 streakWeeks: streakWeeks,
                 runDistanceMeters:
                     WorkoutXpUtils.completedRunDistanceMeters(effectiveWorkout),
                 isRunnerRoutine: _isRunnerWorkout,
-              );
+              )
+              .timeout(networkRequestTimeout);
         } catch (_) {}
       }
 
@@ -951,7 +970,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
         try {
           milestoneTotalsAfter = await ref
               .read(workoutServiceProvider)
-              .getMilestoneTotals(profile: profile);
+              .getMilestoneTotals(profile: profile)
+              .timeout(networkRequestTimeout);
         } catch (_) {}
       }
       final newMilestones = MilestonesCalculator.newlyUnlocked(
@@ -960,20 +980,26 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       );
 
       try {
-        await ref.read(socialServiceProvider).publishPostWorkoutFeedEvents(
+        await ref
+            .read(socialServiceProvider)
+            .publishPostWorkoutFeedEvents(
               newMilestones: newMilestones,
               xpAward: xpAward,
-            );
+            )
+            .timeout(networkRequestTimeout);
       } catch (_) {}
 
       Workout? previous;
       if (isOnline) {
         try {
           previous =
-              await ref.read(workoutServiceProvider).getPreviousRoutineWorkout(
+              await ref
+                  .read(workoutServiceProvider)
+                  .getPreviousRoutineWorkout(
                     routineId: effectiveWorkout.routineId,
                     excludeWorkoutId: effectiveWorkout.id,
-                  );
+                  )
+                  .timeout(networkRequestTimeout);
         } catch (_) {}
       }
       final newPersonalRecords = SessionPersonalRecords.detect(
@@ -987,10 +1013,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       if (finishPhoto != null && isOnline) {
         try {
           finishPhotoStoragePath =
-              await ref.read(socialServiceProvider).attachWorkoutFinishPhoto(
+              await ref
+                  .read(socialServiceProvider)
+                  .attachWorkoutFinishPhoto(
                     workoutId: effectiveWorkout.id,
                     imageFile: finishPhoto,
-                  );
+                  )
+                  .timeout(networkRequestTimeout);
         } catch (_) {}
       }
 
@@ -1024,6 +1053,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       ref.read(pendingWorkoutSummaryProvider.notifier).state = summary;
       ref.read(workoutSummarySessionIdProvider.notifier).state =
           summary.workout.id;
+      leftScreen = true;
       context.pushReplacement('/workout/summary', extra: summary);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _invalidateWorkoutProviders();
@@ -1034,9 +1064,12 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.finishFailed('$e'))),
         );
-        setState(() => _completing = false);
       }
       return false;
+    } finally {
+      if (mounted && !leftScreen) {
+        setState(() => _completing = false);
+      }
     }
   }
 
@@ -3500,19 +3533,34 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
   Future<void> _insertSet(Workout workout, WorkoutExercise exercise) async {
     final sorted = _sortedSets(exercise);
-    final previous =
-        await ref.read(workoutServiceProvider).getPreviousSetsForExercise(
-              exercise.exerciseId,
-              excludeWorkoutId: workout.id,
-            );
     final setNumber = sorted.length + 1;
-    final prevSet = sorted.isNotEmpty
-        ? sorted.last
-        : (previous != null
-            ? ref
-                .read(workoutServiceProvider)
-                .previousSetForNumber(previous, setNumber)
-            : null);
+    // Si ya hay series, se copia la última al instante. El historial completo
+    // solo hace falta cuando el ejercicio todavía está vacío.
+    final WorkoutSet? prevSet;
+    if (sorted.isNotEmpty) {
+      prevSet = sorted.last;
+    } else {
+      final cached = ref
+          .read(
+            exerciseHistoryProvider(
+              ExerciseHistoryQuery(
+                exerciseId: exercise.exerciseId,
+                excludeWorkoutId: workout.id,
+              ),
+            ),
+          )
+          .valueOrNull;
+      final previous = cached != null && cached.isNotEmpty
+          ? cached.first.sets
+          : await ref.read(workoutServiceProvider).getPreviousSetsForExercise(
+                exercise.exerciseId,
+                excludeWorkoutId: workout.id,
+              );
+      prevSet = previous == null
+          ? null
+          : ref.read(workoutServiceProvider).previousSetForNumber(previous, setNumber);
+    }
+    if (!mounted) return;
 
     final catalog = ref.read(exercisesProvider).valueOrNull ?? [];
     final isCardio = ExerciseLoggingResolver.isCardioExercise(

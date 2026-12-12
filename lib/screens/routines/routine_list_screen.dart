@@ -314,6 +314,10 @@ class RoutinesTab extends ConsumerWidget {
                         },
                 ),
               ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 10),
+                child: _WeeklyPlanButton(),
+              ),
               if (showSmartButton)
                 SafeArea(
                   top: false,
@@ -390,6 +394,8 @@ class RoutinesTab extends ConsumerWidget {
                         ),
                       ),
               ),
+            const _WeeklyPlanButton(),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: atLimit
                   ? (canUpgrade ? () => PlanUpgrade.openPlan(context) : null)
@@ -741,6 +747,54 @@ ButtonStyle _planFeatureButtonStyle(
     foregroundColor: color,
     side: BorderSide(color: border),
   );
+}
+
+class _WeeklyPlanButton extends StatelessWidget {
+  const _WeeklyPlanButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final accent = context.accentColor;
+    return Material(
+      color: accent.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () => context.push('/routines/plan'),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: accent.withValues(alpha: 0.6)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.calendar_month_rounded, color: accent, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.trainingPlanTitle,
+                      style: TextStyle(fontWeight: FontWeight.w800, color: accent, fontSize: 15),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.trainingPlanButtonSubtitle,
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12, height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _RoutineListIcon extends StatelessWidget {

@@ -7,10 +7,16 @@ class RoutineSetTarget {
   final int reps;
   final double? weight;
 
+  /// Código de [WorkoutSetType]: normal, warmup, dropset o failure.
+  final String setType;
+
   const RoutineSetTarget({
     required this.reps,
     this.weight,
+    this.setType = 'normal',
   });
+
+  bool get isWarmup => setType == 'warmup';
 
   factory RoutineSetTarget.fromJson(dynamic json) {
     if (json is! Map) {
@@ -20,18 +26,26 @@ class RoutineSetTarget {
     return RoutineSetTarget(
       reps: map['reps'] as int? ?? AppConstants.defaultReps,
       weight: (map['weight'] as num?)?.toDouble(),
+      setType: map['set_type'] as String? ?? 'normal',
     );
   }
 
   Map<String, dynamic> toJson() => {
         'reps': reps,
         if (weight != null) 'weight': weight,
+        if (setType != 'normal') 'set_type': setType,
       };
 
-  RoutineSetTarget copyWith({int? reps, double? weight, bool clearWeight = false}) {
+  RoutineSetTarget copyWith({
+    int? reps,
+    double? weight,
+    bool clearWeight = false,
+    String? setType,
+  }) {
     return RoutineSetTarget(
       reps: reps ?? this.reps,
       weight: clearWeight ? null : (weight ?? this.weight),
+      setType: setType ?? this.setType,
     );
   }
 }

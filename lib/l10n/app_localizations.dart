@@ -10388,6 +10388,252 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Reintentar'**
   String get feedRetry;
+
+  /// No description provided for @trainingPlanTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear plan semanal'**
+  String get trainingPlanTitle;
+
+  /// No description provided for @trainingPlanButtonSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Días, tiempo, prioridad y equipo: te armamos una rutina por día'**
+  String get trainingPlanButtonSubtitle;
+
+  /// No description provided for @trainingDaysTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Cuántos días a la semana vas a entrenar?'**
+  String get trainingDaysTitle;
+
+  /// No description provided for @trainingDaysSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Armamos una rutina para cada día de entrenamiento.'**
+  String get trainingDaysSubtitle;
+
+  /// No description provided for @trainingDaysOption.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} días'**
+  String trainingDaysOption(int count);
+
+  /// No description provided for @trainingDaysSplit2.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuerpo completo en las dos sesiones'**
+  String get trainingDaysSplit2;
+
+  /// No description provided for @trainingDaysSplit3.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuerpo completo, o torso y pierna según tu prioridad'**
+  String get trainingDaysSplit3;
+
+  /// No description provided for @trainingDaysSplit4.
+  ///
+  /// In es, this message translates to:
+  /// **'Tren superior y tren inferior, dos veces'**
+  String get trainingDaysSplit4;
+
+  /// No description provided for @trainingDaysSplit5.
+  ///
+  /// In es, this message translates to:
+  /// **'Torso, pierna y días de empuje y tirón'**
+  String get trainingDaysSplit5;
+
+  /// No description provided for @trainingDaysSplit6.
+  ///
+  /// In es, this message translates to:
+  /// **'Empuje, tirón y pierna, dos veces por semana'**
+  String get trainingDaysSplit6;
+
+  /// No description provided for @trainingDaysRecommended.
+  ///
+  /// In es, this message translates to:
+  /// **'Recomendado'**
+  String get trainingDaysRecommended;
+
+  /// No description provided for @trainingFocusTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Qué quieres mejorar primero?'**
+  String get trainingFocusTitle;
+
+  /// No description provided for @trainingFocusSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Esa zona recibe más volumen, sin descuidar el resto del cuerpo.'**
+  String get trainingFocusSubtitle;
+
+  /// No description provided for @trainingFocusSpecific.
+  ///
+  /// In es, this message translates to:
+  /// **'O un músculo en específico'**
+  String get trainingFocusSpecific;
+
+  /// No description provided for @trainingFocusBodyHint.
+  ///
+  /// In es, this message translates to:
+  /// **'También puedes tocar el maniquí'**
+  String get trainingFocusBodyHint;
+
+  /// No description provided for @trainingEquipmentTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Con qué equipo cuentas?'**
+  String get trainingEquipmentTitle;
+
+  /// No description provided for @trainingEquipmentSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Usamos los ejercicios más comunes que puedes hacer con tu equipo.'**
+  String get trainingEquipmentSubtitle;
+
+  /// No description provided for @trainingEquipmentCustomHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Marca lo que tienes. Tu peso corporal siempre cuenta.'**
+  String get trainingEquipmentCustomHint;
+
+  /// No description provided for @trainingPlanSelectDays.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige cuántos días vas a entrenar.'**
+  String get trainingPlanSelectDays;
+
+  /// No description provided for @trainingPlanSelectFocus.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige qué quieres priorizar.'**
+  String get trainingPlanSelectFocus;
+
+  /// No description provided for @trainingPlanSelectEquipment.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige el equipo que tienes.'**
+  String get trainingPlanSelectEquipment;
+
+  /// No description provided for @trainingPlanSeePlan.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver mi plan'**
+  String get trainingPlanSeePlan;
+
+  /// No description provided for @trainingPlanPreviewTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu plan de {count} días'**
+  String trainingPlanPreviewTitle(int count);
+
+  /// No description provided for @trainingPlanPreviewSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes editar cada rutina después de guardarla.'**
+  String get trainingPlanPreviewSubtitle;
+
+  /// No description provided for @trainingPlanSave.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar {count} rutinas'**
+  String trainingPlanSave(int count);
+
+  /// No description provided for @trainingPlanSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Listo, guardamos {count} rutinas.'**
+  String trainingPlanSaved(int count);
+
+  /// No description provided for @trainingPlanEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'No encontramos ejercicios con ese equipo. Prueba con otra opción.'**
+  String get trainingPlanEmpty;
+
+  /// No description provided for @routineCleanupTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Haz espacio para tu plan'**
+  String get routineCleanupTitle;
+
+  /// No description provided for @routineCleanupBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu plan trae {planCount} rutinas y ya tienes {used} de {limit}. Elige al menos {needed} para borrar.'**
+  String routineCleanupBody(int planCount, int used, int limit, int needed);
+
+  /// No description provided for @routineCleanupSelected.
+  ///
+  /// In es, this message translates to:
+  /// **'{selected} de {needed} elegidas'**
+  String routineCleanupSelected(int selected, int needed);
+
+  /// No description provided for @routineCleanupWarning.
+  ///
+  /// In es, this message translates to:
+  /// **'Las rutinas borradas no se pueden recuperar.'**
+  String get routineCleanupWarning;
+
+  /// No description provided for @trainingSessionTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Cuánto tiempo le dedicas a cada día?'**
+  String get trainingSessionTitle;
+
+  /// No description provided for @trainingSessionSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Con eso definimos qué tan largo queda el entreno.'**
+  String get trainingSessionSubtitle;
+
+  /// No description provided for @trainingSessionOneHourHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Unos 6 ejercicios, para terminar en una hora.'**
+  String get trainingSessionOneHourHint;
+
+  /// No description provided for @trainingSessionNinetyHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Unos 8 ejercicios, entre la hora y las dos.'**
+  String get trainingSessionNinetyHint;
+
+  /// No description provided for @trainingSessionTwoHoursHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Más ejercicios y una serie extra en los básicos.'**
+  String get trainingSessionTwoHoursHint;
+
+  /// No description provided for @trainingCardioTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Cardio al final?'**
+  String get trainingCardioTitle;
+
+  /// No description provided for @trainingCardioHint.
+  ///
+  /// In es, this message translates to:
+  /// **'{minutes} min al cierre de cada día.'**
+  String trainingCardioHint(int minutes);
+
+  /// No description provided for @trainingPlanSelectSession.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige cuánto va a durar cada entreno.'**
+  String get trainingPlanSelectSession;
+
+  /// No description provided for @trainingPlanSelectCardio.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige si quieres cardio al final.'**
+  String get trainingPlanSelectCardio;
+
+  /// No description provided for @routineCleanupConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Borrar {count} y guardar'**
+  String routineCleanupConfirm(int count);
 }
 
 class _AppLocalizationsDelegate

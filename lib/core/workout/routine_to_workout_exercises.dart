@@ -22,6 +22,9 @@ List<WorkoutExercise> workoutExercisesFromRoutine(Routine routine) {
                   weight: e.isCardio ? null : entry.value.weight,
                   reps: e.isCardio ? 0 : entry.value.reps,
                   loggingType: e.loggingType,
+                  setType: e.isCardio
+                      ? WorkoutSetType.normal
+                      : WorkoutSetType.fromJson(entry.value.setType),
                   durationSeconds: e.targetDurationSeconds,
                   distanceMeters: e.targetDistanceMeters,
                   inclinePercent: e.targetInclinePercent,

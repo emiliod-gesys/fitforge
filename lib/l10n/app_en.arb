@@ -2168,5 +2168,90 @@
   "feedPlanRequired": "Posting to the feed is for Gymrat and Gymrat Pro.",
   "routinePostToFeed": "Post to feed",
   "feedLoadFailed": "Couldn't load the feed",
-  "feedRetry": "Try again"
+  "feedRetry": "Try again",
+  "trainingPlanTitle": "Build a weekly plan",
+  "trainingPlanButtonSubtitle": "Days, time, priority and equipment: one routine per training day",
+  "trainingDaysTitle": "How many days a week will you train?",
+  "trainingDaysSubtitle": "We'll build a routine for each training day.",
+  "trainingDaysOption": "{count} days",
+  "@trainingDaysOption": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingDaysSplit2": "Full body in both sessions",
+  "trainingDaysSplit3": "Full body, or upper and lower based on your priority",
+  "trainingDaysSplit4": "Upper body and lower body, twice",
+  "trainingDaysSplit5": "Upper, lower, plus push and pull days",
+  "trainingDaysSplit6": "Push, pull and legs, twice a week",
+  "trainingDaysRecommended": "Recommended",
+  "trainingFocusTitle": "What do you want to improve first?",
+  "trainingFocusSubtitle": "That area gets more volume without neglecting the rest of your body.",
+  "trainingFocusSpecific": "Or a specific muscle",
+  "trainingFocusBodyHint": "You can also tap the body",
+  "trainingEquipmentTitle": "What equipment do you have?",
+  "trainingEquipmentSubtitle": "We use the most common exercises you can do with your equipment.",
+  "trainingEquipmentCustomHint": "Select what you have. Your bodyweight always counts.",
+  "trainingPlanSelectDays": "Choose how many days you'll train.",
+  "trainingPlanSelectFocus": "Choose what to prioritize.",
+  "trainingPlanSelectEquipment": "Choose the equipment you have.",
+  "trainingPlanSeePlan": "See my plan",
+  "trainingPlanPreviewTitle": "Your {count}-day plan",
+  "@trainingPlanPreviewTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingPlanPreviewSubtitle": "You can edit each routine after saving it.",
+  "trainingPlanSave": "Save {count} routines",
+  "@trainingPlanSave": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingPlanSaved": "Done, {count} routines saved.",
+  "@trainingPlanSaved": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "trainingPlanEmpty": "We couldn't find exercises for that equipment. Try another option.",
+  "routineCleanupTitle": "Make room for your plan",
+  "routineCleanupBody": "Your plan has {planCount} routines and you already have {used} of {limit}. Pick at least {needed} to delete.",
+  "@routineCleanupBody": {
+    "placeholders": {
+      "planCount": { "type": "int" },
+      "used": { "type": "int" },
+      "limit": { "type": "int" },
+      "needed": { "type": "int" }
+    }
+  },
+  "routineCleanupSelected": "{selected} of {needed} selected",
+  "@routineCleanupSelected": {
+    "placeholders": {
+      "selected": { "type": "int" },
+      "needed": { "type": "int" }
+    }
+  },
+  "routineCleanupWarning": "Deleted routines can't be recovered.",
+  "trainingSessionTitle": "How long is each training day?",
+  "trainingSessionSubtitle": "That decides how long each workout is.",
+  "trainingSessionOneHourHint": "About 6 exercises, done within the hour.",
+  "trainingSessionNinetyHint": "About 8 exercises, between one and two hours.",
+  "trainingSessionTwoHoursHint": "More exercises and an extra set on the main lifts.",
+  "trainingCardioTitle": "Cardio at the end?",
+  "trainingCardioHint": "{minutes} min at the end of each day.",
+  "@trainingCardioHint": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "trainingPlanSelectSession": "Choose how long each workout lasts.",
+  "trainingPlanSelectCardio": "Choose whether to finish with cardio.",
+  "routineCleanupConfirm": "Delete {count} and save",
+  "@routineCleanupConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  }
 }

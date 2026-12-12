@@ -10,8 +10,8 @@ import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../core/utils/unit_converter.dart';
-import '../../core/workout/smart_routine_builder.dart';
-import '../../core/workout/smart_routine_catalog.dart';
+import '../../core/workout/training_plan.dart';
+import '../../core/workout/training_plan_builder.dart';
 import '../../data/avatar_catalog.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
@@ -27,6 +27,7 @@ import '../../widgets/avatar_picker_sheet.dart';
 import '../../widgets/ff/ff_selectable_tile.dart';
 import '../../widgets/fitforge_logo.dart';
 import '../../widgets/profile_avatar.dart';
+import '../../widgets/training_plan/training_plan_pickers.dart';
 import 'onboarding_plan_step.dart';
 import 'onboarding_pro_trial_sheet.dart';
 
@@ -55,6 +56,10 @@ enum _OnboardingStepKind {
   referral,
   body,
   goals,
+  trainingDays,
+  trainingFocus,
+  trainingEquipment,
+  trainingSession,
   activityLevel,
   modes,
   offlineCatalog,
@@ -90,6 +95,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   SubscriptionTier _selectedPlan = SubscriptionTier.gymratPro;
   _AcquisitionSource? _acquisitionSource;
   bool _offlineDecisionMade = false;
+  int? _trainingDays;
+  TrainingFocus? _trainingFocus;
+  TrainingEquipment? _trainingEquipment;
+  Set<GymKit> _customKits = {};
+  SessionLength? _sessionLength;
+  PlanCardio? _planCardio;
 
   final _formKeyBasics = GlobalKey<FormState>();
   final _formKeyBody = GlobalKey<FormState>();
@@ -104,6 +115,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _OnboardingStepKind.referral,
       _OnboardingStepKind.body,
       _OnboardingStepKind.goals,
+      _OnboardingStepKind.trainingDays,
+      _OnboardingStepKind.trainingFocus,
+      _OnboardingStepKind.trainingEquipment,
+      _OnboardingStepKind.trainingSession,
       _OnboardingStepKind.activityLevel,
       if (!isTrainer) _OnboardingStepKind.modes,
       _OnboardingStepKind.offlineCatalog,
@@ -309,6 +324,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       await _goNextPage();
       return;
+    }
+
+    if (step == _OnboardingStepKind.trainingDays && _trainingDays == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectDays)));
+      return;
+    }
+    if (step == _OnboardingStepKind.trainingFocus && _trainingFocus == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectFocus)));
+      return;
+    }
+    if (step == _OnboardingStepKind.trainingEquipment && _trainingEquipment == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectEquipment)));
+      return;
+    }
+    if (step == _OnboardingStepKind.trainingSession) {
+      if (_sessionLength == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectSession)));
+        return;
+      }
+      if (_planCardio == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectCardio)));
+        return;
+      }
     }
 
     if (step == _OnboardingStepKind.activityLevel) {
@@ -559,7 +602,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               .read(runnerServiceProvider)
               .setRunnerMode(enabled: true, profile: profile);
         }
-        await _ensureDayOneStarterRoutine(profile);
+        await _createStarterPlan(profile);
       }
 
       ref.invalidate(profileProvider);
@@ -582,7 +625,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  Future<void> _ensureDayOneStarterRoutine(UserProfile profile) async {
+  TrainingPlanSetup get _trainingSetup => TrainingPlanSetup(
+        daysPerWeek: _trainingDays ?? TrainingPlanSetup.defaults.daysPerWeek,
+        focus: _trainingFocus ?? TrainingPlanSetup.defaults.focus,
+        equipment: _trainingEquipment ?? TrainingPlanSetup.defaults.equipment,
+        customKits: _customKits,
+        minutesPerDay: _sessionLength?.minutes,
+        cardio: _planCardio,
+      );
+
+  Future<void> _createStarterPlan(UserProfile profile) async {
     try {
       final existing = await ref.read(routineServiceProvider).getRoutines();
       final userOwned = existing
@@ -602,24 +654,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       final catalog = await exerciseService.fetchExercises();
       if (catalog.isEmpty) return;
 
-      final goal = (profile.fitnessGoal ?? _fitnessGoal ?? '').toLowerCase();
-      final desiredIds = goal.contains('fuerza') || goal.contains('strength')
-          ? const ['pecho', 'dorsal', 'cuadriceps', 'hombro_frontal']
-          : const ['pecho', 'dorsal', 'cuadriceps', 'gluteo', 'hombro_lateral'];
-      final targets = SmartRoutineCatalog.targets
-          .where((t) => desiredIds.contains(t.id))
-          .toList();
-      if (targets.isEmpty) return;
-
-      final starter = SmartRoutineBuilder.build(
-        targets: targets,
+      final setup = _trainingSetup;
+      unawaited(TrainingPlanSetupStore().save(setup));
+      final plan = TrainingPlanBuilder.build(
+        setup: setup,
         catalog: catalog,
-        recent: const [],
         languageCode: lang,
-        name: lang == 'en' ? 'Day 1 Full Body' : 'Día 1 Cuerpo Completo',
+        fitnessGoal: profile.fitnessGoal ?? _fitnessGoal,
+        experienceLevel: profile.experienceLevel ?? _experienceLevel,
       );
-      if (starter.exercises.isNotEmpty) {
-        await ref.read(routineServiceProvider).createRoutine(starter);
+      final service = ref.read(routineServiceProvider);
+      // Al revés para que el día 1 quede arriba en la lista.
+      for (final routine in plan.reversed) {
+        await service.createRoutine(routine);
       }
     } catch (_) {
       // Nunca interrumpir el cierre del onboarding si falla la creación opcional.
@@ -805,6 +852,62 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 () => _fitnessGoal = l10n.canonicalGoal(g)),
                             onExperienceChanged: (e) => setState(() =>
                                 _experienceLevel = l10n.canonicalExperience(e)),
+                          ),
+                        _OnboardingStepKind.trainingDays => _StepScaffold(
+                            title: l10n.trainingDaysTitle,
+                            subtitle: l10n.trainingDaysSubtitle,
+                            child: TrainingDaysPicker(
+                              l10n: l10n,
+                              accent: accent,
+                              days: _trainingDays,
+                              recommended:
+                                  _experienceLevel == 'principiante' ? 3 : 4,
+                              onChanged: (days) =>
+                                  setState(() => _trainingDays = days),
+                            ),
+                          ),
+                        _OnboardingStepKind.trainingFocus => _StepScaffold(
+                            title: l10n.trainingFocusTitle,
+                            subtitle: l10n.trainingFocusSubtitle,
+                            child: TrainingFocusPicker(
+                              l10n: l10n,
+                              accent: accent,
+                              languageCode: _preferredLanguage,
+                              focus: _trainingFocus,
+                              gender: _gender,
+                              onChanged: (focus) =>
+                                  setState(() => _trainingFocus = focus),
+                            ),
+                          ),
+                        _OnboardingStepKind.trainingEquipment => _StepScaffold(
+                            title: l10n.trainingEquipmentTitle,
+                            subtitle: l10n.trainingEquipmentSubtitle,
+                            child: TrainingEquipmentPicker(
+                              l10n: l10n,
+                              accent: accent,
+                              languageCode: _preferredLanguage,
+                              equipment: _trainingEquipment,
+                              customKits: _customKits,
+                              onChanged: (equipment) => setState(
+                                  () => _trainingEquipment = equipment),
+                              onKitsChanged: (kits) =>
+                                  setState(() => _customKits = kits),
+                            ),
+                          ),
+                        _OnboardingStepKind.trainingSession => _StepScaffold(
+                            title: l10n.trainingSessionTitle,
+                            subtitle: l10n.trainingSessionSubtitle,
+                            child: TrainingSessionPicker(
+                              l10n: l10n,
+                              accent: accent,
+                              languageCode: _preferredLanguage,
+                              length: _sessionLength,
+                              cardio: _planCardio,
+                              onLength: (length) =>
+                                  setState(() => _sessionLength = length),
+                              onCardio: (cardio) =>
+                                  setState(() => _planCardio = cardio),
+                            ),
                           ),
                         _OnboardingStepKind.activityLevel => _ActivityLevelStep(
                             l10n: l10n,

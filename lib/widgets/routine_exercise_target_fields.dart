@@ -33,6 +33,7 @@ class _SetRowControllers {
     required int reps,
     required double? weightKg,
     required String unitSystem,
+    this.setType = 'normal',
   })  : repsController = TextEditingController(text: '$reps'),
         weightController = TextEditingController(
           text: weightKg == null
@@ -42,6 +43,7 @@ class _SetRowControllers {
 
   final TextEditingController repsController;
   final TextEditingController weightController;
+  final String setType;
 
   void dispose() {
     repsController.dispose();
@@ -81,6 +83,7 @@ class _RoutineExerciseTargetFieldsState extends State<RoutineExerciseTargetField
           reps: detail.reps,
           weightKg: detail.weight,
           unitSystem: widget.unitSystem,
+          setType: detail.setType,
         ),
       );
     }
@@ -123,7 +126,7 @@ class _RoutineExerciseTargetFieldsState extends State<RoutineExerciseTargetField
         weightKg = UnitConverter.displayToKg(display, widget.unitSystem);
       }
 
-      details.add(RoutineSetTarget(reps: reps, weight: weightKg));
+      details.add(RoutineSetTarget(reps: reps, weight: weightKg, setType: row.setType));
     }
 
     if (details.isEmpty) return;
@@ -161,7 +164,9 @@ class _RoutineExerciseTargetFieldsState extends State<RoutineExerciseTargetField
   bool _detailsEqual(List<RoutineSetTarget> a, List<RoutineSetTarget> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if (a[i].reps != b[i].reps || a[i].weight != b[i].weight) return false;
+      if (a[i].reps != b[i].reps || a[i].weight != b[i].weight || a[i].setType != b[i].setType) {
+        return false;
+      }
     }
     return true;
   }
@@ -193,7 +198,7 @@ class _RoutineExerciseTargetFieldsState extends State<RoutineExerciseTargetField
         weightKg = UnitConverter.displayToKg(display, widget.unitSystem);
       }
     }
-    return RoutineSetTarget(reps: reps, weight: weightKg);
+    return RoutineSetTarget(reps: reps, weight: weightKg, setType: row.setType);
   }
 
   void _removeSet(int index) {
