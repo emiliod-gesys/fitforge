@@ -157,12 +157,12 @@ enum TrainingEquipment {
   }
 }
 
-/// 1 hora recorta el día. 1 hora y media lo alarga. 2 horas suma
-/// ejercicios y una serie en los básicos.
+/// El tiempo solo cambia cuántos ejercicios entran. Ninguno pasa de 4 series.
+/// 1 hora: 5. 1 hora y media: 7. 2 horas: 9. El cardio, si lo hay, cuenta.
 enum SessionLength {
-  oneHour(60, strengthExercises: 6, warmupSets: 1, cardioMinutes: 15),
-  ninetyMinutes(90, strengthExercises: 8, warmupSets: 1, cardioMinutes: 20),
-  twoHours(120, strengthExercises: 10, warmupSets: 2, cardioMinutes: 25);
+  oneHour(60, strengthExercises: 5, warmupSets: 1, cardioMinutes: 15),
+  ninetyMinutes(90, strengthExercises: 7, warmupSets: 1, cardioMinutes: 20),
+  twoHours(120, strengthExercises: 9, warmupSets: 1, cardioMinutes: 25);
 
   const SessionLength(
     this.minutes, {

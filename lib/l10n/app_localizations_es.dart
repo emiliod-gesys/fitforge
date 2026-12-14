@@ -6229,15 +6229,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trainingSessionOneHourHint =>
-      'Unos 6 ejercicios, para terminar en una hora.';
+      'Hasta 5 ejercicios y 4 series por ejercicio.';
 
   @override
   String get trainingSessionNinetyHint =>
-      'Unos 8 ejercicios, entre la hora y las dos.';
+      'Hasta 7 ejercicios y 4 series por ejercicio.';
 
   @override
   String get trainingSessionTwoHoursHint =>
-      'Más ejercicios y una serie extra en los básicos.';
+      'Hasta 9 ejercicios y 4 series por ejercicio.';
 
   @override
   String get trainingCardioTitle => '¿Cardio al final?';

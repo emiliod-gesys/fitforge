@@ -2278,9 +2278,9 @@
   "routineCleanupWarning": "Las rutinas borradas no se pueden recuperar.",
   "trainingSessionTitle": "¿Cuánto tiempo le dedicas a cada día?",
   "trainingSessionSubtitle": "Con eso definimos qué tan largo queda el entreno.",
-  "trainingSessionOneHourHint": "Unos 6 ejercicios, para terminar en una hora.",
-  "trainingSessionNinetyHint": "Unos 8 ejercicios, entre la hora y las dos.",
-  "trainingSessionTwoHoursHint": "Más ejercicios y una serie extra en los básicos.",
+  "trainingSessionOneHourHint": "Hasta 5 ejercicios y 4 series por ejercicio.",
+  "trainingSessionNinetyHint": "Hasta 7 ejercicios y 4 series por ejercicio.",
+  "trainingSessionTwoHoursHint": "Hasta 9 ejercicios y 4 series por ejercicio.",
   "trainingCardioTitle": "¿Cardio al final?",
   "trainingCardioHint": "{minutes} min al cierre de cada día.",
   "@trainingCardioHint": {

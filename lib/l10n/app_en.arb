@@ -2236,9 +2236,9 @@
   "routineCleanupWarning": "Deleted routines can't be recovered.",
   "trainingSessionTitle": "How long is each training day?",
   "trainingSessionSubtitle": "That decides how long each workout is.",
-  "trainingSessionOneHourHint": "About 6 exercises, done within the hour.",
-  "trainingSessionNinetyHint": "About 8 exercises, between one and two hours.",
-  "trainingSessionTwoHoursHint": "More exercises and an extra set on the main lifts.",
+  "trainingSessionOneHourHint": "Up to 5 exercises, and no more than 4 sets each.",
+  "trainingSessionNinetyHint": "Up to 7 exercises, and no more than 4 sets each.",
+  "trainingSessionTwoHoursHint": "Up to 9 exercises, and no more than 4 sets each.",
   "trainingCardioTitle": "Cardio at the end?",
   "trainingCardioHint": "{minutes} min at the end of each day.",
   "@trainingCardioHint": {

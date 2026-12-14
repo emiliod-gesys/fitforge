@@ -56,7 +56,7 @@ void main() {
           if (plan.length != days) problems.add('$days $focus $equipment: ${plan.length} días');
           for (final routine in plan) {
             final count = routine.exercises.length;
-            if (count < 4 || count > 6) {
+            if (count < 4 || count > 5) {
               problems.add('${routine.name} $focus $equipment: $count ejercicios');
             }
             if (ids(routine).length != count) problems.add('${routine.name}: repetidos');
@@ -115,8 +115,8 @@ void main() {
     final plan = build(4, TrainingFocus.fullBody, TrainingEquipment.largeGym, goal: 'Fuerza');
     final bench = plan.first.exercises.first;
     expect(bench.targetReps, 6);
-    expect(bench.targetSetDetails.where((set) => !set.isWarmup), hasLength(4));
-    expect(bench.targetSets, lessThanOrEqualTo(5));
+    expect(bench.targetSetDetails.where((set) => !set.isWarmup).length, lessThanOrEqualTo(4));
+    expect(bench.targetSets, lessThanOrEqualTo(4));
   });
 
   test('2 horas deja el día más largo que 1 hora', () {
@@ -124,8 +124,10 @@ void main() {
     final long = build(4, TrainingFocus.fullBody, TrainingEquipment.largeGym, minutes: 120);
     for (var i = 0; i < short.length; i++) {
       expect(long[i].exercises.length, greaterThan(short[i].exercises.length), reason: long[i].name);
-      expect(long[i].exercises.length, lessThanOrEqualTo(10));
-      expect(long[i].exercises.first.targetSets, greaterThan(short[i].exercises.first.targetSets));
+      expect(short[i].exercises.length, lessThanOrEqualTo(5));
+      expect(long[i].exercises.length, lessThanOrEqualTo(9));
+      expect(short[i].exercises.first.targetSets, lessThanOrEqualTo(4));
+      expect(long[i].exercises.first.targetSets, lessThanOrEqualTo(4));
     }
   });
 
@@ -189,7 +191,9 @@ void main() {
     for (var i = 0; i < hour.length; i++) {
       expect(mid[i].exercises.length, greaterThan(hour[i].exercises.length), reason: mid[i].name);
       expect(two[i].exercises.length, greaterThan(mid[i].exercises.length), reason: two[i].name);
-      expect(mid[i].exercises.length, lessThanOrEqualTo(8));
+      expect(hour[i].exercises.length, lessThanOrEqualTo(5));
+      expect(mid[i].exercises.length, lessThanOrEqualTo(7));
+      expect(two[i].exercises.length, lessThanOrEqualTo(9));
       expect(mid[i].exercises.first.targetSetDetails.where((set) => set.isWarmup), hasLength(1));
     }
     final withCardio = build(
@@ -211,15 +215,19 @@ void main() {
     final longOpener = two.first.exercises.first;
     expect(opener.targetSetDetails.where((set) => set.isWarmup), hasLength(1));
     expect(midOpener.targetSetDetails.where((set) => set.isWarmup), hasLength(1));
-    expect(longOpener.targetSetDetails.where((set) => set.isWarmup), hasLength(2));
-    expect(opener.targetSets, lessThanOrEqualTo(5));
-    expect(midOpener.targetSets, lessThanOrEqualTo(5));
-    expect(longOpener.targetSets, lessThanOrEqualTo(5));
+    expect(longOpener.targetSetDetails.where((set) => set.isWarmup), hasLength(1));
+    expect(opener.targetSets, lessThanOrEqualTo(4));
+    expect(midOpener.targetSets, lessThanOrEqualTo(4));
+    expect(longOpener.targetSets, lessThanOrEqualTo(4));
     expect(opener.targetSetDetails.first.isWarmup, isTrue);
     for (final routine in hour) {
       for (final exercise in routine.exercises.skip(1)) {
         expect(exercise.targetSetDetails.where((set) => set.isWarmup), isEmpty);
-        expect(exercise.targetSets, lessThanOrEqualTo(5));
+      }
+    }
+    for (final routine in [...hour, ...mid, ...two]) {
+      for (final exercise in routine.exercises) {
+        expect(exercise.targetSets, lessThanOrEqualTo(4));
       }
     }
   });

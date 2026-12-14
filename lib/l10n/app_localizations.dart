@@ -10590,19 +10590,19 @@ abstract class AppLocalizations {
   /// No description provided for @trainingSessionOneHourHint.
   ///
   /// In es, this message translates to:
-  /// **'Unos 6 ejercicios, para terminar en una hora.'**
+  /// **'Hasta 5 ejercicios y 4 series por ejercicio.'**
   String get trainingSessionOneHourHint;
 
   /// No description provided for @trainingSessionNinetyHint.
   ///
   /// In es, this message translates to:
-  /// **'Unos 8 ejercicios, entre la hora y las dos.'**
+  /// **'Hasta 7 ejercicios y 4 series por ejercicio.'**
   String get trainingSessionNinetyHint;
 
   /// No description provided for @trainingSessionTwoHoursHint.
   ///
   /// In es, this message translates to:
-  /// **'Más ejercicios y una serie extra en los básicos.'**
+  /// **'Hasta 9 ejercicios y 4 series por ejercicio.'**
   String get trainingSessionTwoHoursHint;
 
   /// No description provided for @trainingCardioTitle.

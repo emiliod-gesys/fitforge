@@ -354,9 +354,10 @@ enum _Day {
 /// La prioridad suma volumen y ejercicios a esa zona en los días donde
 /// encaja, pero el reparto sigue cubriendo todo el cuerpo.
 abstract final class TrainingPlanBuilder {
-  static const maxSets = 5;
+  /// Series de trabajo más la aproximación de apertura.
+  static const maxSets = 4;
 
-  /// 1 hora: 6 ejercicios. 1 hora y media: 8. 2 horas: 10.
+  /// 1 hora: 5 ejercicios. 1 hora y media: 7. 2 horas: 9.
   static int strengthCap(int? minutesPerDay) =>
       (SessionLength.fromMinutes(minutesPerDay) ?? SessionLength.oneHour).strengthExercises;
 
@@ -373,8 +374,8 @@ abstract final class TrainingPlanBuilder {
     final kits = setup.kits;
     final prescription = _Prescription.from(fitnessGoal, experienceLevel);
     final length = SessionLength.fromMinutes(setup.minutesPerDay) ?? SessionLength.oneHour;
-    final cap = length.strengthExercises;
-    final extraCompoundSet = length == SessionLength.twoHours;
+    final cardio = _cardioExercise(setup, byId);
+    final cap = length.strengthExercises - (cardio == null ? 0 : 1);
     final days = _split(setup.daysPerWeek, setup.focus, kits);
     final slotUses = <_Slot, int>{};
     final dayLabels = _dayLabels(days, languageCode);
@@ -397,7 +398,6 @@ abstract final class TrainingPlanBuilder {
       }
       if (picks.isEmpty) continue;
       final fitted = _fitPicks(picks, cap);
-      final cardio = _cardioExercise(setup, byId);
       final muscles = _muscleLabels(fitted, languageCode);
       if (cardio != null && !muscles.contains('Cardio')) muscles.add('Cardio');
 
@@ -414,7 +414,6 @@ abstract final class TrainingPlanBuilder {
                 fitted[i],
                 i,
                 prescription,
-                extraCompoundSet: extraCompoundSet,
                 warmupSets: length.warmupSets,
                 opensSession: i == 0,
               ),
@@ -644,7 +643,7 @@ abstract final class TrainingPlanBuilder {
     return ordered;
   }
 
-  /// Quita aislamientos hasta que el día quepa. No baja de 4 si ya se pudieron armar.
+  /// Quita aislamientos hasta que el día quepa en el tiempo elegido.
   static List<_Pick> _fitPicks(List<_Pick> picks, int cap) {
     bool tooMuchCore(_Pick item) =>
         item.slot.group == _Group.core &&
@@ -659,11 +658,14 @@ abstract final class TrainingPlanBuilder {
       return null;
     }
 
-    while (picks.length > cap && picks.length > 4) {
+    while (picks.length > cap) {
       final index = drop((item) =>
-              !item.priority && !item.slot.compound && (item.slot.group != _Group.core || tooMuchCore(item))) ??
-          drop((item) => !item.slot.compound && (item.slot.group != _Group.core || tooMuchCore(item))) ??
-          drop(spareCompound);
+              !item.priority &&
+              !item.slot.compound &&
+              (item.slot.group != _Group.core || tooMuchCore(item))) ??
+          drop(spareCompound) ??
+          drop((item) => !item.slot.compound && !item.priority) ??
+          drop((item) => !item.slot.compound);
       if (index == null) break;
       picks.removeAt(index);
     }
@@ -735,7 +737,6 @@ abstract final class TrainingPlanBuilder {
     _Pick pick,
     int index,
     _Prescription prescription, {
-    required bool extraCompoundSet,
     required int warmupSets,
     required bool opensSession,
   }) {
@@ -744,11 +745,11 @@ abstract final class TrainingPlanBuilder {
         : pick.slot.compound
             ? prescription.compound
             : prescription.accessory;
-    final longer = extraCompoundSet && pick.slot.compound ? 1 : 0;
     final warmups = opensSession ? warmupSets : 0;
+    final room = math.max(1, maxSets - warmups);
     final working = math.min(
-      maxSets - warmups,
-      dose.sets + (pick.priority ? 1 : 0) + longer,
+      room,
+      dose.sets + (pick.priority ? 1 : 0),
     );
     final work = RoutineSetTarget(reps: dose.reps);
     final warmup = RoutineSetTarget(reps: dose.reps, setType: WorkoutSetType.warmup.code);
