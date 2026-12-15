@@ -101,9 +101,12 @@ class ProfileService {
       ...data,
       'updated_at': DateTime.now().toIso8601String(),
     };
-    // Un borrador a medias no puede borrar el objetivo ya elegido.
+    // Un borrador a medias no puede borrar el objetivo ni la experiencia.
     if (payload.containsKey('fitness_goal') && payload['fitness_goal'] == null) {
       payload.remove('fitness_goal');
+    }
+    if (payload.containsKey('experience_level') && payload['experience_level'] == null) {
+      payload.remove('experience_level');
     }
     if (data.containsKey('display_name') && data['display_name'] != null) {
       payload['search_name'] = (data['display_name'] as String).toLowerCase();
@@ -118,6 +121,34 @@ class ProfileService {
       final hasKey = await _hasKeyForProvider(row['ai_provider'] as String?);
       await _profileCache?.save(user.id, row, hasAiKey: hasKey);
     }
+  }
+
+  /// Cambia objetivo, experiencia, actividad o presupuesto. El update normal
+  /// no puede pisarlos después del onboarding: así una reinstalación o un APK
+  /// viejo no los devuelve a los valores por defecto.
+  Future<void> setTrainingPreferences({
+    String? fitnessGoal,
+    bool setFitnessGoal = false,
+    String? experienceLevel,
+    bool setExperience = false,
+    String? activityLevel,
+    bool setActivity = false,
+    int? calorieAdjustmentPct,
+    bool setCalorieAdjustment = false,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    await _client.rpc('set_training_preferences', params: {
+      'p_fitness_goal': fitnessGoal,
+      'p_set_fitness_goal': setFitnessGoal,
+      'p_experience_level': experienceLevel,
+      'p_set_experience': setExperience,
+      'p_activity_level': activityLevel,
+      'p_set_activity': setActivity,
+      'p_calorie_adjustment_pct': calorieAdjustmentPct,
+      'p_set_calorie_adjustment': setCalorieAdjustment,
+    });
+    await getProfile();
   }
 
   /// Ata una compra de tienda a esta cuenta. Falso si el token ya es de otra.

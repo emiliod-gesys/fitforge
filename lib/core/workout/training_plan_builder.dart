@@ -421,6 +421,7 @@ abstract final class TrainingPlanBuilder {
           ],
           createdAt: timestamp,
           updatedAt: timestamp,
+          isWeeklyPlan: true,
         ),
       );
     }

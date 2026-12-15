@@ -2244,7 +2244,7 @@
       "count": { "type": "int" }
     }
   },
-  "trainingPlanPreviewSubtitle": "Puedes editar cada rutina después de guardarla.",
+  "trainingPlanPreviewSubtitle": "Al guardarlo se reemplaza el plan semanal anterior. Las demás rutinas se quedan.",
   "trainingPlanSave": "Guardar {count} rutinas",
   "@trainingPlanSave": {
     "placeholders": {

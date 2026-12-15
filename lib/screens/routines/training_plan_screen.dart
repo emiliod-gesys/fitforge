@@ -134,9 +134,20 @@ class _TrainingPlanScreenState extends ConsumerState<TrainingPlanScreen> {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      final hasRoom = await RoutineCleanupDialog.ensureRoom(context, ref, incoming: _plan.length);
+      ref.invalidate(routinesProvider);
+      final existing = await ref.read(routinesProvider.future);
+      final previous = existing.where((routine) => routine.isFromWeeklyPlan).toList();
+      final hasRoom = await RoutineCleanupDialog.ensureRoom(
+        context,
+        ref,
+        incoming: _plan.length,
+        freeing: previous.length,
+      );
       if (!hasRoom || !mounted) return;
       final service = ref.read(routineServiceProvider);
+      for (final routine in previous) {
+        await service.deleteRoutine(routine.id);
+      }
       // Al revés para que el día 1 quede arriba en la lista.
       for (final routine in _plan.reversed) {
         await service.createRoutine(routine);

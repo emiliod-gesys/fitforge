@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../core/constants/app_constants.dart';
 import '../core/utils/exercise_load.dart';
@@ -608,6 +609,35 @@ class WorkoutService {
     await withNetworkTimeout(query);
   }
 
+  /// Crea el entreno nuevo antes de borrar los que quedaron abiertos.
+  /// Si la red se corta a mitad de camino, la sesión ya existe y las series
+  /// pueden volver a colgarse de ella. Borrar primero dejaba la pantalla
+  /// abierta sobre un entreno que el servidor ya no tenía.
+  Future<void> _publishStartedWorkout({
+    required String workoutId,
+    required String userId,
+    required String? routineId,
+    required String name,
+    required DateTime startedAt,
+    required List<WorkoutExercise> exercises,
+  }) async {
+    final started = startedAt.toUtc().toIso8601String();
+    await _client.from('workouts').insert({
+      'id': workoutId,
+      'user_id': userId,
+      'routine_id': routineId,
+      'name': name,
+      'started_at': started,
+      'last_activity_at': started,
+    });
+    try {
+      await _closeStaleActiveWorkouts(userId, keepWorkoutId: workoutId);
+    } catch (_) {}
+    for (final ex in exercises) {
+      await _addExerciseToWorkout(workoutId, ex);
+    }
+  }
+
   Future<List<WorkoutExercise>> _getWorkoutExercises(String workoutId) async {
     final exercisesData = await withNetworkTimeout(
       _client
@@ -665,20 +695,14 @@ class WorkoutService {
     }
 
     if (offline == null) {
-      await _closeStaleActiveWorkouts(userId);
-      await _client.from('workouts').insert({
-        'id': workoutId,
-        'user_id': userId,
-        'routine_id': routineId,
-        'name': name,
-        'started_at': startedAt.toIso8601String(),
-        'last_activity_at': startedAt.toIso8601String(),
-      });
-      if (workoutExercises != null) {
-        for (final ex in workoutExercises) {
-          await _addExerciseToWorkout(workoutId, ex);
-        }
-      }
+      await _publishStartedWorkout(
+        workoutId: workoutId,
+        userId: userId,
+        routineId: routineId,
+        name: name,
+        startedAt: startedAt,
+        exercises: workoutExercises ?? const [],
+      );
       return Workout(
         id: workoutId,
         userId: userId,
@@ -704,20 +728,14 @@ class WorkoutService {
     await offline.persistActiveWorkout(workout, pendingSync: true);
 
     final synced = await offline.runRemoteOrQueue(
-      () async {
-        await _closeStaleActiveWorkouts(userId);
-        await _client.from('workouts').insert({
-          'id': workout.id,
-          'user_id': userId,
-          'routine_id': routineId,
-          'name': name,
-          'started_at': startedAt.toIso8601String(),
-          'last_activity_at': startedAt.toIso8601String(),
-        });
-        for (final ex in workout.exercises) {
-          await _addExerciseToWorkout(workout.id, ex);
-        }
-      },
+      () => _publishStartedWorkout(
+        workoutId: workout.id,
+        userId: userId,
+        routineId: routineId,
+        name: name,
+        startedAt: startedAt,
+        exercises: workout.exercises,
+      ),
       fallbackType: SyncOperationType.startWorkout,
       workoutId: workout.id,
       payload: {
@@ -1490,7 +1508,7 @@ class WorkoutService {
     double? elevationLossMeters,
   }) async {
     final elevation = (elevationGainMeters != null && elevationLossMeters != null)
-        ? (gain: elevationGainMeters!, loss: elevationLossMeters!)
+        ? (gain: elevationGainMeters, loss: elevationLossMeters)
         : RunnerTracking.elevationFromRoute(route, sessionFinalize: true);
     final simplified = RunnerTracking.simplifyRoute(route);
     await _client.from('workouts').update({
@@ -2047,6 +2065,96 @@ class WorkoutService {
     );
   }
 
+  Future<void> _upsertLoggedSet({
+    required String workoutExerciseId,
+    required WorkoutSet set,
+    String? workoutId,
+  }) async {
+    final row = {
+      'id': set.id,
+      'workout_exercise_id': workoutExerciseId,
+      ...set.toJson(),
+    };
+    try {
+      await _client.from('workout_sets').upsert(row);
+    } on PostgrestException catch (error) {
+      final canRestore = error.code == '42501' &&
+          workoutId != null &&
+          workoutId.isNotEmpty &&
+          await _restoreLocalExercise(workoutId, workoutExerciseId);
+      if (!canRestore) rethrow;
+      await _client.from('workout_sets').upsert(row);
+    }
+  }
+
+  /// Vuelve a subir el entreno local si el servidor ya no tiene el ejercicio.
+  /// Pasa cuando la sesión se borró o el alta se cortó antes de crear las series.
+  Future<bool> _restoreLocalExercise(String workoutId, String workoutExerciseId) async {
+    final offline = _offline;
+    final userId = SupabaseService.currentUser?.id;
+    if (offline == null || userId == null) return false;
+
+    final existing = await _client
+        .from('workout_exercises')
+        .select('id')
+        .eq('id', workoutExerciseId)
+        .maybeSingle();
+    if (existing != null) return false;
+
+    final local = await offline.localWorkout(workoutId);
+    if (local == null || local.userId != userId) return false;
+
+    await _client.from('workouts').upsert({
+      'id': local.id,
+      'user_id': userId,
+      'routine_id': local.routineId,
+      'name': local.name,
+      'started_at': local.startedAt.toUtc().toIso8601String(),
+      'last_activity_at': (local.lastActivityAt ?? local.startedAt).toUtc().toIso8601String(),
+      'duration_minutes': local.durationMinutes,
+      'total_volume': local.totalVolume,
+      if (local.completedAt != null)
+        'completed_at': local.completedAt!.toUtc().toIso8601String(),
+      if (local.activeCaloriesKcal != null)
+        'active_calories_kcal': local.activeCaloriesKcal,
+      if (local.notes != null && local.notes!.isNotEmpty) 'notes': local.notes,
+    });
+
+    final match = local.exercises.where((exercise) => exercise.id == workoutExerciseId);
+    final exercises = match.isEmpty ? local.exercises : match.toList();
+    for (final exercise in exercises) {
+      await _upsertExerciseWithSets(local.id, exercise);
+    }
+    return exercises.isNotEmpty;
+  }
+
+  Future<void> _upsertExerciseWithSets(String workoutId, WorkoutExercise exercise) async {
+    final exId = exercise.id.isEmpty ? _uuid.v4() : exercise.id;
+    await _client.from('workout_exercises').upsert({
+      'id': exId,
+      'workout_id': workoutId,
+      'exercise_id': exercise.exerciseId,
+      'exercise_name': exercise.exerciseName,
+      'image_url': exercise.imageUrl,
+      'order_index': exercise.orderIndex,
+      'notes': exercise.notes,
+      'superset_group_id': exercise.supersetGroupId,
+      'superset_slot': exercise.supersetSlot,
+    });
+
+    if (exercise.sets.isEmpty) return;
+    final setRows = exercise.sets
+        .map(
+          (set) => {
+            'id': set.id.isEmpty ? _uuid.v4() : set.id,
+            'workout_exercise_id': exId,
+            ...set.toJson(),
+          },
+        )
+        .toList();
+    await _client.from('workout_sets').upsert(setRows);
+  }
+
   Future<void> logSet(String workoutExerciseId, WorkoutSet set, {String? workoutId}) async {
     final resolvedSet = set.id.isEmpty
         ? WorkoutSet(
@@ -2077,11 +2185,11 @@ class WorkoutService {
 
     if (offline != null && workoutId != null && workoutId.isNotEmpty) {
       await offline.runRemoteOrQueue(
-        () => _client.from('workout_sets').upsert({
-          'id': resolvedSet.id,
-          'workout_exercise_id': workoutExerciseId,
-          ...resolvedSet.toJson(),
-        }),
+        () => _upsertLoggedSet(
+          workoutExerciseId: workoutExerciseId,
+          set: resolvedSet,
+          workoutId: workoutId,
+        ),
         fallbackType: SyncOperationType.logSet,
         workoutId: workoutId,
         payload: {
@@ -2098,11 +2206,11 @@ class WorkoutService {
       return;
     }
 
-    await _client.from('workout_sets').upsert({
-      'id': resolvedSet.id,
-      'workout_exercise_id': workoutExerciseId,
-      ...resolvedSet.toJson(),
-    });
+    await _upsertLoggedSet(
+      workoutExerciseId: workoutExerciseId,
+      set: resolvedSet,
+      workoutId: workoutId,
+    );
     if (resolvedSet.completed && workoutId != null) {
       await _touchLastActivity(workoutId);
     }

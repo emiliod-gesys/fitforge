@@ -226,11 +226,24 @@ class WorkoutSyncService {
     final workoutExerciseId = op.payload['workout_exercise_id'] as String;
     final setMap = Map<String, dynamic>.from(op.payload['set'] as Map);
     final set = WorkoutSet.fromJson(setMap);
-    await _client.from('workout_sets').upsert({
+    final row = {
       'id': set.id.isEmpty ? _uuid.v4() : set.id,
       'workout_exercise_id': workoutExerciseId,
       ...set.toJson(),
-    });
+    };
+    try {
+      await _client.from('workout_sets').upsert(row);
+    } on PostgrestException catch (error) {
+      if (error.code != '42501') rethrow;
+      final local = await _localStore.getWorkout(op.workoutId);
+      if (local == null) rethrow;
+      final match = local.exercises.where((exercise) => exercise.id == workoutExerciseId);
+      final exercises = match.isEmpty ? local.exercises : match.toList();
+      for (final exercise in exercises) {
+        await _insertExercise(op.workoutId, exercise);
+      }
+      await _client.from('workout_sets').upsert(row);
+    }
   }
 
   Future<void> _syncDeleteSet(SyncOperation op) async {

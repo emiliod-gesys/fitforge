@@ -6187,7 +6187,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trainingPlanPreviewSubtitle =>
-      'Puedes editar cada rutina después de guardarla.';
+      'Al guardarlo se reemplaza el plan semanal anterior. Las demás rutinas se quedan.';
 
   @override
   String trainingPlanSave(int count) {

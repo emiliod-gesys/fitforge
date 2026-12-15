@@ -17,15 +17,18 @@ abstract final class RoutineCleanupDialog {
     BuildContext context,
     WidgetRef ref, {
     required int incoming,
+    int freeing = 0,
   }) async {
     ref.invalidate(routineLimitStatusProvider);
     final status = await ref.read(routineLimitStatusProvider.future);
-    final needed = status.used + incoming - status.limit;
+    final needed = status.used - freeing + incoming - status.limit;
     if (needed <= 0) return true;
     if (!context.mounted) return false;
 
     final routines = await ref.read(routinesProvider.future);
-    final deletable = routines.where((r) => !r.isHyroxSystem && !r.isRunnerSystem).toList()
+    final deletable = routines
+        .where((r) => !r.isHyroxSystem && !r.isRunnerSystem && (freeing == 0 || !r.isFromWeeklyPlan))
+        .toList()
       ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
     if (deletable.length < needed || !context.mounted) return false;
 

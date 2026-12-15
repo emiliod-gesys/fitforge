@@ -63,6 +63,7 @@ class RoutineCacheStore {
       'is_hyrox_system': routine.isHyroxSystem,
       if (routine.hyroxLevel != null) 'hyrox_level': routine.hyroxLevel!.code,
       'is_runner_system': routine.isRunnerSystem,
+      'is_weekly_plan': routine.isWeeklyPlan,
       if (routine.runnerType != null) 'runner_type': routine.runnerType!.code,
       'exercises': routine.exercises.map((e) => e.toJson()).toList(),
     };

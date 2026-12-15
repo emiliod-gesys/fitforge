@@ -390,6 +390,7 @@ class RoutineService {
       'description': description == null || description.isEmpty ? null : description,
       'target_muscles': routine.targetMuscles,
       'is_ai_generated': routine.isAiGenerated,
+      if (routine.isWeeklyPlan) 'is_weekly_plan': true,
       'updated_at': now,
     });
 
@@ -422,6 +423,7 @@ class RoutineService {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       isAiGenerated: routine.isAiGenerated,
+      isWeeklyPlan: routine.isWeeklyPlan,
     );
   }
 

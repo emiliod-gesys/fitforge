@@ -85,9 +85,10 @@ class _CalorieBudgetEditorBodyState extends ConsumerState<_CalorieBudgetEditorBo
     try {
       final defaultPct = CalorieBudgetAdjustment.defaultPercent(widget.profile?.fitnessGoal);
       final value = _adjustmentPct == defaultPct ? null : _adjustmentPct;
-      await ref.read(profileServiceProvider).updateProfile({
-        'calorie_adjustment_pct': value,
-      });
+      await ref.read(profileServiceProvider).setTrainingPreferences(
+            calorieAdjustmentPct: value,
+            setCalorieAdjustment: true,
+          );
       ref.invalidate(profileProvider);
       ref.invalidate(dailyNutritionProvider);
       if (mounted) {

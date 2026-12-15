@@ -10530,7 +10530,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingPlanPreviewSubtitle.
   ///
   /// In es, this message translates to:
-  /// **'Puedes editar cada rutina después de guardarla.'**
+  /// **'Al guardarlo se reemplaza el plan semanal anterior. Las demás rutinas se quedan.'**
   String get trainingPlanPreviewSubtitle;
 
   /// No description provided for @trainingPlanSave.

@@ -431,14 +431,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  bool _accountAlreadyOnboarded() {
+  bool _canWriteOnboardingDraft() {
     final existing = ref.read(profileProvider).valueOrNull;
-    return existing != null && existing.hasCompletedOnboarding;
+    // Sin el perfil no hay forma de saber si la cuenta ya eligió. Guardar
+    // aquí escribiría hipertrofia, actividad moderada y experiencia intermedia.
+    if (existing == null || existing.hasCompletedOnboarding) return false;
+    return true;
   }
 
   Future<void> _saveProfileDraft() async {
     if (_busy) return;
-    if (_accountAlreadyOnboarded()) return;
+    if (!_canWriteOnboardingDraft()) return;
     if (_activityLevel == null) return;
     setState(() => _busy = true);
     try {
@@ -674,7 +677,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _saveProfileDraftQuiet() async {
-    if (_accountAlreadyOnboarded()) return;
+    if (!_canWriteOnboardingDraft()) return;
     final name = _nameController.text.trim();
     if (name.isEmpty ||
         _dateOfBirth == null ||

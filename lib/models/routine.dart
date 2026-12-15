@@ -238,6 +238,9 @@ class Routine {
   final bool isRunnerSystem;
   final RunnerType? runnerType;
 
+  /// La creó el plan semanal. Al guardar otro plan, esta se reemplaza.
+  final bool isWeeklyPlan;
+
   const Routine({
     required this.id,
     required this.userId,
@@ -253,7 +256,19 @@ class Routine {
     this.hyroxLevel,
     this.isRunnerSystem = false,
     this.runnerType,
+    this.isWeeklyPlan = false,
   });
+
+  /// Planes guardados antes de marcar la rutina en la base.
+  static bool looksLikeWeeklyPlanDescription(String? description) {
+    final text = description?.trim() ?? '';
+    return RegExp(
+      r'^(?:Plan de \d+ días · Prioridad:|\d+-day plan · Priority:)',
+    ).hasMatch(text);
+  }
+
+  bool get isFromWeeklyPlan =>
+      isWeeklyPlan || Routine.looksLikeWeeklyPlanDescription(description);
 
   factory Routine.fromJson(Map<String, dynamic> json, {List<RoutineExercise>? exercises}) {
     final hyroxLevelRaw = json['hyrox_level'] as String?;
@@ -273,6 +288,7 @@ class Routine {
       hyroxLevel: hyroxLevelRaw == null ? null : HyroxLevel.fromCode(hyroxLevelRaw),
       isRunnerSystem: json['is_runner_system'] as bool? ?? false,
       runnerType: RunnerType.fromCode(runnerTypeRaw),
+      isWeeklyPlan: json['is_weekly_plan'] as bool? ?? false,
     );
   }
 
@@ -286,6 +302,7 @@ class Routine {
         if (hyroxLevel != null) 'hyrox_level': hyroxLevel!.code,
         if (isRunnerSystem) 'is_runner_system': true,
         if (runnerType != null) 'runner_type': runnerType!.code,
+        if (isWeeklyPlan) 'is_weekly_plan': true,
       };
 
   Routine copyWith({
@@ -300,6 +317,7 @@ class Routine {
     HyroxLevel? hyroxLevel,
     bool? isRunnerSystem,
     RunnerType? runnerType,
+    bool? isWeeklyPlan,
   }) {
     return Routine(
       id: id ?? this.id,
@@ -316,6 +334,7 @@ class Routine {
       hyroxLevel: hyroxLevel ?? this.hyroxLevel,
       isRunnerSystem: isRunnerSystem ?? this.isRunnerSystem,
       runnerType: runnerType ?? this.runnerType,
+      isWeeklyPlan: isWeeklyPlan ?? this.isWeeklyPlan,
     );
   }
 
@@ -359,6 +378,7 @@ class Routine {
       hyroxLevel: null,
       isRunnerSystem: false,
       runnerType: null,
+      isWeeklyPlan: false,
     );
   }
 }

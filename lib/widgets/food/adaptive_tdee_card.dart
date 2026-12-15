@@ -46,9 +46,10 @@ class _AdaptiveTdeeCardState extends ConsumerState<AdaptiveTdeeCard> {
     HapticFeedback.mediumImpact();
     setState(() => _applying = true);
     try {
-      await ref.read(profileServiceProvider).updateProfile({
-        'calorie_adjustment_pct': pct,
-      });
+      await ref.read(profileServiceProvider).setTrainingPreferences(
+            calorieAdjustmentPct: pct,
+            setCalorieAdjustment: true,
+          );
       ref.invalidate(profileProvider);
       ref.invalidate(dailyNutritionProvider);
     } finally {

@@ -60,6 +60,7 @@ void main() {
               problems.add('${routine.name} $focus $equipment: $count ejercicios');
             }
             if (ids(routine).length != count) problems.add('${routine.name}: repetidos');
+            if (!routine.isFromWeeklyPlan) problems.add('${routine.name}: no es del plan');
           }
         }
       }
@@ -237,5 +238,22 @@ void main() {
     expect(plan.first.name, 'Día 1 · Empuje A');
     expect(plan[3].name, 'Día 4 · Empuje B');
     expect(ids(plan[0]).first, isNot(ids(plan[3]).first));
+  });
+
+  test('una rutina hecha a mano no cuenta como plan semanal', () {
+    expect(Routine.looksLikeWeeklyPlanDescription('Pecho y tríceps'), isFalse);
+    expect(
+      Routine.looksLikeWeeklyPlanDescription('Plan de 4 días · Prioridad: Cuerpo completo · Gym grande'),
+      isTrue,
+    );
+    final manual = Routine(
+      id: 'r',
+      userId: 'u',
+      name: 'Día 1 · Empuje A',
+      description: 'La armé yo',
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+    );
+    expect(manual.isFromWeeklyPlan, isFalse);
   });
 }

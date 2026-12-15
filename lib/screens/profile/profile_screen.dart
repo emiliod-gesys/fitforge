@@ -1415,13 +1415,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     if (selected == null || selected == current) return;
-    final patch = <String, dynamic>{'fitness_goal': selected};
     final pct = profile?.calorieAdjustmentPct;
-    if (pct != null &&
-        !CalorieBudgetAdjustment.storedPercentMatchesGoal(selected, pct)) {
-      patch['calorie_adjustment_pct'] = null;
-    }
-    await ref.read(profileServiceProvider).updateProfile(patch);
+    final clearBudget = pct != null &&
+        !CalorieBudgetAdjustment.storedPercentMatchesGoal(selected, pct);
+    await ref.read(profileServiceProvider).setTrainingPreferences(
+          fitnessGoal: selected,
+          setFitnessGoal: true,
+          setCalorieAdjustment: clearBudget,
+        );
     ref.invalidate(profileProvider);
     ref.invalidate(dailyNutritionProvider);
   }
@@ -1463,9 +1464,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     if (selected != null) {
-      await ref.read(profileServiceProvider).updateProfile({
-        'experience_level': l10n.canonicalExperience(selected),
-      });
+      await ref.read(profileServiceProvider).setTrainingPreferences(
+            experienceLevel: l10n.canonicalExperience(selected),
+            setExperience: true,
+          );
       ref.invalidate(profileProvider);
     }
   }
@@ -1523,9 +1525,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     if (selected != null && selected != current) {
-      await ref.read(profileServiceProvider).updateProfile({
-        'activity_level': selected.code,
-      });
+      await ref.read(profileServiceProvider).setTrainingPreferences(
+            activityLevel: selected.code,
+            setActivity: true,
+          );
       ref.invalidate(profileProvider);
       ref.invalidate(dailyNutritionProvider);
     }
