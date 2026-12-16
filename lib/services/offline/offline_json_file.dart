@@ -8,6 +8,10 @@ import 'package:path_provider/path_provider.dart';
 abstract final class OfflineJsonFile {
   static Directory? _rootDir;
 
+  static void debugSetRoot(Directory? dir) {
+    _rootDir = dir;
+  }
+
   static Future<Directory> root() async {
     if (_rootDir != null) return _rootDir!;
     final docs = await getApplicationDocumentsDirectory();

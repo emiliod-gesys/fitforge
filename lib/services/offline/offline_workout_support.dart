@@ -140,7 +140,9 @@ class OfflineWorkoutSupport {
       pendingSync: pendingSync,
       syncedToServer: !pendingSync,
     );
-    await _localStore.setActiveWorkoutId(workout.userId, workout.id);
+    if (workout.isActive) {
+      await _localStore.setActiveWorkoutId(workout.userId, workout.id);
+    }
   }
 
   Future<bool> wasWorkoutSyncedToServer(String workoutId) =>

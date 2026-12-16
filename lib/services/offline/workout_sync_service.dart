@@ -287,7 +287,17 @@ class WorkoutSyncService {
         }).eq('id', exercise.id);
       }
     }
-    await _localStore.markSynced(op.workoutId);
+    final completedRaw = op.payload['completed_at'] as String?;
+    final completedAt = completedRaw == null
+        ? SupabaseDateTime.nowUtc
+        : DateTime.tryParse(completedRaw)?.toUtc() ?? SupabaseDateTime.nowUtc;
+    await _localStore.markCompleted(
+      op.workoutId,
+      completedAt: completedAt,
+      durationMinutes: (op.payload['duration_minutes'] as num?)?.toInt(),
+      totalVolume: (op.payload['total_volume'] as num?)?.toDouble(),
+      activeCaloriesKcal: (op.payload['active_calories_kcal'] as num?)?.toInt(),
+    );
   }
 
   Future<void> _syncCancelWorkout(SyncOperation op) async {

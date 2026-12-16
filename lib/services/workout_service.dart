@@ -571,7 +571,12 @@ class WorkoutService {
       );
 
       final list = rows as List;
-      if (list.isEmpty) return localActive;
+      if (list.isEmpty) {
+        if (await _releaseLocalIfAlreadyFinished(userId, localActive)) {
+          return null;
+        }
+        return localActive;
+      }
 
       final active = Map<String, dynamic>.from(list.first as Map);
       final activeId = active['id'] as String;
@@ -584,6 +589,10 @@ class WorkoutService {
       final remote = Workout.fromJson(active, exercises: exercises);
       if (offline != null) {
         final local = await offline.localWorkout(activeId);
+        if (local != null && !local.isActive) {
+          await offline.releaseLocalActiveWorkout(userId);
+          return null;
+        }
         final kept = _keepUnsyncedExerciseNotes(local, remote);
         await offline.persistActiveWorkout(kept, pendingSync: false);
         return kept;
@@ -592,6 +601,37 @@ class WorkoutService {
     } catch (e) {
       if (isConnectionError(e) || localActive != null) return localActive;
       rethrow;
+    }
+  }
+
+  /// El resumen ya se guardó, pero el teléfono puede seguir con esa sesión
+  /// marcada como activa. Si el servidor ya tiene fecha de fin, se cierra.
+  Future<bool> _releaseLocalIfAlreadyFinished(String userId, Workout? localActive) async {
+    final offline = _offline;
+    if (offline == null || localActive == null || !localActive.isActive) {
+      return false;
+    }
+    try {
+      final row = await withNetworkTimeout(
+        _client
+            .from('workouts')
+            .select('completed_at, duration_minutes, total_volume, active_calories_kcal')
+            .eq('id', localActive.id)
+            .maybeSingle(),
+      );
+      if (row == null || row['completed_at'] == null) return false;
+      await offline.completeLocal(
+        workout: localActive,
+        completedAt: SupabaseDateTime.parse(row['completed_at'] as String),
+        durationMinutes: (row['duration_minutes'] as num?)?.toInt() ?? localActive.durationMinutes,
+        totalVolume: (row['total_volume'] as num?)?.toDouble() ?? localActive.totalVolume,
+        activeCaloriesKcal: (row['active_calories_kcal'] as num?)?.toInt(),
+      );
+      await offline.markWorkoutSynced(localActive.id);
+      await offline.clearQueuedOps(localActive.id);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
