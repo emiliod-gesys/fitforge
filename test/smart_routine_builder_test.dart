@@ -42,6 +42,23 @@ void main() {
     expect(routine.exercises.map((e) => e.exerciseId), isNot(contains('ff_abs_crunch')));
   });
 
+  test('acepta un ejercicio en línea etiquetado con el grupo muscular', () {
+    final routine = SmartRoutineBuilder.build(
+      targets: [_target('deltoides_lateral')],
+      catalog: [
+        const Exercise(
+          catalogId: 'ext_elevacion_lateral',
+          name: 'Elevación lateral en polea',
+          muscles: ['Hombros'],
+        ),
+      ],
+      recent: const [],
+      languageCode: 'es',
+    );
+
+    expect(routine.exercises.single.exerciseId, 'ext_elevacion_lateral');
+  });
+
   test('sin historial usa el ejercicio más habitual y no duplica el equipo', () {
     final routine = SmartRoutineBuilder.build(
       targets: [_target('pecho')],

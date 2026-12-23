@@ -68,7 +68,9 @@ class _WorkoutSummaryScreenState extends ConsumerState<WorkoutSummaryScreen> {
       RoutineWorkoutSync.hasSavableExercises(summary.workout);
 
   Future<List<Exercise>> _fullExerciseCatalog() async {
-    final catalog = ref.read(exercisesProvider).valueOrNull ?? [];
+    final catalog = ref.read(completeExercisesProvider).valueOrNull ??
+        ref.read(exercisesProvider).valueOrNull ??
+        [];
     final customs = (await ref.read(customExerciseRepositoryProvider).loadAll())
         .map((c) => c.toExercise())
         .toList();

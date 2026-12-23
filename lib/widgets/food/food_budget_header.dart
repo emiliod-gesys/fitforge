@@ -19,8 +19,12 @@ class FoodBudgetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final budget = summary.calorieBudget;
     final eaten = summary.caloriesEaten;
-    final isSurplus = summary.isCaloricSurplus;
-    final displayKcal = isSurplus ? summary.caloriesSurplus : summary.caloriesRemaining;
+    final isSurplus = !summary.isYouth && summary.isCaloricSurplus;
+    final displayKcal = summary.isYouth
+        ? eaten
+        : isSurplus
+            ? summary.caloriesSurplus
+            : summary.caloriesRemaining;
     final progress = budget > 0 ? (eaten / budget) : 0.0;
     final percentUsed = budget > 0 ? (progress * 100).round() : 0;
 
@@ -63,9 +67,15 @@ class FoodBudgetHeader extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
-                  isSurplus ? l10n.foodCaloriesSurplus : l10n.foodCaloriesAvailable,
+                  summary.isYouth
+                      ? l10n.foodEaten
+                      : isSurplus
+                          ? l10n.foodCaloriesSurplus
+                          : l10n.foodCaloriesAvailable,
                   style: TextStyle(
-                    color: isSurplus ? AppColors.error.withValues(alpha: 0.85) : AppColors.textMuted,
+                    color: isSurplus
+                        ? AppColors.error.withValues(alpha: 0.85)
+                        : AppColors.textMuted,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
@@ -119,24 +129,67 @@ class FoodBudgetHeader extends StatelessWidget {
               ),
             ],
           ),
-          if (summary.workoutCaloriesBurned > 0 ||
-              summary.manualActivityCaloriesBurned > 0) ...[
+          if (summary.isYouth || summary.isAdaptive) ...[
+            const SizedBox(height: 12),
+            Text(
+              summary.isYouth
+                  ? l10n.nutritionYouthNote
+                  : l10n.adaptiveActivityIncluded,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ] else if (summary.workoutCaloriesCredited > 0 ||
+              summary.manualActivityCaloriesCredited > 0) ...[
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (summary.workoutCaloriesBurned > 0)
+                if (summary.workoutCaloriesCredited > 0)
                   _BonusChip(
                     icon: Icons.fitness_center_outlined,
-                    label: l10n.foodWorkoutBonus(summary.workoutCaloriesBurned),
+                    label:
+                        l10n.foodWorkoutBonus(summary.workoutCaloriesCredited),
                   ),
-                if (summary.manualActivityCaloriesBurned > 0)
+                if (summary.manualActivityCaloriesCredited > 0)
                   _BonusChip(
                     icon: Icons.directions_run_outlined,
-                    label: l10n.foodManualActivityBonus(summary.manualActivityCaloriesBurned),
+                    label: l10n.foodManualActivityBonus(
+                        summary.manualActivityCaloriesCredited),
                   ),
               ],
+            ),
+          ],
+          if (!summary.isYouth &&
+              !summary.isAdaptive &&
+              summary.workoutCaloriesBurned > 0 &&
+              summary.workoutCaloriesBurned !=
+                  summary.workoutCaloriesCredited) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.budgetCreditSummary(
+                summary.workoutCaloriesBurned,
+                summary.workoutCaloriesCredited,
+              ),
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ],
+          if (summary.compositionUnavailable) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.budgetCompositionStale,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+                height: 1.35,
+              ),
             ),
           ],
         ],
@@ -208,7 +261,7 @@ class _BonusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: context.accentColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -221,7 +274,10 @@ class _BonusChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: TextStyle(color: context.accentColor, fontSize: 11, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: context.accentColor,
+                fontSize: 11,
+                fontWeight: FontWeight.w600),
           ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../models/exercise.dart';
 import '../../models/routine.dart';
 import '../constants/app_constants.dart';
+import '../utils/catalog_muscle_labels.dart';
 import 'smart_routine_catalog.dart';
 
 /// Ejercicio que el usuario ya hizo, del más reciente al más antiguo.
@@ -212,8 +213,27 @@ abstract final class SmartRoutineBuilder {
 
   static bool _matches(Exercise exercise, SmartMuscleTarget target) {
     if (exercise.isCardio || exercise.muscles.isEmpty) return false;
-    return target.primaryKeys.contains(_normalize(exercise.muscles.first));
+    final primary = _normalize(
+      CatalogMuscleLabels.canonicalMuscleKey(exercise.muscles.first),
+    );
+    if (target.primaryKeys.contains(primary)) return true;
+    // El catálogo en línea suele etiquetar el grupo, no el músculo concreto.
+    return !exercise.isBundled && _parentKeys(target).contains(primary);
   }
+
+  /// El catálogo en línea a veces etiqueta el grupo y no el músculo concreto.
+  static Set<String> _parentKeys(SmartMuscleTarget target) => switch (target.id) {
+        'pecho_superior' || 'pecho_inferior' => const {'pecho', 'chest'},
+        'dorsales' || 'espalda_alta' => const {'espalda', 'back'},
+        'deltoides_anterior' ||
+        'deltoides_lateral' ||
+        'deltoides_posterior' =>
+          const {'hombros', 'shoulders'},
+        'cuadriceps' || 'isquios' || 'gluteos' || 'gluteo_medio' || 'pantorrillas' =>
+          const {'piernas', 'legs'},
+        'biceps' || 'triceps' || 'antebrazos' => const {'brazos', 'arms'},
+        _ => const {},
+      };
 
   static String _normalize(String value) {
     return value

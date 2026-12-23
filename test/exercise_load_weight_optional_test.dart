@@ -180,6 +180,126 @@ void main() {
       );
     });
 
+    test('back extension en banca usa peso corporal y carga opcional', () {
+      final catalog = [
+        const Exercise(
+          catalogId: 'ext_curated_glute_focused_back_extension',
+          name: 'Extensión de espalda enfocada en glúteo',
+          isBundled: false,
+          weightOptional: true,
+          loadMode: ExerciseLoadMode.bodyweight,
+          equipment: ['Banca'],
+        ),
+        const Exercise(
+          catalogId: 'ff_back_back_extension_machine',
+          name: 'Back Extension Machine',
+          isBundled: true,
+          weightOptional: false,
+          loadMode: ExerciseLoadMode.machineStack,
+          equipment: ['Máquina'],
+        ),
+      ];
+      expect(
+        ExerciseLoad.weightOptionalForExerciseId(
+          'ext_curated_glute_focused_back_extension',
+          catalog,
+          exerciseName: 'Extensión de espalda enfocada en glúteo',
+        ),
+        isTrue,
+      );
+      expect(
+        ExerciseLoad.isBodyweightLoad(
+          'ext_curated_glute_focused_back_extension',
+          catalog,
+          'Glute Focused Back Extension',
+        ),
+        isTrue,
+      );
+      expect(
+        ExerciseLoad.weightOptionalForExerciseId(
+          'ff_back_back_extension_machine',
+          catalog,
+          exerciseName: 'Back Extension Machine',
+        ),
+        isFalse,
+      );
+      expect(
+        ExerciseLoad.isBodyweightLoad(
+          'ff_back_back_extension_machine',
+          catalog,
+          'Back Extension Machine',
+        ),
+        isFalse,
+      );
+    });
+
+    test('sin catalogo local el back extension online sigue siendo peso corporal', () {
+      const catalog = <Exercise>[];
+      expect(
+        ExerciseLoad.weightOptionalForExerciseId(
+          'ext_curated_glute_focused_back_extension',
+          catalog,
+          exerciseName: 'Glute Focused Back Extension',
+        ),
+        isTrue,
+      );
+      expect(
+        ExerciseLoad.isBodyweightLoad(
+          'ext_curated_glute_focused_back_extension',
+          catalog,
+          'Glute Focused Back Extension',
+        ),
+        isTrue,
+      );
+      expect(
+        ExerciseLoad.loadModeForExerciseId(
+          'ext_curated_glute_focused_back_extension',
+          catalog,
+          exerciseName: 'Glute Focused Back Extension',
+        ),
+        ExerciseLoadMode.bodyweight,
+      );
+      expect(
+        ExerciseLoad.weightLabel(
+          'lb',
+          'Glute Focused Back Extension',
+          weightOptional: true,
+          loadMode: ExerciseLoadMode.bodyweight,
+          additionalSuffix: '(+ extra)',
+        ),
+        'lb (+ extra)',
+      );
+    });
+
+    test('el catalogo online aporta load_mode aunque el nombre no lo diga', () {
+      final catalog = [
+        const Exercise(
+          catalogId: 'ext_cloud_bw_move',
+          name: 'Cloud hinge hold',
+          isBundled: false,
+          weightOptional: true,
+          loadMode: ExerciseLoadMode.bodyweight,
+          equipment: ['Banca'],
+        ),
+      ];
+      expect(
+        ExerciseLoad.loadModeForExerciseId(
+          'ext_cloud_bw_move',
+          catalog,
+          exerciseName: 'Cloud hinge hold',
+        ),
+        ExerciseLoadMode.bodyweight,
+      );
+      expect(
+        ExerciseLoad.weightOptionalForExerciseId(
+          'ext_cloud_bw_move',
+          catalog,
+          exerciseName: 'Cloud hinge hold',
+        ),
+        isTrue,
+      );
+    });
+
     test('keeps weighted barbell lifts required', () {
       final catalog = [
         const Exercise(

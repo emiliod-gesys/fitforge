@@ -50,7 +50,6 @@ import '../../widgets/profile/subscription_tier_label.dart';
 import '../../widgets/food/calorie_budget_editor_sheet.dart';
 import '../../widgets/food/water_budget_editor_sheet.dart';
 import '../../core/utils/water_goal_calculator.dart';
-import '../../core/utils/bmr_calculator.dart';
 import '../../core/utils/calorie_budget_adjustment.dart';
 import '../../core/utils/daily_nutrition_budget.dart';
 import '../../widgets/ff/ff_hub_tile.dart';
@@ -689,21 +688,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             WaterGoalCalculator.formatVolume(waterGoal, useFlOz: useFlOz),
           );
 
-    final bmr =
-        BmrCalculator.calculate(profile: profile, snapshots: bodyMetrics);
+    final plan = DailyNutritionBudget.plan(
+      profile: profile,
+      bodyMetrics: bodyMetrics,
+    );
     String calorieSubtitle = l10n.profileNutritionCaloriesSubtitle;
-    if (bmr != null) {
-      final tdee = DailyNutritionBudget.computeTdee(
-        bmr: bmr,
-        activityLevel: profile?.activityLevel ?? DailyActivityLevel.moderate,
-      );
-      final pct = CalorieBudgetAdjustment.resolvedPercent(
-        profile?.fitnessGoal,
-        profile?.calorieAdjustmentPct,
-      );
-      final goalKcal = CalorieBudgetAdjustment.goalFromTdee(tdee, pct);
+    if (plan.maintenanceKcal != null) {
       calorieSubtitle =
-          '$goalKcal kcal · ${l10n.profileNutritionCaloriesSubtitle}';
+          '${plan.baseGoal} kcal · ${l10n.profileNutritionCaloriesSubtitle}';
     }
 
     return _sectionList([
@@ -1359,14 +1351,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     shrinkWrap: true,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     children: [
-                      ...l10n.fitnessGoals.map((goal) {
+                      ...(profile?.isMinor == true
+                              ? l10n.youthTrainingGoals
+                              : l10n.fitnessGoals)
+                          .map((goal) {
                         final canonical = l10n.canonicalGoal(goal);
                         return FfSelectableTile(
                           title: goal,
-                          badge: l10n.fitnessGoalCalorieModeLabel(goal),
-                          subtitle:
-                              '${l10n.fitnessGoalTrainingLabel}: ${l10n.fitnessGoalTrainingDescription(goal)}\n'
-                              '${l10n.fitnessGoalDietLabel}: ${l10n.fitnessGoalDietDescription(goal)}',
+                          badge: profile?.isMinor == true
+                              ? null
+                              : l10n.fitnessGoalCalorieModeLabel(goal),
+                          subtitle: profile?.isMinor == true
+                              ? l10n.fitnessGoalTrainingDescription(goal)
+                              : '${l10n.fitnessGoalTrainingLabel}: ${l10n.fitnessGoalTrainingDescription(goal)}\n'
+                                  '${l10n.fitnessGoalDietLabel}: ${l10n.fitnessGoalDietDescription(goal)}',
                           selected: pending == canonical,
                           accent: accent,
                           onTap: () => setLocal(() => pending = canonical),
@@ -1497,7 +1495,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
                 child: Text(
-                  l10n.activityLevelHint,
+                  profile?.isMinor == true
+                      ? l10n.nutritionYouthActivityHint
+                      : l10n.activityLevelHint,
                   style: const TextStyle(
                       color: AppColors.textMuted, fontSize: 13, height: 1.35),
                 ),
@@ -1505,7 +1505,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ...l10n.activityLevels.map(
                 (level) => FfSelectableTile(
                   title: l10n.activityLevelLabel(level),
-                  subtitle: l10n.activityLevelDescription(level),
+                  subtitle: profile?.isMinor == true
+                      ? null
+                      : l10n.activityLevelDescription(level),
                   selected: current == level,
                   accent: accent,
                   onTap: () => Navigator.pop(ctx, level),

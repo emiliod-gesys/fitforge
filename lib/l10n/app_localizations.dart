@@ -371,20 +371,26 @@ abstract class AppLocalizations {
   /// No description provided for @fitnessGoalCalorieSurplus.
   ///
   /// In es, this message translates to:
-  /// **'Requiere superávit calórico'**
+  /// **'Superávit moderado'**
   String get fitnessGoalCalorieSurplus;
 
   /// No description provided for @fitnessGoalCalorieDeficit.
   ///
   /// In es, this message translates to:
-  /// **'Requiere déficit calórico'**
+  /// **'Déficit moderado'**
   String get fitnessGoalCalorieDeficit;
 
   /// No description provided for @fitnessGoalCalorieMaintenance.
   ///
   /// In es, this message translates to:
-  /// **'Mantenimiento calórico (sin superávit ni déficit)'**
+  /// **'Mantenimiento calórico'**
   String get fitnessGoalCalorieMaintenance;
+
+  /// No description provided for @fitnessGoalCalorieStrength.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantenimiento o superávit'**
+  String get fitnessGoalCalorieStrength;
 
   /// No description provided for @onboardingStepOf.
   ///
@@ -1115,8 +1121,26 @@ abstract class AppLocalizations {
   /// No description provided for @activityLevelHint.
   ///
   /// In es, this message translates to:
-  /// **'Tu rutina diaria sin contar entrenamientos de fuerza ni cardio'**
+  /// **'No cuentes entrenamientos ni actividades que registras por separado. Si indicas pasos en Presupuesto calórico, sustituyen a este nivel.'**
   String get activityLevelHint;
+
+  /// No description provided for @nutritionYouthActivity.
+  ///
+  /// In es, this message translates to:
+  /// **'Actividad diaria total'**
+  String get nutritionYouthActivity;
+
+  /// No description provided for @nutritionYouthActivityHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Incluye tu rutina diaria, juegos, deporte y entrenamientos. Elige el nivel que mejor representa una semana habitual.'**
+  String get nutritionYouthActivityHint;
+
+  /// No description provided for @nutritionYouthNote.
+  ///
+  /// In es, this message translates to:
+  /// **'De 13 a 17 años estimamos la energía para crecer y para toda la actividad del día. Es una referencia, no un límite. Para personalizar tu alimentación, consulta a un profesional de nutrición pediátrica.'**
+  String get nutritionYouthNote;
 
   /// No description provided for @activitySedentary.
   ///
@@ -1877,8 +1901,20 @@ abstract class AppLocalizations {
   /// No description provided for @goalStrengthDiet.
   ///
   /// In es, this message translates to:
-  /// **'Superávit moderado (+8%), alta proteína (~2 g/kg) para recuperación y fuerza.'**
+  /// **'Elige mantenimiento (0 %) o superávit en Presupuesto calórico. Valor inicial: +8 %.'**
   String get goalStrengthDiet;
+
+  /// No description provided for @goalRecompositionTraining.
+  ///
+  /// In es, this message translates to:
+  /// **'Combina fuerza progresiva y trabajo de hipertrofia con suficiente recuperación.'**
+  String get goalRecompositionTraining;
+
+  /// No description provided for @goalRecompositionDiet.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantenimiento como punto de partida y proteína ajustada a tu peso y entrenamiento.'**
+  String get goalRecompositionDiet;
 
   /// No description provided for @goalFatLossTraining.
   ///
@@ -1889,7 +1925,7 @@ abstract class AppLocalizations {
   /// No description provided for @goalFatLossDiet.
   ///
   /// In es, this message translates to:
-  /// **'Déficit calórico (~15%), proteína alta (~2,2 g/kg) para preservar músculo.'**
+  /// **'Déficit inicial del 15 %. La proteína se adapta a tu peso, composición y entrenamiento.'**
   String get goalFatLossDiet;
 
   /// No description provided for @goalEnduranceTraining.
@@ -1901,7 +1937,7 @@ abstract class AppLocalizations {
   /// No description provided for @goalEnduranceDiet.
   ///
   /// In es, this message translates to:
-  /// **'Calorías de mantenimiento, macros equilibrados (~1,6 g proteína/kg).'**
+  /// **'Mantenimiento con más carbohidratos según la carga de entrenamiento.'**
   String get goalEnduranceDiet;
 
   /// No description provided for @goalMaintenanceTraining.
@@ -2017,6 +2053,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Pérdida de grasa'**
   String get goalFatLoss;
+
+  /// No description provided for @goalRecomposition.
+  ///
+  /// In es, this message translates to:
+  /// **'Recomposición corporal'**
+  String get goalRecomposition;
 
   /// No description provided for @goalEndurance.
   ///
@@ -2269,6 +2311,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'+{xp} XP'**
   String xpEarned(int xp);
+
+  /// No description provided for @foodGoalXpEarned.
+  ///
+  /// In es, this message translates to:
+  /// **'+{xp} XP por llegar al 90% de tu meta'**
+  String foodGoalXpEarned(int xp);
 
   /// No description provided for @levelUp.
   ///
@@ -4115,7 +4163,7 @@ abstract class AppLocalizations {
   /// No description provided for @caloriesEstimateNote.
   ///
   /// In es, this message translates to:
-  /// **'Calorías activas estimadas (extra del entreno; el reposo basal ya está en tu meta diaria).'**
+  /// **'Calorías activas estimadas. Se descuenta el gasto en reposo.'**
   String get caloriesEstimateNote;
 
   /// No description provided for @caloriesEstimateDefaultWeight.
@@ -4123,6 +4171,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Estimación con peso de referencia (70 kg). Añade tu peso en el perfil para mayor precisión.'**
   String get caloriesEstimateDefaultWeight;
+
+  /// No description provided for @energyConfidenceLow.
+  ///
+  /// In es, this message translates to:
+  /// **'Confianza baja'**
+  String get energyConfidenceLow;
+
+  /// No description provided for @energyConfidenceMedium.
+  ///
+  /// In es, this message translates to:
+  /// **'Confianza media'**
+  String get energyConfidenceMedium;
+
+  /// No description provided for @energyConfidenceHigh.
+  ///
+  /// In es, this message translates to:
+  /// **'Confianza alta'**
+  String get energyConfidenceHigh;
 
   /// No description provided for @training.
   ///
@@ -4387,6 +4453,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Tu peso corporal ({weight}) cuenta por defecto. El campo es carga adicional.'**
   String bodyweightLoadHint(String weight);
+
+  /// No description provided for @bodyweightPartialLoadHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuenta el {percent}% de tu peso corporal ({weight}). El campo es carga adicional.'**
+  String bodyweightPartialLoadHint(String weight, String percent);
+
+  /// No description provided for @bodyweightAddedLoadHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Este ejercicio usa una porción de tu peso corporal. El campo es carga adicional opcional.'**
+  String get bodyweightAddedLoadHint;
+
+  /// No description provided for @bodyweightLoadHintNoWeight.
+  ///
+  /// In es, this message translates to:
+  /// **'Este ejercicio usa tu peso corporal. El campo es carga adicional opcional.'**
+  String get bodyweightLoadHintNoWeight;
 
   /// No description provided for @effectiveWeightLabel.
   ///
@@ -6119,7 +6203,7 @@ abstract class AppLocalizations {
   /// No description provided for @foodWorkoutBonus.
   ///
   /// In es, this message translates to:
-  /// **'+{count} kcal activas por entrenamiento hoy'**
+  /// **'+{count} kcal al presupuesto por entrenar'**
   String foodWorkoutBonus(int count);
 
   /// No description provided for @foodEditCalorieBudget.
@@ -6127,6 +6211,204 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Editar presupuesto calórico'**
   String get foodEditCalorieBudget;
+
+  /// No description provided for @budgetCreditSummary.
+  ///
+  /// In es, this message translates to:
+  /// **'Del gasto estimado al entrenar ({burned} kcal), se suman {credited} kcal a tu presupuesto.'**
+  String budgetCreditSummary(int burned, int credited);
+
+  /// No description provided for @budgetMethod.
+  ///
+  /// In es, this message translates to:
+  /// **'Fórmula de gasto en reposo'**
+  String get budgetMethod;
+
+  /// No description provided for @budgetMethodMifflin.
+  ///
+  /// In es, this message translates to:
+  /// **'Mifflin-St Jeor'**
+  String get budgetMethodMifflin;
+
+  /// No description provided for @budgetMethodKatch.
+  ///
+  /// In es, this message translates to:
+  /// **'Katch-McArdle'**
+  String get budgetMethodKatch;
+
+  /// No description provided for @budgetMethodCunningham.
+  ///
+  /// In es, this message translates to:
+  /// **'Cunningham'**
+  String get budgetMethodCunningham;
+
+  /// No description provided for @cardioPowerOptional.
+  ///
+  /// In es, this message translates to:
+  /// **'W (opcional)'**
+  String get cardioPowerOptional;
+
+  /// No description provided for @budgetCompositionHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Katch-McArdle y Cunningham usan tu masa libre de grasa para estimar el gasto en reposo y ajustar la proteína. Elígelas solo si confías en tu medición.'**
+  String get budgetCompositionHint;
+
+  /// No description provided for @budgetCompositionMissing.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin un dato válido de los últimos 60 días se usa Mifflin-St Jeor. Puedes registrar tu porcentaje de grasa en Métricas corporales.'**
+  String get budgetCompositionMissing;
+
+  /// No description provided for @budgetCompositionStale.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay una medición reciente de grasa válida. Se usa Mifflin-St Jeor como fórmula de respaldo y la proteína no usa el porcentaje de grasa.'**
+  String get budgetCompositionStale;
+
+  /// No description provided for @budgetStepCount.
+  ///
+  /// In es, this message translates to:
+  /// **'Pasos habituales al día (opcional)'**
+  String get budgetStepCount;
+
+  /// No description provided for @budgetStepsHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Excluye entrenos y actividad manual. Si lo dejas vacío, se usa el nivel de tu perfil: {level}.'**
+  String budgetStepsHint(String level);
+
+  /// No description provided for @budgetStepRange.
+  ///
+  /// In es, this message translates to:
+  /// **'Indica entre 0 y 50 000 pasos o deja el campo vacío.'**
+  String get budgetStepRange;
+
+  /// No description provided for @budgetPhysicalWork.
+  ///
+  /// In es, this message translates to:
+  /// **'Esfuerzo físico aparte de los pasos'**
+  String get budgetPhysicalWork;
+
+  /// No description provided for @budgetWorkNone.
+  ///
+  /// In es, this message translates to:
+  /// **'Ninguno o ligero'**
+  String get budgetWorkNone;
+
+  /// No description provided for @budgetWorkModerate.
+  ///
+  /// In es, this message translates to:
+  /// **'Moderado · mover cargas a ratos'**
+  String get budgetWorkModerate;
+
+  /// No description provided for @budgetWorkHeavy.
+  ///
+  /// In es, this message translates to:
+  /// **'Alto · trabajo manual intenso'**
+  String get budgetWorkHeavy;
+
+  /// No description provided for @budgetCredit.
+  ///
+  /// In es, this message translates to:
+  /// **'Calorías del entreno que se suman a la meta'**
+  String get budgetCredit;
+
+  /// No description provided for @budgetCreditAuto.
+  ///
+  /// In es, this message translates to:
+  /// **'Automático según confianza y objetivo'**
+  String get budgetCreditAuto;
+
+  /// No description provided for @budgetCreditHint.
+  ///
+  /// In es, this message translates to:
+  /// **'El gasto mostrado no cambia. En automático se suma entre el 70 % y el 100 % según los datos de cada sesión y tu objetivo.'**
+  String get budgetCreditHint;
+
+  /// No description provided for @budgetCreditLow.
+  ///
+  /// In es, this message translates to:
+  /// **'Sumar poco o nada puede dejarte sin energía suficiente para recuperarte.'**
+  String get budgetCreditLow;
+
+  /// No description provided for @budgetStrengthHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige 0 % para trabajar la fuerza sin buscar un aumento de peso.'**
+  String get budgetStrengthHint;
+
+  /// No description provided for @budgetUncalibrated.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantenimiento sin entrenos'**
+  String get budgetUncalibrated;
+
+  /// No description provided for @budgetSaveFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se guardó el cambio. Revisa tu conexión y vuelve a intentarlo.'**
+  String get budgetSaveFailed;
+
+  /// No description provided for @adaptiveBudgetTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajuste por tendencia'**
+  String get adaptiveBudgetTitle;
+
+  /// No description provided for @adaptiveDataProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'{days} días de comida · {weights} días con pesaje · {span} días de seguimiento'**
+  String adaptiveDataProgress(int days, int weights, int span);
+
+  /// No description provided for @adaptiveDataHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Necesitamos de 21 a 28 días, al menos 14 con registros de comida suficientes y 6 con pesajes repartidos. Las fluctuaciones grandes pueden retrasar la estimación.'**
+  String get adaptiveDataHint;
+
+  /// No description provided for @adaptiveEstimate.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantenimiento estimado por tendencia: {kcal} kcal/día'**
+  String adaptiveEstimate(int kcal);
+
+  /// No description provided for @adaptiveProposal.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajuste gradual: mantenimiento de {maintenance} kcal y meta de {goal} kcal al día.'**
+  String adaptiveProposal(int maintenance, int goal);
+
+  /// No description provided for @adaptiveActivityIncluded.
+  ///
+  /// In es, this message translates to:
+  /// **'El mantenimiento por tendencia ya incluye entrenos y actividades manuales. No se suman de nuevo.'**
+  String get adaptiveActivityIncluded;
+
+  /// No description provided for @adaptiveCooldown.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes aplicar otro ajuste pasados 7 días desde el último cambio.'**
+  String get adaptiveCooldown;
+
+  /// No description provided for @adaptiveApply.
+  ///
+  /// In es, this message translates to:
+  /// **'Aplicar ajuste'**
+  String get adaptiveApply;
+
+  /// No description provided for @adaptiveActive.
+  ///
+  /// In es, this message translates to:
+  /// **'Usar mantenimiento por tendencia'**
+  String get adaptiveActive;
+
+  /// No description provided for @adaptiveDisable.
+  ///
+  /// In es, this message translates to:
+  /// **'Desactívalo y guarda para volver a la fórmula y sumar actividad por separado.'**
+  String get adaptiveDisable;
 
   /// No description provided for @calorieBudgetEditorTitle.
   ///
@@ -6329,7 +6611,7 @@ abstract class AppLocalizations {
   /// No description provided for @calorieBudgetWarnWrongDirectionSurplus.
   ///
   /// In es, this message translates to:
-  /// **'Para hipertrofia o fuerza necesitas un superávit (porcentaje positivo).'**
+  /// **'El ajuste está fuera del rango de tu objetivo.'**
   String get calorieBudgetWarnWrongDirectionSurplus;
 
   /// No description provided for @calorieBudgetWarnSurplusTooSmall.

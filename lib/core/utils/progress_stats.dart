@@ -136,13 +136,12 @@ abstract final class ProgressStatsCalculator {
     Map<String, BodyMetricSnapshot>? bodyMetrics,
   }) {
     return workouts.fold<int>(0, (sum, w) {
-      final estimate = WorkoutCalorieEstimator.estimateFromSummary(
-        durationMinutes: w.durationMinutes,
-        totalVolumeKg: w.totalVolume,
-        profile: profile,
-        bodyMetrics: bodyMetrics,
-      );
-      return sum + (estimate.caloriesKcal ?? 0);
+      return sum +
+          WorkoutCalorieEstimator.resolvedActiveCalories(
+            workout: w,
+            profile: profile,
+            bodyMetrics: bodyMetrics,
+          );
     });
   }
 }

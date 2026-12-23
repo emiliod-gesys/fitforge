@@ -1,11 +1,42 @@
+import 'age_calculator.dart';
 import '../../models/body_metric.dart';
+import '../../models/nutrition_preferences.dart';
 import '../../models/profile.dart';
 
-/// Tasa metabólica basal (Mifflin-St Jeor, kcal/día).
+/// Gasto estimado en reposo para adultos. La composición corporal es opcional.
 abstract final class BmrCalculator {
   static const _minWeightKg = 20.0;
   static const _minHeightCm = 100.0;
-  static const _minAge = 10;
+  static const maxBodyFatAgeDays = 60;
+
+  static int? ageAt(UserProfile? profile, DateTime? day) {
+    final birth = profile?.dateOfBirth;
+    return birth == null
+        ? profile?.age
+        : AgeCalculator.yearsFromDateOfBirth(birth, day);
+  }
+
+  /// No se acepta una lectura sin fecha, futura, antigua o expresada como fracción.
+  static double? recentBodyFatPct(
+    Map<String, BodyMetricSnapshot>? snapshots, {
+    DateTime? asOf,
+  }) {
+    final fat = snapshots?['body_fat'];
+    final pct = fat?.rawValue;
+    final measured = fat?.measuredAt?.toLocal();
+    if (pct == null ||
+        !pct.isFinite ||
+        pct < 3 ||
+        pct > 65 ||
+        measured == null) {
+      return null;
+    }
+    final day = asOf ?? DateTime.now();
+    final ageDays = DateTime.utc(day.year, day.month, day.day)
+        .difference(DateTime.utc(measured.year, measured.month, measured.day))
+        .inDays;
+    return ageDays >= 0 && ageDays <= maxBodyFatAgeDays ? pct : null;
+  }
 
   /// Requiere peso, altura, edad y género del perfil.
   static bool canCalculate({
@@ -18,19 +49,30 @@ abstract final class BmrCalculator {
   static double? calculate({
     UserProfile? profile,
     Map<String, BodyMetricSnapshot>? snapshots,
+    RestingEnergyMethod? method,
+    DateTime? asOf,
   }) {
     final weightKg = resolveWeightKg(profile, snapshots);
     final heightCm = profile?.heightCm;
-    final age = profile?.age;
+    final age = ageAt(profile, asOf);
     final gender = profile?.gender;
+    if (weightKg == null || age == null || age < 18) return null;
 
-    if (weightKg == null ||
-        heightCm == null ||
-        age == null ||
-        gender == null ||
-        weightKg <= _minWeightKg ||
+    final selected =
+        method ?? profile?.nutrition.method ?? RestingEnergyMethod.mifflin;
+    if (selected != RestingEnergyMethod.mifflin) {
+      final fat = recentBodyFatPct(snapshots, asOf: asOf);
+      if (fat != null) {
+        final leanKg = weightKg * (1 - fat / 100);
+        return selected == RestingEnergyMethod.katch
+            ? 370 + 21.6 * leanKg
+            : 500 + 22 * leanKg;
+      }
+    }
+    if (heightCm == null ||
+        !heightCm.isFinite ||
         heightCm < _minHeightCm ||
-        age < _minAge) {
+        gender == null) {
       return null;
     }
 
@@ -47,10 +89,18 @@ abstract final class BmrCalculator {
     Map<String, BodyMetricSnapshot>? snapshots,
   ) {
     final fromMetrics = snapshots?['weight']?.valueKg;
-    if (fromMetrics != null && fromMetrics > _minWeightKg) return fromMetrics;
+    if (fromMetrics != null &&
+        fromMetrics.isFinite &&
+        fromMetrics > _minWeightKg) {
+      return fromMetrics;
+    }
 
     final fromProfile = profile?.bodyWeight;
-    if (fromProfile != null && fromProfile > _minWeightKg) return fromProfile;
+    if (fromProfile != null &&
+        fromProfile.isFinite &&
+        fromProfile > _minWeightKg) {
+      return fromProfile;
+    }
 
     return null;
   }
@@ -120,7 +170,8 @@ abstract final class BodyMetricCalculator {
       enriched['bmi'] = BodyMetricSnapshot(
         type: 'bmi',
         rawValue: double.parse(bmi.toStringAsFixed(1)),
-        deltaRaw: deltaRaw != null ? double.parse(deltaRaw.toStringAsFixed(1)) : null,
+        deltaRaw:
+            deltaRaw != null ? double.parse(deltaRaw.toStringAsFixed(1)) : null,
       );
     }
 

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/hyrox/hyrox_validation.dart';
 import '../../core/workout/workout_validation.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../models/body_metric.dart';
 import '../../models/workout_summary.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/fitforge_loading_indicator.dart';
@@ -25,8 +26,12 @@ Future<void> openCompletedWorkoutSummary(
         final workout = await ref.read(workoutServiceProvider).getCompletedWorkoutById(workoutId);
         if (workout == null) return null;
 
-        final catalog = await ref.read(exercisesProvider.future);
+        final catalog = await ref.read(completeExercisesProvider.future);
         final profile = await ref.read(profileProvider.future);
+        Map<String, BodyMetricSnapshot>? bodyMetrics;
+        try {
+          bodyMetrics = await ref.read(bodyMetricSnapshotsProvider.future);
+        } catch (_) {}
         final previous = workout.routineId == null
             ? null
             : await ref.read(workoutServiceProvider).getPreviousRoutineWorkout(
@@ -59,6 +64,7 @@ Future<void> openCompletedWorkoutSummary(
           previousSameRoutine: previous,
           exerciseCatalog: catalog,
           profile: profile,
+          bodyMetrics: bodyMetrics,
           isHyrox: isHyrox,
           isRunner: isRunner,
           hyroxValidation: hyroxValidation,

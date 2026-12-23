@@ -45,6 +45,7 @@ extension ProfileL10n on AppLocalizations {
       'Hipertrofia' || 'Hypertrophy' => goalHypertrophy,
       'Fuerza' || 'Strength' => goalStrength,
       'Pérdida de grasa' || 'Fat loss' => goalFatLoss,
+      'Recomposición corporal' || 'Body recomposition' => goalRecomposition,
       'Resistencia' || 'Endurance' => goalEndurance,
       'Mantenimiento' || 'Maintenance' => goalMaintenance,
       _ => goal ?? notDefined,
@@ -162,6 +163,7 @@ extension ProfileL10n on AppLocalizations {
     if (localizedGoal == goalHypertrophy) return 'Hipertrofia';
     if (localizedGoal == goalStrength) return 'Fuerza';
     if (localizedGoal == goalFatLoss) return 'Pérdida de grasa';
+    if (localizedGoal == goalRecomposition) return 'Recomposición corporal';
     if (localizedGoal == goalEndurance) return 'Resistencia';
     if (localizedGoal == goalMaintenance) return 'Mantenimiento';
     return localizedGoal;
@@ -178,14 +180,25 @@ extension ProfileL10n on AppLocalizations {
         goalHypertrophy,
         goalStrength,
         goalFatLoss,
+        goalRecomposition,
         goalEndurance,
         goalMaintenance,
       ];
+
+  List<String> get youthTrainingGoals =>
+      [goalHypertrophy, goalStrength, goalEndurance, goalMaintenance];
+
+  String energyConfidence(int score) => score >= 80
+      ? energyConfidenceHigh
+      : score >= 55
+          ? energyConfidenceMedium
+          : energyConfidenceLow;
 
   String fitnessGoalTrainingDescription(String localizedGoal) {
     if (localizedGoal == goalHypertrophy) return goalHypertrophyTraining;
     if (localizedGoal == goalStrength) return goalStrengthTraining;
     if (localizedGoal == goalFatLoss) return goalFatLossTraining;
+    if (localizedGoal == goalRecomposition) return goalRecompositionTraining;
     if (localizedGoal == goalEndurance) return goalEnduranceTraining;
     if (localizedGoal == goalMaintenance) return goalMaintenanceTraining;
     return '';
@@ -195,6 +208,7 @@ extension ProfileL10n on AppLocalizations {
     if (localizedGoal == goalHypertrophy) return goalHypertrophyDiet;
     if (localizedGoal == goalStrength) return goalStrengthDiet;
     if (localizedGoal == goalFatLoss) return goalFatLossDiet;
+    if (localizedGoal == goalRecomposition) return goalRecompositionDiet;
     if (localizedGoal == goalEndurance) return goalEnduranceDiet;
     if (localizedGoal == goalMaintenance) return goalMaintenanceDiet;
     return '';
@@ -202,10 +216,9 @@ extension ProfileL10n on AppLocalizations {
 
   String fitnessGoalCalorieModeLabel(String localizedGoal) {
     if (localizedGoal == goalFatLoss) return fitnessGoalCalorieDeficit;
-    if (localizedGoal == goalEndurance || localizedGoal == goalMaintenance) {
-      return fitnessGoalCalorieMaintenance;
-    }
-    return fitnessGoalCalorieSurplus;
+    if (localizedGoal == goalStrength) return fitnessGoalCalorieStrength;
+    if (localizedGoal == goalHypertrophy) return fitnessGoalCalorieSurplus;
+    return fitnessGoalCalorieMaintenance;
   }
 
   List<String> get experienceLevels =>

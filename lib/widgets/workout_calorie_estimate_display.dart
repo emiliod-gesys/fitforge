@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/quantity_format.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/l10n_extensions.dart';
 import '../models/workout_summary.dart';
 
 /// Estimated calories burned for a completed workout summary.
@@ -26,6 +27,11 @@ class WorkoutCalorieEstimateDisplay extends StatelessWidget {
     final note = summary.calorieEstimate.usedDefaultWeight
         ? l10n.caloriesEstimateDefaultWeight
         : l10n.caloriesEstimateNote;
+    // Las sesiones antiguas no guardaban la calidad de los datos.
+    final confidence = summary.workout.calorieConfidencePct ??
+        (summary.workout.activeCaloriesKcal == null
+            ? summary.calorieEstimate.confidencePct
+            : null);
     final valueColor = accent;
 
     return Column(
@@ -39,11 +45,12 @@ class WorkoutCalorieEstimateDisplay extends StatelessWidget {
               color: valueColor ?? AppColors.textMuted,
             ),
             const SizedBox(width: 8),
-            Text(
-              l10n.caloriesBurned,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            Expanded(
+              child: Text(
+                l10n.caloriesBurned,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
-            const Spacer(),
             Text(
               kcal,
               style: TextStyle(
@@ -56,7 +63,7 @@ class WorkoutCalorieEstimateDisplay extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          note,
+          confidence == null ? note : '${l10n.energyConfidence(confidence)} · $note',
           style: const TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.3),
         ),
       ],

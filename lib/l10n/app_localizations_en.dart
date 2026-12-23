@@ -155,14 +155,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'FORGEN will use this language. You can change it later in Profile.';
 
   @override
-  String get fitnessGoalCalorieSurplus => 'Requires caloric surplus';
+  String get fitnessGoalCalorieSurplus => 'Moderate surplus';
 
   @override
-  String get fitnessGoalCalorieDeficit => 'Requires caloric deficit';
+  String get fitnessGoalCalorieDeficit => 'Moderate deficit';
 
   @override
-  String get fitnessGoalCalorieMaintenance =>
-      'Caloric maintenance (no surplus or deficit)';
+  String get fitnessGoalCalorieMaintenance => 'Maintenance calories';
+
+  @override
+  String get fitnessGoalCalorieStrength => 'Maintenance or surplus';
 
   @override
   String onboardingStepOf(int current, int total) {
@@ -569,7 +571,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityLevelHint =>
-      'Your everyday routine, excluding strength and cardio workouts';
+      'Exclude workouts and activities you log separately. If you set a step count in Calorie budget, it replaces this level.';
+
+  @override
+  String get nutritionYouthActivity => 'Total daily activity';
+
+  @override
+  String get nutritionYouthActivityHint =>
+      'Include everyday movement, play, sports and workouts. Choose the level that best matches your usual week.';
+
+  @override
+  String get nutritionYouthNote =>
+      'For ages 13–17 we estimate energy for growth and all daily activity. This is a guide, not a limit. Consult a pediatric nutrition professional for personalized guidance.';
 
   @override
   String get activitySedentary => 'Sedentary';
@@ -997,7 +1010,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get goalStrengthDiet =>
-      'Moderate surplus (+8%), high protein (~2 g/kg) for recovery and strength.';
+      'Choose maintenance (0%) or a surplus in Calorie budget. Starting value: +8%.';
+
+  @override
+  String get goalRecompositionTraining =>
+      'Combine progressive strength work and muscle building with adequate recovery.';
+
+  @override
+  String get goalRecompositionDiet =>
+      'Start at maintenance with protein adjusted for your weight and training.';
 
   @override
   String get goalFatLossTraining =>
@@ -1005,7 +1026,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get goalFatLossDiet =>
-      'Calorie deficit (~15%), high protein (~2.2 g/kg) to preserve muscle.';
+      'Start with a 15% deficit. Protein adjusts to your weight, body composition and training.';
 
   @override
   String get goalEnduranceTraining =>
@@ -1013,7 +1034,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get goalEnduranceDiet =>
-      'Maintenance calories, balanced macros (~1.6 g protein/kg).';
+      'Maintenance calories with more carbs according to training load.';
 
   @override
   String get goalMaintenanceTraining =>
@@ -1074,6 +1095,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get goalFatLoss => 'Fat loss';
+
+  @override
+  String get goalRecomposition => 'Body recomposition';
 
   @override
   String get goalEndurance => 'Endurance';
@@ -1228,6 +1252,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String xpEarned(int xp) {
     return '+$xp XP';
+  }
+
+  @override
+  String foodGoalXpEarned(int xp) {
+    return '+$xp XP for reaching 90% of your calorie goal';
   }
 
   @override
@@ -2314,11 +2343,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get caloriesEstimateNote =>
-      'Estimated active calories (workout extra; basal rest is already in your daily goal).';
+      'Estimated active calories after subtracting resting energy.';
 
   @override
   String get caloriesEstimateDefaultWeight =>
       'Estimate uses a 70 kg reference weight. Add your weight in Profile for better accuracy.';
+
+  @override
+  String get energyConfidenceLow => 'Low confidence';
+
+  @override
+  String get energyConfidenceMedium => 'Moderate confidence';
+
+  @override
+  String get energyConfidenceHigh => 'High confidence';
 
   @override
   String get training => 'Training';
@@ -2472,6 +2510,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String bodyweightLoadHint(String weight) {
     return 'Your body weight ($weight) counts by default. The field is extra load.';
   }
+
+  @override
+  String bodyweightPartialLoadHint(String weight, String percent) {
+    return 'Counts $percent% of your body weight ($weight). The field is extra load.';
+  }
+
+  @override
+  String get bodyweightAddedLoadHint =>
+      'This exercise uses a portion of your body weight. The field is optional extra load.';
+
+  @override
+  String get bodyweightLoadHintNoWeight =>
+      'This exercise uses your body weight. The field is optional extra load.';
 
   @override
   String effectiveWeightLabel(String weight) {
@@ -3519,11 +3570,132 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String foodWorkoutBonus(int count) {
-    return '+$count active Cal from today\'s workout';
+    return '+$count kcal added for workouts';
   }
 
   @override
   String get foodEditCalorieBudget => 'Edit calorie budget';
+
+  @override
+  String budgetCreditSummary(int burned, int credited) {
+    return 'Of the estimated $burned kcal burned in workouts, $credited kcal count toward your budget.';
+  }
+
+  @override
+  String get budgetMethod => 'Resting energy formula';
+
+  @override
+  String get budgetMethodMifflin => 'Mifflin-St Jeor';
+
+  @override
+  String get budgetMethodKatch => 'Katch-McArdle';
+
+  @override
+  String get budgetMethodCunningham => 'Cunningham';
+
+  @override
+  String get cardioPowerOptional => 'W (optional)';
+
+  @override
+  String get budgetCompositionHint =>
+      'Katch-McArdle and Cunningham use fat-free mass to estimate resting energy and adjust protein. Choose them only if you trust your measurement.';
+
+  @override
+  String get budgetCompositionMissing =>
+      'Without a valid reading from the past 60 days, we use Mifflin-St Jeor. You can log body fat in Body metrics.';
+
+  @override
+  String get budgetCompositionStale =>
+      'No valid recent body fat reading. Mifflin-St Jeor is the fallback formula and protein does not use body fat percentage.';
+
+  @override
+  String get budgetStepCount => 'Usual daily steps (optional)';
+
+  @override
+  String budgetStepsHint(String level) {
+    return 'Exclude workouts and manual activity. Leave blank to use the level in your profile: $level.';
+  }
+
+  @override
+  String get budgetStepRange =>
+      'Enter 0 to 50,000 steps or leave this field blank.';
+
+  @override
+  String get budgetPhysicalWork => 'Physical work beyond steps';
+
+  @override
+  String get budgetWorkNone => 'None or light';
+
+  @override
+  String get budgetWorkModerate => 'Moderate · occasional lifting';
+
+  @override
+  String get budgetWorkHeavy => 'High · heavy manual work';
+
+  @override
+  String get budgetCredit => 'Workout calories added to your target';
+
+  @override
+  String get budgetCreditAuto => 'Automatic by confidence and goal';
+
+  @override
+  String get budgetCreditHint =>
+      'Displayed burn stays the same. Automatic adds 70% to 100% based on session data and your goal.';
+
+  @override
+  String get budgetCreditLow =>
+      'Adding little or nothing may leave you short on energy for recovery.';
+
+  @override
+  String get budgetStrengthHint =>
+      'Choose 0% to work on strength without aiming for weight gain.';
+
+  @override
+  String get budgetUncalibrated => 'Maintenance without workouts';
+
+  @override
+  String get budgetSaveFailed =>
+      'Your change wasn\'t saved. Check your connection and try again.';
+
+  @override
+  String get adaptiveBudgetTitle => 'Trend adjustment';
+
+  @override
+  String adaptiveDataProgress(int days, int weights, int span) {
+    return '$days food days · $weights weigh-in days · $span days tracked';
+  }
+
+  @override
+  String get adaptiveDataHint =>
+      'We need 21–28 days, at least 14 with sufficient food logs and 6 with weigh-ins spread throughout. Large fluctuations can delay the estimate.';
+
+  @override
+  String adaptiveEstimate(int kcal) {
+    return 'Trend-based maintenance estimate: $kcal kcal/day';
+  }
+
+  @override
+  String adaptiveProposal(int maintenance, int goal) {
+    return 'Gradual adjustment: $maintenance kcal maintenance and a daily goal of $goal kcal.';
+  }
+
+  @override
+  String get adaptiveActivityIncluded =>
+      'Trend-based maintenance already includes workouts and manual activities. They are not added again.';
+
+  @override
+  String get adaptiveCooldown =>
+      'You can apply another adjustment 7 days after your last change.';
+
+  @override
+  String get adaptiveApply => 'Apply adjustment';
+
+  @override
+  String get adaptiveActive => 'Use trend-based maintenance';
+
+  @override
+  String get adaptiveDisable =>
+      'Turn off and save to use the formula and add activities separately.';
 
   @override
   String get calorieBudgetEditorTitle => 'Calorie budget';
@@ -3650,7 +3822,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calorieBudgetWarnWrongDirectionSurplus =>
-      'Hypertrophy or strength requires a surplus (positive percentage).';
+      'The adjustment is outside the range for your goal.';
 
   @override
   String calorieBudgetWarnSurplusTooSmall(int kcal) {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../models/exercise.dart';
 import '../../models/routine.dart';
 import '../../models/workout.dart';
+import '../utils/catalog_muscle_labels.dart';
 import 'smart_routine_catalog.dart';
 import 'training_plan.dart';
 
@@ -390,7 +391,15 @@ abstract final class TrainingPlanBuilder {
       for (final planned in slots) {
         final occurrence = slotUses[planned.slot] ?? 0;
         slotUses[planned.slot] = occurrence + 1;
-        final exercise = _choose(planned.slot, occurrence, kits, byId, usedIds, usedFamilies);
+        final exercise = _choose(
+          planned.slot,
+          occurrence,
+          kits,
+          byId,
+          catalog,
+          usedIds,
+          usedFamilies,
+        );
         if (exercise == null) continue;
         usedIds.add(exercise.id);
         usedFamilies.add(SmartRoutineCatalog.movementKey(exercise.id, exercise.name));
@@ -678,25 +687,47 @@ abstract final class TrainingPlanBuilder {
     int occurrence,
     Set<GymKit> kits,
     Map<String, Exercise> byId,
+    List<Exercise> catalog,
     Set<String> usedIds,
     Set<String> usedFamilies,
   ) {
-    final loaded = <Exercise>[];
-    final bodyweight = <Exercise>[];
+    final stapleLoaded = <Exercise>[];
+    final stapleBodyweight = <Exercise>[];
+    final stapleIds = <String>{};
     for (final option in slot.options) {
+      stapleIds.add(option.id);
       final exercise = byId[option.id];
       if (exercise == null) continue;
       if (option.kits.isEmpty) {
-        bodyweight.add(exercise);
+        stapleBodyweight.add(exercise);
       } else if (option.kits.any(kits.contains)) {
-        loaded.add(exercise);
+        stapleLoaded.add(exercise);
       }
     }
-    // La segunda vez en la semana toma la siguiente opción para variar,
-    // sin cambiar un ejercicio con carga por uno de peso corporal.
+    final extraLoaded = <Exercise>[];
+    final extraBodyweight = <Exercise>[];
+    for (final exercise in _catalogExtras(slot, kits, catalog, stapleIds)) {
+      if (_isBodyweightOption(exercise)) {
+        extraBodyweight.add(exercise);
+      } else {
+        extraLoaded.add(exercise);
+      }
+    }
+    // El primer día abre con el básico. Si el patrón se repite, entra el
+    // resto del catálogo para variar sin cambiar carga por peso corporal.
+    final preferExtras = occurrence > 0 &&
+        (extraLoaded.isNotEmpty || extraBodyweight.isNotEmpty);
+    final loaded = preferExtras
+        ? [...extraLoaded, ...stapleLoaded]
+        : [...stapleLoaded, ...extraLoaded];
+    final bodyweight = preferExtras
+        ? [...extraBodyweight, ...stapleBodyweight]
+        : [...stapleBodyweight, ...extraBodyweight];
     final pool = loaded.isNotEmpty ? loaded : bodyweight;
     if (pool.isEmpty) return null;
-    final start = occurrence % pool.length;
+    final start = preferExtras
+        ? (occurrence - 1) % pool.length
+        : occurrence % pool.length;
     final ordered = [
       for (var i = 0; i < pool.length; i++) pool[(start + i) % pool.length],
       if (loaded.isNotEmpty) ...bodyweight,
@@ -708,6 +739,362 @@ abstract final class TrainingPlanBuilder {
       }
     }
     return fresh.isEmpty ? null : fresh.first;
+  }
+
+  /// Ejercicios del catálogo completo que cubren el mismo patrón y el equipo.
+  static List<Exercise> _catalogExtras(
+    _Slot slot,
+    Set<GymKit> kits,
+    List<Exercise> catalog,
+    Set<String> stapleIds,
+  ) {
+    final extras = catalog.where((exercise) {
+      if (stapleIds.contains(exercise.id) || exercise.isCardio) return false;
+      if (!_matchesSlot(slot, exercise)) return false;
+      return _fitsKits(exercise, kits);
+    }).toList()
+      ..sort((a, b) {
+        final aCloud = a.id.startsWith('ext_') ? 0 : 1;
+        final bCloud = b.id.startsWith('ext_') ? 0 : 1;
+        if (aCloud != bCloud) return aCloud.compareTo(bCloud);
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    return extras;
+  }
+
+  static bool _isBodyweightOption(Exercise exercise) {
+    return _requiredKits(exercise) == null;
+  }
+
+  static bool _fitsKits(Exercise exercise, Set<GymKit> kits) {
+    final required = _requiredKits(exercise);
+    if (kits.isEmpty) return exercise.weightOptional && required == null;
+    if (required == null) return true;
+    if (required.isEmpty) return true;
+    return required.any(kits.contains);
+  }
+
+  /// null = peso corporal. Vacío = accesorio de gym sin kit concreto (banda, balón).
+  static Set<GymKit>? _requiredKits(Exercise exercise) {
+    final equipment = _norm(exercise.equipment.join(' '));
+    final name = _norm(exercise.name);
+    final hay = '$equipment $name';
+
+    if (_has(equipment, const ['smith'])) return {GymKit.smith};
+    if (_has(equipment, const ['polea', 'cable'])) return {GymKit.cable};
+    if (_has(equipment, const [
+      'maquina',
+      'machine',
+      'sled',
+      'asistido',
+      'assisted',
+      'lever',
+    ])) {
+      return {GymKit.machine};
+    }
+    if (_has(equipment, const ['mancuerna', 'dumbbell'])) return {GymKit.dumbbell};
+    if (_has(equipment, const ['kettlebell', 'pesa rusa'])) return {GymKit.kettlebell};
+    if (_has(equipment, const [
+      'barra ez',
+      'ez bar',
+      'olympic',
+      'trap bar',
+      'barbell',
+      'barra',
+    ])) {
+      if (_has(hay, const ['dominada', 'pull up', 'pullup', 'chin up', 'chinup', 'fondo', 'dip'])) {
+        return {GymKit.pullUpBar};
+      }
+      return {GymKit.barbell};
+    }
+    if (_has(hay, const [
+      'dominada',
+      'pull up',
+      'pullup',
+      'chin up',
+      'chinup',
+      'fondos en paralelas',
+      'parallel bar dip',
+    ])) {
+      return {GymKit.pullUpBar};
+    }
+    if (_has(equipment, const ['banda', 'band', 'balon', 'ball', 'rope', 'roller', 'bosu', 'wheel'])) {
+      return {};
+    }
+    if (_has(equipment, const ['weighted'])) return {};
+    if (exercise.weightOptional ||
+        equipment.isEmpty ||
+        _has(equipment, const ['peso corporal', 'bodyweight', 'body weight', 'corporal'])) {
+      return null;
+    }
+    return {};
+  }
+
+  static bool _matchesSlot(_Slot slot, Exercise exercise) {
+    final name = _norm('${exercise.name} ${exercise.aliases.join(' ')}');
+    if (name.isEmpty) return false;
+    final family = SmartRoutineCatalog.movementKey(exercise.id, exercise.name);
+    if (_familiesFor(slot).contains(family) && _familyFitsSlot(slot, name)) {
+      return true;
+    }
+    return _keywordsFit(slot, name);
+  }
+
+  static Set<String> _familiesFor(_Slot slot) => switch (slot) {
+        _Slot.chestPress => const {'flat_press', 'decline_press'},
+        _Slot.inclinePress => const {'incline_press'},
+        _Slot.chestFly => const {'fly', 'incline_fly', 'decline_fly'},
+        _Slot.verticalPull => const {'vertical_pull', 'pullover'},
+        _Slot.row => const {'row'},
+        _Slot.rearDelt => const {'rear_delt'},
+        _Slot.shoulderPress => const {'shoulder_press'},
+        _Slot.lateralRaise => const {'lateral_raise'},
+        _Slot.biceps => const {'curl'},
+        _Slot.hammerCurl => const {'hammer_curl'},
+        _Slot.tricepsPushdown => const {'pushdown', 'dip', 'close_grip_press'},
+        _Slot.tricepsOverhead => const {'overhead_extension', 'skull_crusher'},
+        _Slot.squat => const {'squat'},
+        _Slot.legPress => const {'leg_press'},
+        _Slot.lunge => const {'lunge'},
+        _Slot.legExtension => const {'leg_extension'},
+        _Slot.hinge => const {'rdl', 'sumo_deadlift'},
+        _Slot.legCurl => const {'leg_curl'},
+        _Slot.hipThrust => const {'hip_thrust'},
+        _Slot.gluteIso => const {},
+        _Slot.calves => const {'seated_calf', 'standing_calf'},
+        _Slot.abs => const {'crunch'},
+        _Slot.legRaise => const {'leg_raise'},
+        _Slot.coreRotation => const {},
+        _Slot.coreStability => const {'plank'},
+      };
+
+  static bool _familyFitsSlot(_Slot slot, String name) {
+    return switch (slot) {
+      _Slot.chestPress => !_has(name, const [
+          'inclin',
+          'hombro',
+          'shoulder',
+          'militar',
+          'overhead',
+          'arnold',
+          'cerrado',
+          'close grip',
+        ]),
+      _Slot.biceps => !_has(name, const [
+          'femoral',
+          'pierna',
+          'muneca',
+          'wrist',
+          'inverso',
+          'reverse',
+          'martillo',
+          'hammer',
+        ]),
+      _Slot.squat => !_has(name, const ['bulgar', 'split', 'zancada', 'lunge', 'hack']),
+      _Slot.row => !_has(name, const ['menton', 'upright', 'al cuello']),
+      _ => true,
+    };
+  }
+
+  static bool _keywordsFit(_Slot slot, String name) {
+    return switch (slot) {
+      _Slot.chestPress => _has(name, const [
+            'press banca',
+            'press de banca',
+            'bench press',
+            'chest press',
+            'press de pecho',
+            'press pecho',
+            'push up',
+            'pushup',
+            'flexion',
+            'flexiones',
+          ]) &&
+          !_has(name, const [
+            'inclin',
+            'hombro',
+            'shoulder',
+            'militar',
+            'overhead',
+            'arnold',
+            'cerrado',
+            'close grip',
+            'triceps',
+          ]),
+      _Slot.inclinePress => _has(name, const ['inclin']) &&
+          _has(name, const ['press', 'flexion', 'push']),
+      _Slot.chestFly => _has(name, const [
+            'apertura',
+            'fly',
+            'pec deck',
+            'contractor',
+            'cruce',
+          ]) &&
+          !_has(name, const ['invertid', 'reverse', 'posterior', 'rear', 'pajaro']),
+      _Slot.verticalPull => _has(name, const [
+            'jalon',
+            'pulldown',
+            'dominada',
+            'pull up',
+            'pullup',
+            'chin up',
+            'chinup',
+            'pullover',
+          ]) &&
+          !_has(name, const ['triceps', 'pushdown']),
+      _Slot.row => _has(name, const ['remo', 'row']) &&
+          !_has(name, const ['menton', 'upright', 'al cuello']),
+      _Slot.rearDelt => _has(name, const [
+          'posterior',
+          'rear delt',
+          'face pull',
+          'pec deck invertido',
+          'reverse pec',
+          'reverse fly',
+          'pajaro',
+          'deltoides posterior',
+        ]),
+      _Slot.shoulderPress => _has(name, const [
+            'press de hombro',
+            'press hombro',
+            'shoulder press',
+            'press militar',
+            'overhead press',
+            'arnold',
+            'pike push',
+            'handstand',
+          ]),
+      _Slot.lateralRaise => _has(name, const [
+          'elevacion lateral',
+          'elevaciones laterales',
+          'lateral raise',
+        ]),
+      _Slot.biceps => _has(name, const ['curl']) &&
+          !_has(name, const [
+            'femoral',
+            'pierna',
+            'muneca',
+            'wrist',
+            'inverso',
+            'reverse',
+            'martillo',
+            'hammer',
+          ]),
+      _Slot.hammerCurl => _has(name, const ['martillo', 'hammer']),
+      _Slot.tricepsPushdown => _has(name, const [
+            'pushdown',
+            'jalon de triceps',
+            'extension de triceps',
+            'patada de triceps',
+            'triceps kickback',
+            'fondos',
+            'dip',
+            'press cerrado',
+            'close grip',
+          ]) &&
+          !_has(name, const ['sobre cabeza', 'overhead', 'frances', 'skull', 'nuca']),
+      _Slot.tricepsOverhead => _has(name, const [
+          'sobre cabeza',
+          'overhead',
+          'frances',
+          'skull',
+          'rompecraneos',
+          'tras nuca',
+          'extension de triceps',
+        ]),
+      _Slot.squat => _has(name, const ['sentadilla', 'squat']) &&
+          !_has(name, const ['bulgar', 'split', 'zancada', 'lunge', 'hack', 'sumo']),
+      _Slot.legPress => _has(name, const ['prensa', 'leg press']),
+      _Slot.lunge => _has(name, const [
+          'zancada',
+          'lunge',
+          'bulgar',
+          'split squat',
+          'step up',
+          'subida al cajon',
+        ]),
+      _Slot.legExtension => _has(name, const [
+          'extension de piernas',
+          'leg extension',
+          'extension de cuadriceps',
+        ]),
+      _Slot.hinge => _has(name, const [
+          'peso muerto',
+          'deadlift',
+          'rumano',
+          'romanian',
+          'swing',
+          'pull through',
+          'buenos dias',
+          'good morning',
+        ]),
+      _Slot.legCurl => _has(name, const ['curl femoral', 'leg curl', 'femoral']),
+      _Slot.hipThrust => _has(name, const [
+          'hip thrust',
+          'puente de gluteo',
+          'glute bridge',
+          'frog pump',
+          'empuje de cadera',
+        ]),
+      _Slot.gluteIso => _has(name, const [
+          'abductor',
+          'abduction',
+          'patada de gluteo',
+          'glute kickback',
+          'donkey',
+          'fire hydrant',
+          'monster walk',
+          'caminata lateral',
+        ]),
+      _Slot.calves => _has(name, const ['pantorrilla', 'calf', 'gemelo']),
+      _Slot.abs => _has(name, const ['crunch', 'abdominal', 'sit up', 'situp']) &&
+          !_has(name, const ['pierna', 'oblic', 'twist', 'bicicleta', 'bicycle']),
+      _Slot.legRaise => _has(name, const [
+          'elevacion de piernas',
+          'leg raise',
+          'elevacion de rodillas',
+          'knee raise',
+        ]),
+      _Slot.coreRotation => _has(name, const [
+          'twist',
+          'giro',
+          'chop',
+          'lena',
+          'bicycle',
+          'bicicleta',
+          'oblic',
+          'russian',
+          'woodchop',
+        ]),
+      _Slot.coreStability => _has(name, const [
+          'plancha',
+          'plank',
+          'dead bug',
+          'bird dog',
+          'hollow',
+        ]),
+    };
+  }
+
+  static bool _has(String hay, List<String> needles) {
+    for (final needle in needles) {
+      if (hay.contains(needle)) return true;
+    }
+    return false;
+  }
+
+  static String _norm(String value) {
+    return CatalogMuscleLabels.fixUtf8Mojibake(value)
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ñ', 'n')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   static RoutineExercise? _cardioExercise(
@@ -845,7 +1232,7 @@ class _Prescription {
     var prescription = switch (normalized) {
       final g when g.contains('fuerza') || g.contains('strength') =>
         const _Prescription(_Dose(4, 6, 150), _Dose(3, 10, 90), _Dose(3, 12, 60)),
-      final g when g.contains('hipertrofia') || g.contains('hypertrophy') =>
+      final g when g.contains('hipertrofia') || g.contains('hypertrophy') || g.contains('recomp') =>
         const _Prescription(_Dose(3, 8, 120), _Dose(3, 12, 75), _Dose(3, 15, 60)),
       final g when g.contains('grasa') || g.contains('fat') =>
         const _Prescription(_Dose(3, 12, 75), _Dose(3, 15, 60), _Dose(3, 15, 45)),

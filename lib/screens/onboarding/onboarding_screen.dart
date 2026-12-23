@@ -336,20 +336,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectFocus)));
       return;
     }
-    if (step == _OnboardingStepKind.trainingEquipment && _trainingEquipment == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectEquipment)));
+    if (step == _OnboardingStepKind.trainingEquipment &&
+        _trainingEquipment == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.trainingPlanSelectEquipment)));
       return;
     }
     if (step == _OnboardingStepKind.trainingSession) {
       if (_sessionLength == null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectSession)));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.trainingPlanSelectSession)));
         return;
       }
       if (_planCardio == null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.trainingPlanSelectCardio)));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.trainingPlanSelectCardio)));
         return;
       }
     }
@@ -640,9 +641,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _createStarterPlan(UserProfile profile) async {
     try {
       final existing = await ref.read(routineServiceProvider).getRoutines();
-      final userOwned = existing
-          .where((r) => !r.isHyroxSystem && !r.isRunnerSystem)
-          .toList();
+      final userOwned =
+          existing.where((r) => !r.isHyroxSystem && !r.isRunnerSystem).toList();
       if (userOwned.isNotEmpty) return;
 
       final lang = _preferredLanguage;
@@ -654,7 +654,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       exerciseService.configure(language: lang);
       exerciseService.setTranslationStore(store);
       exerciseService.setCustomExerciseRepository(customRepo);
-      final catalog = await exerciseService.fetchExercises();
+      final catalog = await exerciseService.fetchCompleteCatalog();
       if (catalog.isEmpty) return;
 
       final setup = _trainingSetup;
@@ -849,6 +849,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         _OnboardingStepKind.goals => _GoalsStep(
                             l10n: l10n,
                             accent: accent,
+                            isYouth: _dateOfBirth != null &&
+                                AgeCalculator.yearsFromDateOfBirth(
+                                        _dateOfBirth!) <
+                                    18,
                             fitnessGoal: _fitnessGoal,
                             experienceLevel: _experienceLevel,
                             onGoalChanged: (g) => setState(
@@ -915,6 +919,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         _OnboardingStepKind.activityLevel => _ActivityLevelStep(
                             l10n: l10n,
                             accent: accent,
+                            isYouth: _dateOfBirth != null &&
+                                AgeCalculator.yearsFromDateOfBirth(
+                                        _dateOfBirth!) <
+                                    18,
                             activityLevel: _activityLevel,
                             onActivityChanged: (a) =>
                                 setState(() => _activityLevel = a),
@@ -1422,6 +1430,7 @@ class _DiscoveryStep extends StatelessWidget {
 class _GoalsStep extends StatelessWidget {
   final AppLocalizations l10n;
   final Color accent;
+  final bool isYouth;
   final String? fitnessGoal;
   final String? experienceLevel;
   final ValueChanged<String> onGoalChanged;
@@ -1430,6 +1439,7 @@ class _GoalsStep extends StatelessWidget {
   const _GoalsStep({
     required this.l10n,
     required this.accent,
+    required this.isYouth,
     required this.fitnessGoal,
     required this.experienceLevel,
     required this.onGoalChanged,
@@ -1447,13 +1457,23 @@ class _GoalsStep extends StatelessWidget {
           Text(l10n.fitnessGoalTitle,
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          ...l10n.fitnessGoals.map((goal) {
+          if (isYouth) ...[
+            Text(
+              l10n.nutritionYouthNote,
+              style: const TextStyle(
+                  color: AppColors.textMuted, fontSize: 12, height: 1.35),
+            ),
+            const SizedBox(height: 8),
+          ],
+          ...(isYouth ? l10n.youthTrainingGoals : l10n.fitnessGoals)
+              .map((goal) {
             final canonical = l10n.canonicalGoal(goal);
             return FfSelectableTile(
               title: goal,
-              badge: l10n.fitnessGoalCalorieModeLabel(goal),
-              subtitle:
-                  '${l10n.fitnessGoalTrainingDescription(goal)}\n${l10n.fitnessGoalDietLabel}: ${l10n.fitnessGoalDietDescription(goal)}',
+              badge: isYouth ? null : l10n.fitnessGoalCalorieModeLabel(goal),
+              subtitle: isYouth
+                  ? l10n.fitnessGoalTrainingDescription(goal)
+                  : '${l10n.fitnessGoalTrainingDescription(goal)}\n${l10n.fitnessGoalDietLabel}: ${l10n.fitnessGoalDietDescription(goal)}',
               selected: fitnessGoal == canonical,
               accent: accent,
               onTap: () => onGoalChanged(goal),
@@ -1484,12 +1504,14 @@ class _GoalsStep extends StatelessWidget {
 class _ActivityLevelStep extends StatelessWidget {
   final AppLocalizations l10n;
   final Color accent;
+  final bool isYouth;
   final DailyActivityLevel? activityLevel;
   final ValueChanged<DailyActivityLevel> onActivityChanged;
 
   const _ActivityLevelStep({
     required this.l10n,
     required this.accent,
+    required this.isYouth,
     required this.activityLevel,
     required this.onActivityChanged,
   });
@@ -1503,14 +1525,14 @@ class _ActivityLevelStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            l10n.activityLevelHint,
+            isYouth ? l10n.nutritionYouthActivityHint : l10n.activityLevelHint,
             style: const TextStyle(color: AppColors.textMuted, height: 1.4),
           ),
           const SizedBox(height: 16),
           ...l10n.activityLevels.map((level) {
             return FfSelectableTile(
               title: l10n.activityLevelLabel(level),
-              subtitle: l10n.activityLevelDescription(level),
+              subtitle: isYouth ? null : l10n.activityLevelDescription(level),
               selected: activityLevel == level,
               accent: accent,
               onTap: () => onActivityChanged(level),

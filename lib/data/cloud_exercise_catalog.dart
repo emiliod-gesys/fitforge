@@ -133,6 +133,48 @@ class CloudExerciseCatalog {
     return _parseRows(response as List? ?? const [], locale);
   }
 
+  /// Catálogo extendido completo: en línea si hay red, si no la descarga local.
+  Future<List<Exercise>> fetchAll({required String locale}) async {
+    final store = _cacheStore;
+    if (store != null) await store.ensureLoaded();
+
+    if (_localStoreIfOffline case final offline?) {
+      seedCache(offline.all);
+      return offline.all;
+    }
+
+    try {
+      return await _fetchAllRemote(locale: locale);
+    } catch (e) {
+      if (store != null && isConnectionError(e) && store.hasData) {
+        seedCache(store.all);
+        return store.all;
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<Exercise>> _fetchAllRemote({required String locale}) async {
+    await CloudExerciseNameLocalizer.ensureLoaded();
+    const pageSize = 500;
+    final exercises = <Exercise>[];
+    var offset = 0;
+
+    while (true) {
+      final response = await SupabaseService.client
+          .from('catalog_exercises')
+          .select()
+          .order('id')
+          .range(offset, offset + pageSize - 1);
+      final page = _parseRows(response as List? ?? const [], locale);
+      exercises.addAll(page);
+      if (page.length < pageSize) break;
+      offset += page.length;
+    }
+
+    return exercises;
+  }
+
   Future<List<Exercise>> fetchByIdsRemote({
     required List<String> ids,
     required String locale,

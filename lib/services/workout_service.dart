@@ -30,9 +30,16 @@ import 'offline/routine_cache_store.dart';
 import 'offline/sync_outbox.dart';
 import 'offline/user_exercise_note_store.dart';
 import 'offline/workout_local_serializer.dart';
+import 'food_xp_service.dart';
 import 'user_exercise_note_remote.dart';
 
 class WorkoutService {
+  static const _completedSummaryColumns =
+      'id, user_id, name, started_at, completed_at, duration_minutes, total_volume, '
+      'active_calories_kcal, calorie_confidence_pct, notes, runner_surface, '
+      'runner_avg_pace_sec_per_km, runner_route, runner_splits, '
+      'runner_elevation_gain_m, runner_elevation_loss_m';
+
   final _client = SupabaseService.client;
   final _uuid = const Uuid();
   final _userNotes = UserExerciseNoteStore();
@@ -110,9 +117,7 @@ class WorkoutService {
 
     final workoutsData = await _client
         .from('workouts')
-        .select(
-          'id, user_id, name, started_at, completed_at, duration_minutes, total_volume, active_calories_kcal, notes, runner_avg_pace_sec_per_km, runner_route, runner_splits',
-        )
+        .select(_completedSummaryColumns)
         .eq('user_id', uid)
         .gte('completed_at', start.toUtc().toIso8601String())
         .lt('completed_at', end.toUtc().toIso8601String())
@@ -138,9 +143,7 @@ class WorkoutService {
 
     final workoutsData = await _client
         .from('workouts')
-        .select(
-          'id, user_id, name, started_at, completed_at, duration_minutes, total_volume, active_calories_kcal, notes, runner_avg_pace_sec_per_km, runner_route, runner_splits',
-        )
+        .select(_completedSummaryColumns)
         .eq('user_id', uid)
         .gte('completed_at', startInclusive.toUtc().toIso8601String())
         .order('completed_at', ascending: true);
@@ -162,7 +165,7 @@ class WorkoutService {
 
     final workoutsData = await _client
         .from('workouts')
-        .select('id, duration_minutes, total_volume, completed_at')
+        .select('id, duration_minutes, total_volume, active_calories_kcal, completed_at')
         .eq('user_id', userId)
         .not('completed_at', 'is', null);
 
@@ -213,6 +216,7 @@ class WorkoutService {
               (w) => {
                 'duration_minutes': w['duration_minutes'],
                 'total_volume': w['total_volume'],
+                'active_calories_kcal': w['active_calories_kcal'],
                 'completed_at': w['completed_at'],
               },
             )
@@ -615,7 +619,7 @@ class WorkoutService {
       final row = await withNetworkTimeout(
         _client
             .from('workouts')
-            .select('completed_at, duration_minutes, total_volume, active_calories_kcal')
+            .select('completed_at, duration_minutes, total_volume, active_calories_kcal, calorie_confidence_pct')
             .eq('id', localActive.id)
             .maybeSingle(),
       );
@@ -626,6 +630,7 @@ class WorkoutService {
         durationMinutes: (row['duration_minutes'] as num?)?.toInt() ?? localActive.durationMinutes,
         totalVolume: (row['total_volume'] as num?)?.toDouble() ?? localActive.totalVolume,
         activeCaloriesKcal: (row['active_calories_kcal'] as num?)?.toInt(),
+        calorieConfidencePct: (row['calorie_confidence_pct'] as num?)?.toInt(),
       );
       await offline.markWorkoutSynced(localActive.id);
       await offline.clearQueuedOps(localActive.id);
@@ -802,6 +807,7 @@ class WorkoutService {
     required List<WorkoutExercise> exercises,
     required double totalVolume,
     int? activeCaloriesKcal,
+    int? calorieConfidencePct,
   }) async {
     if (durationMinutes < WorkoutValidator.minDurationMinutesReject ||
         durationMinutes > WorkoutValidator.maxDurationMinutesReject) {
@@ -866,6 +872,7 @@ class WorkoutService {
           durationMinutes: durationMinutes,
           totalVolume: totalVolume,
           activeCaloriesKcal: activeCaloriesKcal,
+          calorieConfidencePct: calorieConfidencePct,
           completedAt: completedAtUtc,
           startedAt: startedAt,
         );
@@ -879,6 +886,7 @@ class WorkoutService {
           durationMinutes: durationMinutes,
           totalVolume: totalVolume,
           activeCaloriesKcal: activeCaloriesKcal,
+          calorieConfidencePct: calorieConfidencePct,
           exercises: withIds.exercises,
           validationStatus: validation?.validation.status,
           validationReasons: validation?.validation.reasons ?? const [],
@@ -904,6 +912,7 @@ class WorkoutService {
         durationMinutes: durationMinutes,
         totalVolume: totalVolume,
         activeCaloriesKcal: activeCaloriesKcal,
+        calorieConfidencePct: calorieConfidencePct,
         startedAt: startedAt,
       );
       return Workout(
@@ -916,6 +925,7 @@ class WorkoutService {
         durationMinutes: durationMinutes,
         totalVolume: totalVolume,
         activeCaloriesKcal: activeCaloriesKcal,
+        calorieConfidencePct: calorieConfidencePct,
         exercises: prepared,
         validationStatus: validation?.validation.status,
         validationReasons: validation?.validation.reasons ?? const [],
@@ -953,24 +963,10 @@ class WorkoutService {
         .map(
           (ex) => ex.copyWith(
             id: ex.id.isEmpty ? _uuid.v4() : ex.id,
-            sets: ex.sets
-                .map(
-                  (s) => WorkoutSet(
-                    id: s.id.isEmpty ? _uuid.v4() : s.id,
-                    setNumber: s.setNumber,
-                    weight: s.weight,
-                    reps: s.reps,
-                    rir: s.rir,
-                    completed: s.completed,
-                    restTaken: s.restTaken,
-                    durationSeconds: s.durationSeconds,
-                    distanceMeters: s.distanceMeters,
-                    inclinePercent: s.inclinePercent,
-                    steps: s.steps,
-                    loggingType: s.loggingType,
-                  ),
-                )
-                .toList(),
+            sets: [
+              for (final set in ex.sets)
+                set.id.isEmpty ? set.copyWith(id: _uuid.v4()) : set,
+            ],
           ),
         )
         .toList();
@@ -979,8 +975,10 @@ class WorkoutService {
   /// Seeds client IDs and previous-set suggestions for the past-log UI.
   Future<List<WorkoutExercise>> preparePastLogExercises(
     List<WorkoutExercise> exercises,
-  ) {
-    return _applyPreviousSetSuggestions(_withClientIds(exercises));
+  ) async {
+    // El historial puede reemplazar la plantilla por series sin ID. Asignarlos
+    // al final evita que editar una serie afecte a las demás o mezcle vatios.
+    return _withClientIds(await _applyPreviousSetSuggestions(exercises));
   }
 
   Future<List<WorkoutExercise>> _applyPreviousSetSuggestions(
@@ -1419,31 +1417,7 @@ class WorkoutService {
               ex,
         ]..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
         await offline.persistActiveWorkout(
-          Workout(
-            id: local.id,
-            userId: local.userId,
-            routineId: local.routineId,
-            routineName: local.routineName,
-            name: local.name,
-            startedAt: local.startedAt,
-            completedAt: local.completedAt,
-            lastActivityAt: local.lastActivityAt,
-            durationMinutes: local.durationMinutes,
-            activeCaloriesKcal: local.activeCaloriesKcal,
-            exercises: merged,
-            notes: local.notes,
-            totalVolume: local.totalVolume,
-            runnerSurface: local.runnerSurface,
-            runnerRoute: local.runnerRoute,
-            runnerSplits: local.runnerSplits,
-            runnerAvgPaceSecPerKm: local.runnerAvgPaceSecPerKm,
-            runnerElevationGainMeters: local.runnerElevationGainMeters,
-            runnerElevationLossMeters: local.runnerElevationLossMeters,
-            hyroxValidationStatus: local.hyroxValidationStatus,
-            hyroxValidationReasons: local.hyroxValidationReasons,
-            validationStatus: local.validationStatus,
-            validationReasons: local.validationReasons,
-          ),
+          local.copyWith(exercises: merged),
         );
       }
     }
@@ -1566,6 +1540,7 @@ class WorkoutService {
     int durationMinutes = 0,
     double totalVolume = 0,
     int? activeCaloriesKcal,
+    int? calorieConfidencePct,
     DateTime? completedAt,
     DateTime? startedAt,
   }) async {
@@ -1575,35 +1550,13 @@ class WorkoutService {
     if (offline != null) {
       final local = await offline.localWorkout(workoutId);
       if (local != null) {
-        final withStart = startedAt == null
-            ? local
-            : Workout(
-                id: local.id,
-                userId: local.userId,
-                routineId: local.routineId,
-                routineName: local.routineName,
-                name: local.name,
-                startedAt: startedAt.toUtc(),
-                completedAt: local.completedAt,
-                lastActivityAt: local.lastActivityAt,
-                durationMinutes: local.durationMinutes,
-                activeCaloriesKcal: local.activeCaloriesKcal,
-                exercises: local.exercises,
-                notes: local.notes,
-                totalVolume: local.totalVolume,
-                runnerSurface: local.runnerSurface,
-                runnerRoute: local.runnerRoute,
-                runnerSplits: local.runnerSplits,
-                runnerAvgPaceSecPerKm: local.runnerAvgPaceSecPerKm,
-                runnerElevationGainMeters: local.runnerElevationGainMeters,
-                runnerElevationLossMeters: local.runnerElevationLossMeters,
-              );
         await offline.completeLocal(
-          workout: withStart,
+          workout: local.copyWith(startedAt: startedAt?.toUtc()),
           completedAt: resolvedCompletedAt,
           durationMinutes: durationMinutes,
           totalVolume: totalVolume,
           activeCaloriesKcal: activeCaloriesKcal,
+          calorieConfidencePct: calorieConfidencePct,
         );
       }
     }
@@ -1615,6 +1568,7 @@ class WorkoutService {
         durationMinutes: durationMinutes,
         totalVolume: totalVolume,
         activeCaloriesKcal: activeCaloriesKcal,
+        calorieConfidencePct: calorieConfidencePct,
         startedAt: startedAt?.toUtc(),
       );
       if (offline != null) {
@@ -1623,6 +1577,7 @@ class WorkoutService {
         await offline.clearQueuedOps(workoutId);
         unawaited(offline.triggerSync());
       }
+      unawaited(FoodXpService().syncForInstant(resolvedCompletedAt));
       return result;
     } catch (e) {
       if (offline != null && isConnectionError(e)) {
@@ -1632,6 +1587,7 @@ class WorkoutService {
           durationMinutes: durationMinutes,
           totalVolume: totalVolume,
           activeCaloriesKcal: activeCaloriesKcal,
+          calorieConfidencePct: calorieConfidencePct,
         );
         unawaited(offline.triggerSync());
         return null;
@@ -1646,6 +1602,7 @@ class WorkoutService {
     int durationMinutes = 0,
     double totalVolume = 0,
     int? activeCaloriesKcal,
+    int? calorieConfidencePct,
     DateTime? startedAt,
   }) async {
     final row = await withNetworkTimeout(
@@ -1658,6 +1615,8 @@ class WorkoutService {
             'total_volume': totalVolume,
             if (activeCaloriesKcal != null)
               'active_calories_kcal': activeCaloriesKcal,
+            if (calorieConfidencePct != null)
+              'calorie_confidence_pct': calorieConfidencePct,
           })
           .eq('id', workoutId)
           .select(
@@ -1770,8 +1729,7 @@ class WorkoutService {
         'completed_at': completedAt.toUtc().toIso8601String(),
         'duration_minutes': workout.durationMinutes,
         'total_volume': workout.totalVolume,
-        if (workout.activeCaloriesKcal != null)
-          'active_calories_kcal': workout.activeCaloriesKcal,
+        ...workout.calorieFields,
         if (workout.notes != null && workout.notes!.isNotEmpty) 'notes': workout.notes,
         'validation_status': 'valid',
         'validation_reasons': <String>[],
@@ -2155,8 +2113,7 @@ class WorkoutService {
       'total_volume': local.totalVolume,
       if (local.completedAt != null)
         'completed_at': local.completedAt!.toUtc().toIso8601String(),
-      if (local.activeCaloriesKcal != null)
-        'active_calories_kcal': local.activeCaloriesKcal,
+      ...local.calorieFields,
       if (local.notes != null && local.notes!.isNotEmpty) 'notes': local.notes,
     });
 
@@ -2196,23 +2153,7 @@ class WorkoutService {
   }
 
   Future<void> logSet(String workoutExerciseId, WorkoutSet set, {String? workoutId}) async {
-    final resolvedSet = set.id.isEmpty
-        ? WorkoutSet(
-            id: _uuid.v4(),
-            setNumber: set.setNumber,
-            weight: set.weight,
-            reps: set.reps,
-            rir: set.rir,
-            completed: set.completed,
-            restTaken: set.restTaken,
-            durationSeconds: set.durationSeconds,
-            distanceMeters: set.distanceMeters,
-            inclinePercent: set.inclinePercent,
-            steps: set.steps,
-            loggingType: set.loggingType,
-            setType: set.setType,
-          )
-        : set;
+    final resolvedSet = set.id.isEmpty ? set.copyWith(id: _uuid.v4()) : set;
 
     final offline = _offline;
     if (offline != null && workoutId != null) {
@@ -2278,47 +2219,11 @@ class WorkoutService {
           if (ex.id != workoutExerciseId) return ex;
           final sets = ex.sets.where((s) => s.id != setId).toList();
           for (var i = 0; i < sets.length; i++) {
-            sets[i] = WorkoutSet(
-              id: sets[i].id,
-              setNumber: i + 1,
-              weight: sets[i].weight,
-              reps: sets[i].reps,
-              rir: sets[i].rir,
-              completed: sets[i].completed,
-              restTaken: sets[i].restTaken,
-              durationSeconds: sets[i].durationSeconds,
-              distanceMeters: sets[i].distanceMeters,
-              inclinePercent: sets[i].inclinePercent,
-              steps: sets[i].steps,
-              loggingType: sets[i].loggingType,
-              setType: sets[i].setType,
-            );
+            sets[i] = sets[i].copyWith(setNumber: i + 1);
           }
           return ex.copyWith(sets: sets);
         }).toList();
-        await offline.persistActiveWorkout(
-          Workout(
-            id: local.id,
-            userId: local.userId,
-            routineId: local.routineId,
-            routineName: local.routineName,
-            name: local.name,
-            startedAt: local.startedAt,
-            completedAt: local.completedAt,
-            lastActivityAt: local.lastActivityAt,
-            durationMinutes: local.durationMinutes,
-            activeCaloriesKcal: local.activeCaloriesKcal,
-            exercises: exercises,
-            notes: local.notes,
-            totalVolume: local.totalVolume,
-            runnerSurface: local.runnerSurface,
-            runnerRoute: local.runnerRoute,
-            runnerSplits: local.runnerSplits,
-            runnerAvgPaceSecPerKm: local.runnerAvgPaceSecPerKm,
-            runnerElevationGainMeters: local.runnerElevationGainMeters,
-            runnerElevationLossMeters: local.runnerElevationLossMeters,
-          ),
-        );
+        await offline.persistActiveWorkout(local.copyWith(exercises: exercises));
       }
     }
 
@@ -2433,6 +2338,7 @@ class WorkoutService {
         'completed_at': completedUtc.toIso8601String(),
         'duration_minutes': w.durationMinutes,
         'total_volume': w.totalVolume,
+        ...w.calorieFields,
         'validation_status': 'valid',
       });
 
@@ -2573,32 +2479,7 @@ class WorkoutService {
       if (remoteNote != null && remoteNote.isNotEmpty) return exercise;
       return exercise.copyWith(notes: kept);
     }).toList();
-    return Workout(
-      id: remote.id,
-      userId: remote.userId,
-      routineId: remote.routineId,
-      routineName: remote.routineName,
-      name: remote.name,
-      startedAt: remote.startedAt,
-      completedAt: remote.completedAt,
-      lastActivityAt: remote.lastActivityAt,
-      durationMinutes: remote.durationMinutes,
-      activeCaloriesKcal: remote.activeCaloriesKcal,
-      exercises: exercises,
-      notes: remote.notes,
-      totalVolume: remote.totalVolume,
-      runnerSurface: remote.runnerSurface,
-      runnerRoute: remote.runnerRoute,
-      runnerSplits: remote.runnerSplits,
-      runnerAvgPaceSecPerKm: remote.runnerAvgPaceSecPerKm,
-      runnerElevationGainMeters: remote.runnerElevationGainMeters,
-      runnerElevationLossMeters: remote.runnerElevationLossMeters,
-      hyroxValidationStatus: remote.hyroxValidationStatus,
-      hyroxValidationReasons: remote.hyroxValidationReasons,
-      validationStatus: remote.validationStatus,
-      validationReasons: remote.validationReasons,
-      finishPhotoPath: remote.finishPhotoPath,
-    );
+    return remote.copyWith(exercises: exercises);
   }
 
   Map<String, double> calculateMuscleRecovery(

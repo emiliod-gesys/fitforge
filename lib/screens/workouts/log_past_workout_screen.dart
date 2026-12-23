@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/bmr_calculator.dart';
+import '../../core/utils/connection_error.dart';
 import '../../core/utils/exercise_load.dart';
 import '../../core/utils/exercise_logging_resolver.dart';
 import '../../core/utils/workout_calorie_estimator.dart';
@@ -12,6 +14,7 @@ import '../../l10n/l10n_extensions.dart';
 import '../../models/body_metric.dart';
 import '../../models/exercise.dart';
 import '../../models/exercise_logging.dart';
+import '../../models/profile.dart';
 import '../../models/workout.dart';
 import '../../providers/app_providers.dart';
 import '../../services/exercise_service.dart';
@@ -41,7 +44,8 @@ class LogPastWorkoutScreen extends ConsumerStatefulWidget {
   const LogPastWorkoutScreen({super.key, required this.args});
 
   @override
-  ConsumerState<LogPastWorkoutScreen> createState() => _LogPastWorkoutScreenState();
+  ConsumerState<LogPastWorkoutScreen> createState() =>
+      _LogPastWorkoutScreenState();
 }
 
 class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
@@ -79,18 +83,7 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
   void _updateSet(int exerciseIndex, WorkoutSet set) {
     final exercise = _exercises[exerciseIndex];
     final sets = exercise.sets.map((s) => s.id == set.id ? set : s).toList();
-    _replaceExercise(
-      exerciseIndex,
-      WorkoutExercise(
-        id: exercise.id,
-        exerciseId: exercise.exerciseId,
-        exerciseName: exercise.exerciseName,
-        imageUrl: exercise.imageUrl,
-        orderIndex: exercise.orderIndex,
-        notes: exercise.notes,
-        sets: sets,
-      ),
-    );
+    _replaceExercise(exerciseIndex, exercise.copyWith(sets: sets));
   }
 
   void _addSet(int exerciseIndex) {
@@ -100,7 +93,9 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
         ExerciseLoggingResolver.resolveLoggingType(
           exerciseId: exercise.exerciseId,
           exerciseName: exercise.exerciseName,
-          catalog: ref.read(exercisesProvider).valueOrNull ?? [],
+          catalog: ref.read(completeExercisesProvider).valueOrNull ??
+              ref.read(exercisesProvider).valueOrNull ??
+              [],
         );
     final next = WorkoutSet(
       id: _uuid.v4(),
@@ -111,19 +106,12 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
       durationSeconds: last?.durationSeconds,
       distanceMeters: last?.distanceMeters,
       inclinePercent: last?.inclinePercent,
+      powerWatts: last?.powerWatts,
       steps: last?.steps,
     );
     _replaceExercise(
       exerciseIndex,
-      WorkoutExercise(
-        id: exercise.id,
-        exerciseId: exercise.exerciseId,
-        exerciseName: exercise.exerciseName,
-        imageUrl: exercise.imageUrl,
-        orderIndex: exercise.orderIndex,
-        notes: exercise.notes,
-        sets: [...exercise.sets, next],
-      ),
+      exercise.copyWith(sets: [...exercise.sets, next]),
     );
   }
 
@@ -132,49 +120,19 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
     final sets = <WorkoutSet>[];
     for (final s in exercise.sets) {
       if (s.id == setId) continue;
-      sets.add(
-        WorkoutSet(
-          id: s.id,
-          setNumber: sets.length + 1,
-          weight: s.weight,
-          reps: s.reps,
-          rir: s.rir,
-          completed: s.completed,
-          restTaken: s.restTaken,
-          durationSeconds: s.durationSeconds,
-          distanceMeters: s.distanceMeters,
-          inclinePercent: s.inclinePercent,
-          steps: s.steps,
-          loggingType: s.loggingType,
-        ),
-      );
+      sets.add(s.copyWith(setNumber: sets.length + 1));
     }
-    _replaceExercise(
-      exerciseIndex,
-      WorkoutExercise(
-        id: exercise.id,
-        exerciseId: exercise.exerciseId,
-        exerciseName: exercise.exerciseName,
-        imageUrl: exercise.imageUrl,
-        orderIndex: exercise.orderIndex,
-        notes: exercise.notes,
-        sets: sets,
-      ),
-    );
+    _replaceExercise(exerciseIndex, exercise.copyWith(sets: sets));
   }
 
   void _markAllCompleted() {
-    final catalog = ref.read(exercisesProvider).valueOrNull ?? [];
+    final catalog = ref.read(completeExercisesProvider).valueOrNull ??
+        ref.read(exercisesProvider).valueOrNull ??
+        [];
     setState(() {
       _exercises = [
         for (final exercise in _exercises)
-          WorkoutExercise(
-            id: exercise.id,
-            exerciseId: exercise.exerciseId,
-            exerciseName: exercise.exerciseName,
-            imageUrl: exercise.imageUrl,
-            orderIndex: exercise.orderIndex,
-            notes: exercise.notes,
+          exercise.copyWith(
             sets: [
               for (final set in exercise.sets)
                 _completedSetPreservingValues(set, exercise, catalog),
@@ -206,35 +164,15 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
         );
 
     if (isCardio) {
-      return WorkoutSet(
-        id: set.id,
-        setNumber: set.setNumber,
-        weight: set.weight,
-        reps: set.reps,
-        rir: set.rir,
+      return set.copyWith(
         completed: true,
-        restTaken: set.restTaken,
-        durationSeconds: set.durationSeconds,
-        distanceMeters: set.distanceMeters,
-        inclinePercent: set.inclinePercent,
-        steps: set.steps,
-        loggingType: set.loggingType,
+        loggingType: ExerciseLoggingType.cardio,
       );
     }
 
-    return WorkoutSet(
-      id: set.id,
-      setNumber: set.setNumber,
-      weight: set.weight ?? (weightOptional ? 0.0 : set.weight),
-      reps: set.reps,
-      rir: set.rir,
+    return set.copyWith(
+      weight: set.weight ?? (weightOptional ? 0.0 : null),
       completed: true,
-      restTaken: set.restTaken,
-      durationSeconds: set.durationSeconds,
-      distanceMeters: set.distanceMeters,
-      inclinePercent: set.inclinePercent,
-      steps: set.steps,
-      loggingType: set.loggingType,
     );
   }
 
@@ -246,7 +184,8 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
       lastDate: DateTime.now(),
     );
     if (picked == null || !mounted) return;
-    setState(() => _completedDay = DateTime(picked.year, picked.month, picked.day));
+    setState(
+        () => _completedDay = DateTime(picked.year, picked.month, picked.day));
   }
 
   Future<void> _addExercise() async {
@@ -270,7 +209,9 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
 
     final loggingType = ExerciseLoggingResolver.loggingTypeFor(
       picked.id,
-      ref.read(exercisesProvider).valueOrNull ?? const [],
+      ref.read(completeExercisesProvider).valueOrNull ??
+          ref.read(exercisesProvider).valueOrNull ??
+          const [],
       exerciseName: picked.name,
     );
     final isCardio = loggingType == ExerciseLoggingType.cardio;
@@ -297,6 +238,20 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
     });
   }
 
+  Map<String, bool> _routinePerArmOverrides() {
+    final routineId = widget.args.routineId;
+    if (routineId == null || !ref.exists(routinesProvider)) return const {};
+    final routines = ref.read(routinesProvider).valueOrNull;
+    if (routines == null) return const {};
+    return {
+      for (final routine in routines)
+        if (routine.id == routineId)
+          for (final exercise in routine.exercises)
+            if (exercise.perArmWeight case final perArm?)
+              exercise.exerciseId: perArm,
+    };
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final l10n = context.l10n;
@@ -320,59 +275,90 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
     }
 
     if (_completedSetCount < 1) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.logPastNeedCompletedSets)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(l10n.logPastNeedCompletedSets)));
       return;
     }
 
     final active = ref.read(activeWorkoutProvider).valueOrNull;
     if (active != null) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.logPastActiveWorkoutExists)));
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.logPastActiveWorkoutExists)));
       return;
     }
 
     setState(() => _saving = true);
     try {
-      final catalog = ref.read(exercisesProvider).valueOrNull ?? [];
+      final catalog = ref.read(completeExercisesProvider).valueOrNull ??
+          ref.read(exercisesProvider).valueOrNull ??
+          [];
       final profile = ref.read(profileProvider).valueOrNull;
-      final bodyWeightKg = profile?.bodyWeight;
+      final perArmOverrides = _routinePerArmOverrides();
+      final completedAt = DateTime(
+        _completedDay.year,
+        _completedDay.month,
+        _completedDay.day,
+        12,
+      );
       final draft = Workout(
         id: 'draft',
         userId: '',
         name: widget.args.name,
         routineId: widget.args.routineId,
-        startedAt: _completedDay,
+        startedAt: completedAt.toUtc().subtract(Duration(minutes: duration)),
+        completedAt: completedAt,
+        durationMinutes: duration,
         exercises: _exercises,
       );
-      final volume = _exercises.fold<double>(
+      final isOnline = ref.read(isOnlineProvider).valueOrNull ?? true;
+      final cachedRecords = ref.exists(personalRecordsProvider)
+          ? ref.read(personalRecordsProvider).valueOrNull
+          : null;
+      // Solo la fuerza usa los récords. Si faltan, se cargan junto al peso.
+      final needsRecords = isOnline &&
+          cachedRecords == null &&
+          draft.exercises.any((ex) => ex.sets.any((s) => s.completed && !s.isCardio));
+      final recordsFuture = needsRecords
+          ? ref
+              .read(personalRecordsProvider.future)
+              .timeout(networkRequestTimeout)
+              .catchError((Object _) => const <PersonalRecord>[])
+          : null;
+      Map<String, BodyMetricSnapshot>? bodyMetrics =
+          ref.exists(bodyMetricSnapshotsProvider)
+              ? ref.read(bodyMetricSnapshotsProvider).valueOrNull
+              : null;
+      if (bodyMetrics == null && isOnline) {
+        try {
+          bodyMetrics = await ref
+              .read(bodyMetricSnapshotsProvider.future)
+              .timeout(networkRequestTimeout);
+        } catch (_) {}
+      }
+      final personalRecords = cachedRecords ?? await recordsFuture ?? const <PersonalRecord>[];
+      if (!mounted) return;
+      final bodyWeightKg = BmrCalculator.resolveWeightKg(profile, bodyMetrics);
+      final volume = draft.exercises.fold<double>(
         0,
         (sum, ex) =>
             sum +
             ExerciseLoad.exerciseTotalVolumeKg(
               ex,
               catalog: catalog,
+              perArmOverrides: perArmOverrides,
               bodyWeightKg: bodyWeightKg,
             ),
       );
-      Map<String, BodyMetricSnapshot>? bodyMetrics;
-      try {
-        bodyMetrics = await ref.read(bodyMetricSnapshotsProvider.future);
-      } catch (_) {
-        bodyMetrics = null;
-      }
-      if (!mounted) return;
       final calorieEstimate = WorkoutCalorieEstimator.estimateForWorkout(
         workout: draft,
         durationMinutes: duration,
         totalVolumeKg: volume,
         profile: profile,
         bodyMetrics: bodyMetrics,
-      );
-
-      final completedAt = DateTime(
-        _completedDay.year,
-        _completedDay.month,
-        _completedDay.day,
-        12,
+        catalog: catalog,
+        perArmOverrides: perArmOverrides,
+        personalRecords: personalRecords,
+        wattsBySetId: draft.wattsBySetId(catalog),
       );
 
       final saved = await FitForgeLoadingOverlay.run(
@@ -383,9 +369,12 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
               routineId: widget.args.routineId,
               completedAt: completedAt,
               durationMinutes: duration,
-              exercises: _exercises,
+              exercises: draft.exercises,
               totalVolume: volume,
               activeCaloriesKcal: calorieEstimate.caloriesKcal,
+              calorieConfidencePct: calorieEstimate.isAvailable
+                  ? calorieEstimate.confidencePct
+                  : null,
             ),
       );
 
@@ -422,7 +411,9 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final unitSystem = ref.watch(unitSystemProvider);
-    final catalog = ref.watch(exercisesProvider).valueOrNull ?? [];
+    final catalog = ref.watch(completeExercisesProvider).valueOrNull ??
+        ref.watch(exercisesProvider).valueOrNull ??
+        [];
     final profile = ref.watch(profileProvider).valueOrNull;
 
     return Scaffold(
@@ -469,7 +460,8 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.logPastDateLabel),
                     subtitle: Text(
-                      MaterialLocalizations.of(context).formatMediumDate(_completedDay),
+                      MaterialLocalizations.of(context)
+                          .formatMediumDate(_completedDay),
                     ),
                     trailing: const Icon(Icons.calendar_today_outlined),
                     onTap: _pickDate,
@@ -503,6 +495,7 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
               exerciseName: exercise.exerciseName,
               catalog: catalog,
             );
+            final isBike = isCardio && exercise.supportsPowerWatts(catalog);
             final loadMode = ExerciseLoad.loadModeForExerciseId(
               exercise.exerciseId,
               catalog,
@@ -521,18 +514,22 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
                 ),
                 subtitle: Text(
                   '${exercise.sets.where((s) => s.completed).length}/${exercise.sets.length}',
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style:
+                      const TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
                 children: [
                   for (final set in exercise.sets)
                     Padding(
+                      key: ValueKey(set.id),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: isCardio
                           ? CardioSetLogTile(
                               set: set,
                               unitSystem: unitSystem,
                               config: cardioConfig,
-                              onChanged: (updated) => _updateSet(index, updated),
+                              isBike: isBike,
+                              onChanged: (updated) =>
+                                  _updateSet(index, updated),
                               onDelete: () => _deleteSet(index, set.id),
                               onValidationError: (msg) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -545,14 +542,16 @@ class _LogPastWorkoutScreenState extends ConsumerState<LogPastWorkoutScreen> {
                               unitSystem: unitSystem,
                               exerciseName: exercise.exerciseName,
                               loadMode: loadMode,
-                              weightOptional: ExerciseLoad.weightOptionalForExerciseId(
-                                    exercise.exerciseId,
-                                    catalog,
-                                    exerciseName: exercise.exerciseName,
-                                  ) ??
-                                  false,
+                              weightOptional:
+                                  ExerciseLoad.weightOptionalForExerciseId(
+                                        exercise.exerciseId,
+                                        catalog,
+                                        exerciseName: exercise.exerciseName,
+                                      ) ??
+                                      false,
                               bodyWeightKg: profile?.bodyWeight,
-                              onChanged: (updated) => _updateSet(index, updated),
+                              onChanged: (updated) =>
+                                  _updateSet(index, updated),
                               onDelete: () => _deleteSet(index, set.id),
                               onValidationError: (msg) {
                                 ScaffoldMessenger.of(context).showSnackBar(

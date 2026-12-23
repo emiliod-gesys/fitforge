@@ -106,8 +106,7 @@ class WorkoutSyncService {
         'completed_at': workout.completedAt!.toUtc().toIso8601String(),
       'duration_minutes': workout.durationMinutes,
       'total_volume': workout.totalVolume,
-      if (workout.activeCaloriesKcal != null)
-        'active_calories_kcal': workout.activeCaloriesKcal,
+      ...workout.calorieFields,
     }).eq('id', workout.id);
   }
 
@@ -157,8 +156,7 @@ class WorkoutSyncService {
         'completed_at': workout.completedAt!.toUtc().toIso8601String(),
       'duration_minutes': workout.durationMinutes,
       'total_volume': workout.totalVolume,
-      if (workout.activeCaloriesKcal != null)
-        'active_calories_kcal': workout.activeCaloriesKcal,
+      ...workout.calorieFields,
       'notes': workout.notes,
     });
 
@@ -269,15 +267,19 @@ class WorkoutSyncService {
 
   Future<void> _syncCompleteWorkout(SyncOperation op) async {
     await _ensureWorkoutFromLocal(op.workoutId);
+    final local = await _localStore.getWorkout(op.workoutId);
+    final activeCaloriesKcal = (op.payload['active_calories_kcal'] as num?)?.toInt() ??
+        local?.activeCaloriesKcal;
+    final calorieConfidencePct = (op.payload['calorie_confidence_pct'] as num?)?.toInt() ??
+        local?.calorieConfidencePct;
     await _client.from('workouts').update({
       'completed_at': op.payload['completed_at'] as String? ??
           SupabaseDateTime.nowUtc.toIso8601String(),
       'duration_minutes': op.payload['duration_minutes'] as int? ?? 0,
       'total_volume': op.payload['total_volume'] as num? ?? 0,
-      if (op.payload['active_calories_kcal'] != null)
-        'active_calories_kcal': op.payload['active_calories_kcal'],
+      if (activeCaloriesKcal != null) 'active_calories_kcal': activeCaloriesKcal,
+      if (calorieConfidencePct != null) 'calorie_confidence_pct': calorieConfidencePct,
     }).eq('id', op.workoutId);
-    final local = await _localStore.getWorkout(op.workoutId);
     if (local != null) {
       for (final exercise in local.exercises) {
         final cleaned = UserExerciseNoteText.clean(exercise.notes);
@@ -296,7 +298,8 @@ class WorkoutSyncService {
       completedAt: completedAt,
       durationMinutes: (op.payload['duration_minutes'] as num?)?.toInt(),
       totalVolume: (op.payload['total_volume'] as num?)?.toDouble(),
-      activeCaloriesKcal: (op.payload['active_calories_kcal'] as num?)?.toInt(),
+      activeCaloriesKcal: activeCaloriesKcal,
+      calorieConfidencePct: calorieConfidencePct,
     );
   }
 

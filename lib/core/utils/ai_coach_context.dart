@@ -48,7 +48,12 @@ abstract final class AiCoachContextBuilder {
       buffer.writeln('Idioma preferido: ${profile.preferredLanguage == 'en' ? 'inglés' : 'español'}');
 
       buffer.writeln('\n=== OBJETIVO Y EXPERIENCIA ===');
-      buffer.writeln('Objetivo fitness: ${_goalLabel(profile.fitnessGoal)}');
+      if (profile.isMinor) {
+        buffer.writeln('Menor de edad: apoya el crecimiento y la recuperación. '
+            'No recomiendes déficit, superávit, restricciones ni cambios de peso.');
+      } else {
+        buffer.writeln('Objetivo fitness: ${_goalLabel(profile.fitnessGoal)}');
+      }
       buffer.writeln('Nivel de experiencia (autoreportado): ${_experienceLabel(profile.experienceLevel)}');
 
       final level = PlayerLevelCalculator.fromTotalXp(profile.totalXp);
@@ -158,6 +163,10 @@ abstract final class AiCoachContextBuilder {
       return;
     }
     final today = nutrition.today;
+    if (today.isYouth) {
+      buffer.writeln('La energía diaria es orientativa, no un límite para comer.');
+      return;
+    }
     if (today.caloriesEaten == 0 &&
         today.entriesByMeal.values.every((e) => e.isEmpty)) {
       buffer.writeln('Sin comidas registradas hoy.');
@@ -397,13 +406,16 @@ abstract final class AiCoachContextBuilder {
     DailyNutritionSummary summary, {
     required bool detailed,
   }) {
+    if (summary.isAdaptive || summary.isYouth) {
+      buffer.writeln('La referencia diaria ya incluye toda la actividad. No vuelvas a sumarla.');
+    }
     if (summary.caloriesEaten == 0 && summary.entriesByMeal.values.every((e) => e.isEmpty)) {
       buffer.writeln('Sin comidas registradas hoy todavía.');
       if (summary.bmrAvailable) {
         buffer.writeln(
           'Presupuesto estimado del día: ${summary.calorieBudget} kcal '
           '(base ${summary.baseCalorieGoal} kcal'
-          '${summary.totalCaloriesBurned > 0 ? ' + ${summary.totalCaloriesBurned} kcal actividad' : ''}).',
+          '${summary.totalCaloriesCredited > 0 ? ' + ${summary.totalCaloriesCredited} kcal actividad' : ''}).',
         );
       }
       return;
@@ -412,12 +424,14 @@ abstract final class AiCoachContextBuilder {
     buffer.writeln(
       'Presupuesto: ${summary.calorieBudget} kcal '
       '(base ${summary.baseCalorieGoal}'
-      '${summary.workoutCaloriesBurned > 0 ? ' + ${summary.workoutCaloriesBurned} entreno' : ''}'
-      '${summary.manualActivityCaloriesBurned > 0 ? ' + ${summary.manualActivityCaloriesBurned} actividad manual' : ''})',
+      '${summary.workoutCaloriesCredited > 0 ? ' + ${summary.workoutCaloriesCredited} entreno' : ''}'
+      '${summary.manualActivityCaloriesCredited > 0 ? ' + ${summary.manualActivityCaloriesCredited} actividad manual' : ''})',
     );
     buffer.writeln(
-      'Consumido: ${summary.caloriesEaten} kcal | '
-      '${summary.isCaloricSurplus ? 'Superávit: ${summary.caloriesSurplus} kcal' : 'Restante: ${summary.caloriesRemaining} kcal'}',
+      summary.isYouth
+          ? 'Consumo registrado: ${summary.caloriesEaten} kcal'
+          : 'Consumido: ${summary.caloriesEaten} kcal | '
+              '${summary.isCaloricSurplus ? 'Superávit: ${summary.caloriesSurplus} kcal' : 'Restante: ${summary.caloriesRemaining} kcal'}',
     );
     buffer.writeln(
       'Macros vs objetivo: '
@@ -520,6 +534,7 @@ abstract final class AiCoachContextBuilder {
       'Hipertrofia' || 'Hypertrophy' => 'Hipertrofia',
       'Fuerza' || 'Strength' => 'Fuerza',
       'Pérdida de grasa' || 'Fat loss' => 'Pérdida de grasa',
+      'Recomposición corporal' || 'Body recomposition' => 'Recomposición corporal',
       'Resistencia' || 'Endurance' => 'Resistencia',
       'Mantenimiento' || 'Maintenance' => 'Mantenimiento',
       _ => goal ?? 'no definido',

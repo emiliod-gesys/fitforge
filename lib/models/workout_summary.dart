@@ -5,6 +5,7 @@ import 'exercise.dart';
 import 'profile.dart';
 import 'workout.dart';
 import '../core/constants/app_constants.dart';
+import '../core/utils/bmr_calculator.dart';
 import '../core/utils/exercise_load.dart';
 import '../core/utils/milestones.dart';
 import '../core/utils/muscle_inference.dart';
@@ -174,6 +175,7 @@ abstract final class WorkoutSummaryBuilder {
     List<Exercise>? exerciseCatalog,
     UserProfile? profile,
     Map<String, BodyMetricSnapshot>? bodyMetrics,
+    WorkoutCalorieEstimate? sessionEstimate,
     List<MilestoneUnlock> newMilestoneUnlocks = const [],
     List<PersonalRecord> newPersonalRecords = const [],
     bool isHyrox = false,
@@ -184,7 +186,7 @@ abstract final class WorkoutSummaryBuilder {
     String? finishPhotoStoragePath,
   }) {
     final catalog = exerciseCatalog ?? const [];
-    final bodyWeightKg = profile?.bodyWeight;
+    final bodyWeightKg = BmrCalculator.resolveWeightKg(profile, bodyMetrics);
     final totalVolumeKg = workout.exercises.fold<double>(
       0,
       (sum, ex) =>
@@ -223,13 +225,17 @@ abstract final class WorkoutSummaryBuilder {
         : null;
     final prevDuration = previousSameRoutine?.durationMinutes;
 
-    final calorieEstimate = WorkoutCalorieEstimator.estimateForWorkout(
-      workout: workout,
-      durationMinutes: durationMinutes,
-      totalVolumeKg: totalVolumeKg,
-      profile: profile,
-      bodyMetrics: bodyMetrics,
-    );
+    // Al cerrar, el objeto activo aún no contiene los totales recién guardados.
+    // Al reabrir, los cambios de peso, catálogo o récords no deben alterarlos.
+    final calorieEstimate = sessionEstimate ??
+        WorkoutCalorieEstimator.resolvedEstimate(
+          workout: workout.durationMinutes <= 0 && durationMinutes > 0
+              ? workout.copyWith(durationMinutes: durationMinutes)
+              : workout,
+          catalog: catalog,
+          profile: profile,
+          bodyMetrics: bodyMetrics,
+        );
 
     final hyroxSplits = isHyrox ? _hyroxSplits(workout) : const <HyroxSplit>[];
 

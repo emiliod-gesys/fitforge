@@ -310,6 +310,12 @@ final exercisesProvider = FutureProvider((ref) async {
   return service.fetchExercises();
 });
 
+/// Catálogo embebido + online. El entreno necesita `load_mode` de los ejercicios `ext_`.
+final completeExercisesProvider = FutureProvider((ref) async {
+  await ref.watch(exercisesProvider.future);
+  return ref.read(exerciseServiceProvider).fetchCompleteCatalog();
+});
+
 final cloudExerciseCatalogProvider = Provider((ref) => CloudExerciseCatalog());
 
 final cloudExerciseByIdProvider =

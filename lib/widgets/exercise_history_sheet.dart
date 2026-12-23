@@ -57,7 +57,8 @@ class ExerciseHistorySheet extends ConsumerWidget {
     final locale = Localizations.localeOf(context).toString();
     final historyAsync = ref.watch(
       exerciseHistoryProvider(
-        ExerciseHistoryQuery(exerciseId: exerciseId, excludeWorkoutId: excludeWorkoutId),
+        ExerciseHistoryQuery(
+            exerciseId: exerciseId, excludeWorkoutId: excludeWorkoutId),
       ),
     );
 
@@ -83,11 +84,15 @@ class ExerciseHistorySheet extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l10n.historyTitle, style: Theme.of(context).textTheme.titleLarge),
+                      Text(l10n.historyTitle,
+                          style: Theme.of(context).textTheme.titleLarge),
                       const SizedBox(height: 4),
                       Text(
                         exerciseName,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -121,7 +126,8 @@ class ExerciseHistorySheet extends ConsumerWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (_, i) {
                     final session = sessions[i];
-                    final date = DateFormat('dd MMM yyyy', locale).format(session.date.toLocal());
+                    final date = DateFormat('dd MMM yyyy', locale)
+                        .format(session.date.toLocal());
 
                     return Card(
                       child: Padding(
@@ -129,27 +135,42 @@ class ExerciseHistorySheet extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(date, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text(date,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
                             const SizedBox(height: 2),
                             Text(
                               session.workoutName,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: AppColors.textMuted),
                             ),
-                            if (_loggedNameDiffers(session.loggedExerciseName, exerciseName)) ...[
+                            if (_loggedNameDiffers(
+                                session.loggedExerciseName, exerciseName)) ...[
                               const SizedBox(height: 2),
                               Text(
-                                l10n.exerciseHistoryLoggedAs(session.loggedExerciseName!),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: AppColors.textMuted.withValues(alpha: 0.85),
+                                l10n.exerciseHistoryLoggedAs(
+                                    session.loggedExerciseName!),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: AppColors.textMuted
+                                          .withValues(alpha: 0.85),
                                       fontStyle: FontStyle.italic,
                                     ),
                               ),
                             ],
-                            if (session.notes != null && session.notes!.trim().isNotEmpty) ...[
+                            if (session.notes != null &&
+                                session.notes!.trim().isNotEmpty) ...[
                               const SizedBox(height: 8),
                               Text(
                                 session.notes!.trim(),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
                                       color: AppColors.textPrimary,
                                     ),
                               ),
@@ -157,7 +178,11 @@ class ExerciseHistorySheet extends ConsumerWidget {
                             const SizedBox(height: 10),
                             ...session.sets.map(
                               (set) {
-                                final catalog = ref.watch(exercisesProvider).valueOrNull ?? [];
+                                final catalog = ref
+                                        .watch(completeExercisesProvider)
+                                        .valueOrNull ??
+                                    ref.watch(exercisesProvider).valueOrNull ??
+                                    [];
                                 final isCardio = set.isCardio ||
                                     ExerciseLoggingResolver.isCardioExercise(
                                       exerciseId: exerciseId,
@@ -167,7 +192,8 @@ class ExerciseHistorySheet extends ConsumerWidget {
                                     );
                                 final base = isCardio
                                     ? CardioFormat.setSummary(
-                                        config: ExerciseLoggingResolver.cardioConfigFor(
+                                        config: ExerciseLoggingResolver
+                                            .cardioConfigFor(
                                           exerciseId: exerciseId,
                                           exerciseName: exerciseName,
                                           catalog: catalog,
@@ -179,11 +205,15 @@ class ExerciseHistorySheet extends ConsumerWidget {
                                         stepCount: set.steps,
                                       )
                                     : (set.weight != null
-                                        ? UnitConverter.formatSetLine(set.weight!, set.reps, unitSystem)
+                                        ? UnitConverter.formatSetLine(
+                                            set.weight!, set.reps, unitSystem)
                                         : l10n.repsOnly(set.reps));
-                                final typeLabel = ExerciseHistoryUtils.setTypeLabel(
+                                final typeLabel =
+                                    ExerciseHistoryUtils.setTypeLabel(
                                   set.setType,
-                                  english: Localizations.localeOf(context).languageCode == 'en',
+                                  english: Localizations.localeOf(context)
+                                          .languageCode ==
+                                      'en',
                                 );
                                 final withType = '$base · $typeLabel';
                                 final line = set.rir == null
@@ -193,7 +223,8 @@ class ExerciseHistorySheet extends ConsumerWidget {
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text(
                                     l10n.setLine(set.setNumber, line),
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    style:
+                                        Theme.of(context).textTheme.bodyMedium,
                                   ),
                                 );
                               },
@@ -205,7 +236,8 @@ class ExerciseHistorySheet extends ConsumerWidget {
                   },
                 );
               },
-              loading: () => FitForgeLoadingScreen(message: l10n.loadingHistory),
+              loading: () =>
+                  FitForgeLoadingScreen(message: l10n.loadingHistory),
               error: (e, _) => Center(child: Text(l10n.errorGeneric('$e'))),
             ),
           ),

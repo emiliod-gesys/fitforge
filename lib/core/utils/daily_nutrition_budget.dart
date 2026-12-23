@@ -1,16 +1,96 @@
 import '../../models/body_metric.dart';
 import '../../models/food_entry.dart';
 import '../../models/manual_activity_entry.dart';
+import '../../models/nutrition_preferences.dart';
 import '../../models/profile.dart';
 import '../../models/workout.dart';
 import 'bmr_calculator.dart';
 import 'calorie_budget_adjustment.dart';
+import 'nutrition_targets.dart';
 import 'workout_calorie_estimator.dart';
+
+/// El editor, el perfil y el diario parten de la misma estimación.
+class DailyEnergyPlan {
+  final int? maintenanceKcal;
+  final int adjustmentPct;
+  final bool isAdaptive;
+  final bool isYouth;
+  final double? bodyFatPct;
+  final bool compositionUnavailable;
+
+  const DailyEnergyPlan({
+    required this.maintenanceKcal,
+    this.adjustmentPct = 0,
+    this.isAdaptive = false,
+    this.isYouth = false,
+    this.bodyFatPct,
+    this.compositionUnavailable = false,
+  });
+
+  bool get includesActivity => isAdaptive || isYouth;
+
+  int get baseGoal {
+    final maintenance = maintenanceKcal;
+    if (maintenance == null) return 2200;
+    if (isYouth) return maintenance;
+    return CalorieBudgetAdjustment.goalFromTdee(maintenance, adjustmentPct);
+  }
+}
 
 /// Calcula objetivo calórico diario, macros y balance con entrenos del día.
 /// Las kcal importadas desde Apple Health / Health Connect no entran aquí (Fase A).
 abstract final class DailyNutritionBudget {
-  static const _defaultCalorieGoal = 2200;
+  static DailyEnergyPlan plan({
+    UserProfile? profile,
+    Map<String, BodyMetricSnapshot>? bodyMetrics,
+    DateTime? day,
+    NutritionPreferences? preferences,
+    int? adjustmentPct,
+  }) {
+    final date = day ?? DateTime.now();
+    final age = BmrCalculator.ageAt(profile, date);
+    final weight = BmrCalculator.resolveWeightKg(profile, bodyMetrics);
+    if (age != null && age < 18) {
+      return DailyEnergyPlan(
+        isYouth: true,
+        maintenanceKcal: NutritionTargets.youthEnergy(
+          age: age,
+          weightKg: weight,
+          profile: profile!,
+        ),
+      );
+    }
+    final prefs =
+        preferences ?? profile?.nutrition ?? const NutritionPreferences();
+    final useFat = prefs.method != RestingEnergyMethod.mifflin && age != null;
+    final fatPct =
+        useFat ? BmrCalculator.recentBodyFatPct(bodyMetrics, asOf: date) : null;
+    final calibrated = age != null && prefs.calibratedFor(date);
+    final bmr = BmrCalculator.calculate(
+      profile: profile,
+      snapshots: bodyMetrics,
+      asOf: date,
+      method: prefs.method,
+    );
+    return DailyEnergyPlan(
+      maintenanceKcal: calibrated
+          ? prefs.adaptiveTdeeKcal
+          : bmr == null
+              ? null
+              : computeTdee(
+                  bmr: bmr,
+                  activityLevel: profile!.activityLevel,
+                  preferences: prefs,
+                ),
+      adjustmentPct: CalorieBudgetAdjustment.resolvedPercent(
+        profile?.fitnessGoal,
+        adjustmentPct ?? profile?.calorieAdjustmentPct,
+      ),
+      bodyFatPct: fatPct,
+      compositionUnavailable: useFat && fatPct == null,
+      isAdaptive: calibrated,
+    );
+  }
 
   static DailyNutritionSummary build({
     required DateTime day,
@@ -21,7 +101,7 @@ abstract final class DailyNutritionBudget {
     Map<String, BodyMetricSnapshot>? bodyMetrics,
   }) {
     final dayStart = DateTime(day.year, day.month, day.day);
-    final dayEnd = dayStart.add(const Duration(days: 1));
+    final dayEnd = DateTime(day.year, day.month, day.day + 1);
 
     final dayEntries = entries.where((e) {
       final local = e.loggedAt.toLocal();
@@ -29,48 +109,69 @@ abstract final class DailyNutritionBudget {
     }).toList();
 
     final eaten = MacroTotals.fromEntries(dayEntries);
-    final bmr = BmrCalculator.calculate(profile: profile, snapshots: bodyMetrics);
-    final weightKg = _weightKg(profile, bodyMetrics);
-
-    final baseGoal = bmr != null
-        ? _baseCalorieGoal(
-            bmr: bmr,
-            goal: profile?.fitnessGoal,
-            weightKg: weightKg,
-            activityLevel: profile?.activityLevel ?? DailyActivityLevel.moderate,
-            adjustmentPct: profile?.calorieAdjustmentPct,
-          )
-        : _defaultCalorieGoal;
+    final energy =
+        plan(profile: profile, bodyMetrics: bodyMetrics, day: dayStart);
+    final weightKg = BmrCalculator.resolveWeightKg(profile, bodyMetrics) ?? 70;
 
     var workoutBurned = 0;
+    var workoutCredited = 0;
+    var enduranceSession = false;
+    final ids = <String>{};
     for (final workout in workoutsCompletedOnDay) {
-      workoutBurned += WorkoutCalorieEstimator.resolvedActiveCalories(
+      final completed = workout.completedAt?.toLocal();
+      if (completed == null ||
+          completed.isBefore(dayStart) ||
+          !completed.isBefore(dayEnd) ||
+          !ids.add(workout.id)) {
+        continue;
+      }
+      final burned = WorkoutCalorieEstimator.resolvedActiveCalories(
         workout: workout,
         profile: profile,
         bodyMetrics: bodyMetrics,
       );
+      workoutBurned += burned;
+      enduranceSession |= workout.runnerSurface != null ||
+          workout.runnerAvgPaceSecPerKm != null ||
+          workout.hyroxValidationStatus != null;
+      if (!energy.includesActivity) {
+        final credit = workoutCreditPercent(
+          profile: profile,
+          confidencePct: workout.calorieConfidencePct,
+        );
+        workoutCredited += (burned * credit / 100).round();
+      }
     }
 
     var manualBurned = 0;
     final dayActivities = <ManualActivityEntry>[];
+    final activityIds = <String>{};
     for (final activity in manualActivities) {
       final local = activity.loggedAt.toLocal();
-      if (!local.isBefore(dayStart) && local.isBefore(dayEnd)) {
+      if (!local.isBefore(dayStart) &&
+          local.isBefore(dayEnd) &&
+          activity.caloriesKcal > 0 &&
+          activityIds.add(activity.id)) {
         dayActivities.add(activity);
         manualBurned += activity.caloriesKcal;
       }
     }
 
-    final calorieBudget = baseGoal + workoutBurned + manualBurned;
+    final manualCredited = energy.includesActivity ? 0 : manualBurned;
+    final calorieBudget = energy.baseGoal + workoutCredited + manualCredited;
     final eatenKcal = eaten.caloriesKcal;
     final balance = calorieBudget - eatenKcal;
     final remaining = balance.clamp(0, 99999);
     final surplus = (-balance).clamp(0, 99999);
 
-    final targets = _macroTargets(
+    final targets = NutritionTargets.macros(
       calorieGoal: calorieBudget,
       weightKg: weightKg,
-      goal: profile?.fitnessGoal,
+      profile: profile,
+      isYouth: energy.isYouth,
+      bodyFatPct: energy.bodyFatPct,
+      workoutKcal: workoutBurned,
+      enduranceSession: enduranceSession,
     );
 
     final byMeal = <MealType, List<FoodEntry>>{
@@ -85,9 +186,14 @@ abstract final class DailyNutritionBudget {
 
     return DailyNutritionSummary(
       day: dayStart,
-      baseCalorieGoal: baseGoal,
+      baseCalorieGoal: energy.baseGoal,
       workoutCaloriesBurned: workoutBurned,
       manualActivityCaloriesBurned: manualBurned,
+      workoutCaloriesCredited: workoutCredited,
+      manualActivityCaloriesCredited: manualCredited,
+      isAdaptive: energy.isAdaptive,
+      isYouth: energy.isYouth,
+      compositionUnavailable: energy.compositionUnavailable,
       calorieBudget: calorieBudget,
       caloriesEaten: eatenKcal,
       caloriesRemaining: remaining,
@@ -96,71 +202,45 @@ abstract final class DailyNutritionBudget {
       eaten: eaten,
       entriesByMeal: byMeal,
       manualActivities: dayActivities,
-      bmrAvailable: bmr != null,
+      bmrAvailable: energy.maintenanceKcal != null,
     );
   }
 
   static int computeTdee({
     required double bmr,
     required DailyActivityLevel activityLevel,
-  }) =>
-      (bmr * activityLevel.tdeeFactor).round();
-
-  static int _baseCalorieGoal({
-    required double bmr,
-    required String? goal,
-    required double weightKg,
-    required DailyActivityLevel activityLevel,
-    int? adjustmentPct,
+    NutritionPreferences preferences = const NutritionPreferences(),
   }) {
-    final tdee = computeTdee(bmr: bmr, activityLevel: activityLevel);
-
-    if (adjustmentPct != null) {
-      return CalorieBudgetAdjustment.goalFromTdee(tdee, adjustmentPct);
-    }
-
-    return CalorieBudgetAdjustment.goalFromTdee(
-      tdee,
-      CalorieBudgetAdjustment.defaultPercent(goal),
-    );
+    // Interpolación orientativa entre los niveles, no kcal por paso. Los pasos
+    // sustituyen a la categoría. El trabajo sólo añade esfuerzo no contado.
+    final steps = preferences.nonTrainingSteps;
+    final movement = steps == null
+        ? activityLevel.tdeeFactor
+        : 1.2 + (steps - 2000).clamp(0, 13500) / 25000;
+    final work = switch (preferences.physicalWork) {
+      PhysicalWork.none => 0.0,
+      PhysicalWork.moderate => 0.06,
+      PhysicalWork.heavy => 0.12,
+    };
+    final factor = (movement + work).clamp(1.2, 1.85);
+    // Evita que el error de coma flotante redondee x.5 distinto de Postgres.
+    return (bmr * factor + 1e-9).round();
   }
 
-  static MacroTargets _macroTargets({
-    required int calorieGoal,
-    required double weightKg,
-    required String? goal,
+  /// Política voluntaria de presupuesto, no un ajuste al gasto fisiológico.
+  /// Las sesiones antiguas sin indicador se tratan como confianza media.
+  static int workoutCreditPercent({
+    UserProfile? profile,
+    int? confidencePct,
   }) {
-    final g = (goal ?? '').toLowerCase();
-    final proteinPerKg = g.contains('hipertrofia') ||
-            g.contains('hypertrophy') ||
-            g.contains('fuerza') ||
-            g.contains('strength')
-        ? 2.0
-        : g.contains('pérdida') || g.contains('perdida') || g.contains('fat')
-            ? 2.2
-            : 1.6;
-
-    final proteinG = (weightKg * proteinPerKg).clamp(50.0, 350.0);
-    final proteinKcal = proteinG * 4;
-    final fatKcal = calorieGoal * 0.28;
-    final fatG = fatKcal / 9;
-    final carbsKcal = (calorieGoal - proteinKcal - fatKcal).clamp(400.0, calorieGoal.toDouble());
-    final carbsG = carbsKcal / 4;
-
-    return MacroTargets(
-      proteinG: proteinG,
-      carbsG: carbsG,
-      fatG: fatG,
-      fiberG: 30,
-    );
-  }
-
-  static double _weightKg(UserProfile? profile, Map<String, BodyMetricSnapshot>? metrics) {
-    final fromMetrics = metrics?['weight']?.valueKg;
-    if (fromMetrics != null && fromMetrics > 20) return fromMetrics;
-    final fromProfile = profile?.bodyWeight;
-    if (fromProfile != null && fromProfile > 20) return fromProfile;
-    return 70;
+    final pct = profile?.nutrition.workoutCreditPct ?? 100;
+    if (pct != NutritionPreferences.automaticCredit) return pct.clamp(0, 100);
+    final confidence = confidencePct ?? 60;
+    final deficit = CalorieBudgetAdjustment.goalMode(profile?.fitnessGoal) ==
+        CalorieGoalMode.deficit;
+    if (confidence >= 80) return 100;
+    if (confidence >= 55) return deficit ? 85 : 95;
+    return deficit ? 70 : 85;
   }
 
   static bool isSameCalendarDay(DateTime a, DateTime b) {

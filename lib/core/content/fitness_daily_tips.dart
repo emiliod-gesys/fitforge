@@ -115,10 +115,20 @@ abstract final class FitnessDailyTips {
     required DateTime date,
     required String userId,
     String? fitnessGoal,
+    bool isYouth = false,
   }) {
-    final goal = fitnessGoal?.trim();
+    final goal = fitnessGoal?.toLowerCase().contains('recomp') == true
+        ? 'Hipertrofia'
+        : fitnessGoal?.trim();
+    const youthTopics = {
+      'general_doms', 'general_warmup', 'general_hydration', 'general_rest_days',
+      'general_form_first', 'general_pain_vs_soreness', 'general_consistency',
+      'maintenance_mobility', 'maintenance_enjoy',
+    };
     var pool = catalog
-        .where((tip) => tip.goal == null || (goal != null && tip.goal == goal))
+        .where((tip) => isYouth
+            ? youthTopics.contains(tip.id)
+            : tip.goal == null || (goal != null && tip.goal == goal))
         .toList();
     if (pool.isEmpty) {
       pool = catalog.where((tip) => tip.goal == null).toList();

@@ -67,7 +67,8 @@ class _SmartRoutineScreenState extends ConsumerState<SmartRoutineScreen> {
     setState(() => _building = true);
     try {
       final lang = ref.read(preferredLanguageProvider);
-      final fullCatalog = await ref.read(exercisesProvider.future);
+      await ref.read(exercisesProvider.future);
+      final fullCatalog = await ref.read(exerciseServiceProvider).fetchCompleteCatalog();
       final filteredCatalog = fullCatalog
           .where((ex) => _equipmentPreset.allowsExercise(ex))
           .toList();

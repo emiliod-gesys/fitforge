@@ -191,4 +191,199 @@ void main() {
     final fast = WorkoutCalorieEstimator.runningMetFromPaceSecPerKm(300);
     expect(fast, greaterThan(slow));
   });
+
+  test('un descanso de 180 s cuenta mas que el hueco corto anterior', () {
+    final profile = UserProfile(
+      id: 'u1',
+      bodyWeight: 73.5,
+      age: 29,
+      heightCm: 174,
+      gender: Gender.male,
+      createdAt: DateTime.utc(2026),
+    );
+    Workout session({Duration? rest}) {
+      WorkoutSet set(int n) => WorkoutSet(
+            id: 's$n',
+            setNumber: n,
+            weight: 40,
+            reps: 10,
+            rir: 1,
+            completed: true,
+            restTaken: n < 4 ? rest : null,
+          );
+      return Workout(
+        id: 'w-pull',
+        userId: 'u1',
+        name: 'Pull Day',
+        startedAt: DateTime.utc(2026, 12, 22, 22),
+        completedAt: DateTime.utc(2026, 12, 22, 23, 32),
+        lastActivityAt: DateTime.utc(2026, 12, 22, 23, 31),
+        durationMinutes: 92,
+        exercises: [
+          WorkoutExercise(
+            id: 'e1',
+            exerciseId: 'row',
+            exerciseName: 'Remo con barra',
+            orderIndex: 0,
+            sets: [set(1), set(2), set(3), set(4)],
+          ),
+        ],
+      );
+    }
+
+    final shortGaps = WorkoutCalorieEstimator.estimateForWorkout(
+      workout: session(rest: const Duration(seconds: 70)),
+      durationMinutes: 92,
+      totalVolumeKg: 1600,
+      profile: profile,
+    );
+    final habitual = WorkoutCalorieEstimator.estimateForWorkout(
+      workout: session(rest: const Duration(seconds: 180)),
+      durationMinutes: 92,
+      totalVolumeKg: 1600,
+      profile: profile,
+    );
+    final overtime = WorkoutCalorieEstimator.estimateForWorkout(
+      workout: session(rest: const Duration(seconds: 240)),
+      durationMinutes: 92,
+      totalVolumeKg: 1600,
+      profile: profile,
+    );
+
+    expect(habitual.caloriesKcal, greaterThan(shortGaps.caloriesKcal!));
+    expect(overtime.caloriesKcal, greaterThan(habitual.caloriesKcal!));
+    expect(
+      overtime.caloriesKcal! - habitual.caloriesKcal!,
+      lessThan(habitual.caloriesKcal! - shortGaps.caloriesKcal!),
+    );
+  });
+
+  test('sin descanso guardado reparte el reloj y no deja un tiron de 92 min en 112 kcal',
+      () {
+    final profile = UserProfile(
+      id: 'u1',
+      bodyWeight: 73.5,
+      age: 29,
+      heightCm: 174,
+      gender: Gender.male,
+      createdAt: DateTime.utc(2026),
+    );
+    final workout = Workout(
+      id: 'w-pull',
+      userId: 'u1',
+      name: 'Pull Day',
+      startedAt: DateTime.utc(2026, 12, 22, 22, 8),
+      completedAt: DateTime.utc(2026, 12, 22, 23, 40),
+      lastActivityAt: DateTime.utc(2026, 12, 22, 23, 39),
+      durationMinutes: 92,
+      exercises: [
+        WorkoutExercise(
+          id: 'e1',
+          exerciseId: 'chin',
+          exerciseName: 'Chin Up',
+          orderIndex: 0,
+          sets: [
+            for (var n = 1; n <= 4; n++)
+              WorkoutSet(
+                id: 'c$n',
+                setNumber: n,
+                weight: 0,
+                reps: 9,
+                completed: true,
+              ),
+          ],
+        ),
+        WorkoutExercise(
+          id: 'e2',
+          exerciseId: 'row',
+          exerciseName: 'Remo inclinado con mancuernas',
+          orderIndex: 1,
+          sets: [
+            for (var n = 1; n <= 3; n++)
+              WorkoutSet(
+                id: 'r$n',
+                setNumber: n,
+                weight: 30,
+                reps: 10,
+                completed: true,
+              ),
+          ],
+        ),
+        WorkoutExercise(
+          id: 'e3',
+          exerciseId: 'cable-row',
+          exerciseName: 'Remo a un brazo en polea',
+          orderIndex: 2,
+          sets: [
+            for (var n = 1; n <= 3; n++)
+              WorkoutSet(
+                id: 'p$n',
+                setNumber: n,
+                weight: 35,
+                reps: 12,
+                completed: true,
+              ),
+          ],
+        ),
+        WorkoutExercise(
+          id: 'e4',
+          exerciseId: 'curl',
+          exerciseName: 'Curl en polea',
+          orderIndex: 3,
+          sets: [
+            for (var n = 1; n <= 3; n++)
+              WorkoutSet(
+                id: 'u$n',
+                setNumber: n,
+                weight: 27,
+                reps: 10,
+                completed: true,
+              ),
+          ],
+        ),
+        WorkoutExercise(
+          id: 'e5',
+          exerciseId: 'incline-curl',
+          exerciseName: 'Curl inclinado con mancuernas',
+          orderIndex: 4,
+          sets: [
+            for (var n = 1; n <= 3; n++)
+              WorkoutSet(
+                id: 'i$n',
+                setNumber: n,
+                weight: 14,
+                reps: 9,
+                completed: true,
+              ),
+          ],
+        ),
+        WorkoutExercise(
+          id: 'e6',
+          exerciseId: 'wrist',
+          exerciseName: 'Curl de muneca con barra',
+          orderIndex: 5,
+          sets: [
+            for (var n = 1; n <= 3; n++)
+              WorkoutSet(
+                id: 'w$n',
+                setNumber: n,
+                weight: 40,
+                reps: 8,
+                completed: true,
+              ),
+          ],
+        ),
+      ],
+    );
+
+    final estimate = WorkoutCalorieEstimator.estimateForWorkout(
+      workout: workout,
+      durationMinutes: 92,
+      totalVolumeKg: 4000,
+      profile: profile,
+    );
+
+    expect(estimate.caloriesKcal, greaterThan(220));
+    expect(estimate.caloriesKcal, lessThan(450));
+  });
 }

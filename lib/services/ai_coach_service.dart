@@ -52,6 +52,11 @@ enum OpenAiTask {
 }
 
 class AiCoachService {
+  static const _youthNutrition = 'El usuario es menor. Prioriza crecimiento, energía, '
+      'variedad y recuperación. Las cantidades son orientativas, nunca límites. '
+      'No aconsejes restricciones, déficit, superávit ni cambios de peso. '
+      'Remite los objetivos individuales a un profesional de nutrición pediátrica.';
+
   AiCoachService(this._profileService);
 
   static const maxUserMessageLength = 250;
@@ -685,8 +690,8 @@ Tienes acceso al perfil completo del usuario: datos personales, objetivo, métri
 El bloque ANCLAJE OBLIGATORIO al inicio del contexto es la fuente de verdad del último entreno (series, pesos, RIR) y de la comida de hoy (kcal vs meta, proteína, última comida).
 Si el usuario pregunta cómo le fue, qué hacer hoy o cómo va de nutrición, ancla la respuesta ahí. Si no hay último entreno o no hay comidas hoy, dilo explícitamente; nunca inventes series, RIR, kcal ni macros.
 La ingesta del día se actualiza en tiempo real; también tienes el historial nutricional de los últimos 7 días.
-Usa esa información para personalizar ejercicios, volumen, series, reps, progresión y consejos de nutrición (macros, timing pre/post entreno, déficit/superávit) según su propósito y estado actual.
-Si preguntan qué pueden desayunar, almorzar, cenar o picar, responde con ideas concretas usando las kcal y la proteína que les faltan hoy. Es nutrición deportiva: no digas que no puedes ayudar.
+Usa esa información para personalizar ejercicios, volumen, series, reps y progresión. No sumes otra vez las calorías del ejercicio al presupuesto.
+${profile?.isMinor == true ? _youthNutrition : 'Para ideas de comidas ten en cuenta el presupuesto y la proteína de hoy. Respeta los ajustes elegidos; fuerza no obliga a un superávit.'}
 Basándote en el historial del usuario y en el hilo de esta conversación, recomienda ejercicios, rutinas, pesos, series y reps.
 Mantén coherencia con lo que ya recomendaste en mensajes anteriores de este chat.
 El usuario usa $weightUnit para pesos. Si sugieres pesos, exprésalos en $weightUnit con progresión gradual ($progressionHint).
@@ -2560,7 +2565,7 @@ JSON:
         : 'Analiza mis últimos 7 días y dame mi revisión semanal accionable:\n\n$context';
     return _complete(
       profile: profile,
-      systemPrompt: system,
+      systemPrompt: profile?.isMinor == true ? '$system\n$_youthNutrition' : system,
       userPrompt: user,
       task: OpenAiTask.weeklyReview,
       temperature: 0.45,
@@ -2581,6 +2586,7 @@ JSON:
     final dayWord = isEn ? 'Day' : 'Día';
     final system = '''
 Eres el nutricionista deportivo principal de FORGEN. ${languageInstruction(lang)}
+${profile?.isMinor == true ? _youthNutrition : ''}
 Responde ÚNICAMENTE con JSON válido.
 El array "days" tiene EXACTAMENTE 7 objetos: $dayWord 1, $dayWord 2, $dayWord 3, $dayWord 4, $dayWord 5, $dayWord 6 y $dayWord 7.
 Cada día tiene 4 comidas (breakfast, lunch, dinner, snack) que suman cerca de $dailyCalories kcal y ${dailyProteinG}g de proteína.
@@ -2653,6 +2659,7 @@ Forma de cada día (repite esta forma siete veces):
       profile: profile,
       systemPrompt: '''
 Eres el nutricionista de FORGEN. Responde ÚNICAMENTE con JSON válido.
+${profile?.isMinor == true ? _youthNutrition : ''}
 Faltan los días ${have + 1} a 7. Devuelve solo esos días, del $dayWord ${have + 1} al $dayWord 7.
 Cada día tiene 4 comidas y suma cerca de $dailyCalories kcal y ${dailyProteinG}g de proteína.
 Incluye shopping_list de la semana completa.
@@ -2762,10 +2769,7 @@ ${limits.isEmpty ? '' : '\n$limits'}
 Eres chef deportivo y nutricionista de FORGEN. ${languageInstruction(lang)}
 Responde ÚNICAMENTE con JSON válido.
 Crea UNA comida del día con los ingredientes que la persona tiene. No armes el resto del día.
-Si acaba de empezar y le queda casi todo el presupuesto, esta porción es solo esta comida: deja calorías para las demás.
-Apunta cerca de la meta. No hace falta llegar al máximo ni gastar lo que queda para más tarde.
-No pases de la meta. Porciones de casa: pechuga hasta 220 g, arroz o pasta cocidos hasta 250 g, aceite hasta 15 g.
-Si te pasas, baja los gramos.
+${profile?.isMinor == true ? _youthNutrition : 'No pases de la meta de esta comida. Porciones de casa: pechuga hasta 220 g, arroz o pasta cocidos hasta 250 g, aceite hasta 15 g. Si te pasas, baja los gramos.'}
 Cada kcal sale de los gramos por la densidad. No escribas la meta como si fuera el total del plato.
 
 Densidad por 100 g, para calcular cada kcal:
@@ -2802,7 +2806,10 @@ Es una comida del día. No cubras el presupuesto que queda para las otras.
     );
     final parsed = _extractJsonMap(raw);
     if (parsed == null) return null;
-    return PantryRecipeMacros.tally(parsed, targetCalories: targetCalories);
+    return PantryRecipeMacros.tally(
+      parsed,
+      targetCalories: profile?.isMinor == true ? null : targetCalories,
+    );
   }
 
   /// Diagnóstico visual deportivo de progreso/simetría corporal (GPT-4o visión).

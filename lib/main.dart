@@ -22,6 +22,7 @@ import 'widgets/push_notification_bootstrap.dart';
 import 'widgets/offline_sync_bootstrap.dart';
 import 'widgets/offline_status_banner.dart';
 import 'widgets/tutorial_spotlight_overlay.dart';
+import 'widgets/food_xp_notice_host.dart';
 import 'widgets/voice_assistant_host.dart';
 
 class FitForgeApp extends ConsumerWidget {
@@ -63,6 +64,7 @@ class FitForgeApp extends ConsumerWidget {
                     ],
                   ),
                   const VoiceAssistantHost(),
+                  const FoodXpNoticeHost(),
                   const TutorialSpotlightOverlay(),
                 ],
               ),

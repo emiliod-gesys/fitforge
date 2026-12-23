@@ -75,56 +75,18 @@ class OfflineWorkoutSupport {
 
   Workout assignClientIds(Workout workout) {
     final exercises = workout.exercises.map((ex) {
-      final exId = ex.id.isEmpty ? _uuid.v4() : ex.id;
-      final sets = ex.sets.map((set) {
-        return WorkoutSet(
-          id: set.id.isEmpty ? _uuid.v4() : set.id,
-          setNumber: set.setNumber,
-          weight: set.weight,
-          reps: set.reps,
-          rir: set.rir,
-          completed: set.completed,
-          restTaken: set.restTaken,
-          durationSeconds: set.durationSeconds,
-          distanceMeters: set.distanceMeters,
-          inclinePercent: set.inclinePercent,
-          steps: set.steps,
-          loggingType: set.loggingType,
-          setType: set.setType,
-        );
-      }).toList();
-      return WorkoutExercise(
-        id: exId,
-        exerciseId: ex.exerciseId,
-        exerciseName: ex.exerciseName,
-        imageUrl: ex.imageUrl,
-        orderIndex: ex.orderIndex,
-        sets: sets,
-        notes: ex.notes,
-        supersetGroupId: ex.supersetGroupId,
-        supersetSlot: ex.supersetSlot,
+      return ex.copyWith(
+        id: ex.id.isEmpty ? _uuid.v4() : ex.id,
+        sets: [
+          for (final set in ex.sets)
+            set.id.isEmpty ? set.copyWith(id: _uuid.v4()) : set,
+        ],
       );
     }).toList();
 
-    return Workout(
+    return workout.copyWith(
       id: workout.id.isEmpty ? _uuid.v4() : workout.id,
-      userId: workout.userId,
-      routineId: workout.routineId,
-      routineName: workout.routineName,
-      name: workout.name,
-      startedAt: workout.startedAt,
-      completedAt: workout.completedAt,
-      durationMinutes: workout.durationMinutes,
-      activeCaloriesKcal: workout.activeCaloriesKcal,
       exercises: exercises,
-      notes: workout.notes,
-      totalVolume: workout.totalVolume,
-      runnerSurface: workout.runnerSurface,
-      runnerRoute: workout.runnerRoute,
-      runnerSplits: workout.runnerSplits,
-      runnerAvgPaceSecPerKm: workout.runnerAvgPaceSecPerKm,
-      runnerElevationGainMeters: workout.runnerElevationGainMeters,
-      runnerElevationLossMeters: workout.runnerElevationLossMeters,
     );
   }
 
@@ -246,27 +208,14 @@ class OfflineWorkoutSupport {
     required int durationMinutes,
     required double totalVolume,
     int? activeCaloriesKcal,
+    int? calorieConfidencePct,
   }) async {
-    final completed = Workout(
-      id: workout.id,
-      userId: workout.userId,
-      routineId: workout.routineId,
-      routineName: workout.routineName,
-      name: workout.name,
-      startedAt: workout.startedAt,
+    final completed = workout.copyWith(
       completedAt: completedAt,
-      lastActivityAt: workout.lastActivityAt,
       durationMinutes: durationMinutes,
       activeCaloriesKcal: activeCaloriesKcal,
-      exercises: workout.exercises,
-      notes: workout.notes,
+      calorieConfidencePct: calorieConfidencePct,
       totalVolume: totalVolume,
-      runnerSurface: workout.runnerSurface,
-      runnerRoute: workout.runnerRoute,
-      runnerSplits: workout.runnerSplits,
-      runnerAvgPaceSecPerKm: workout.runnerAvgPaceSecPerKm,
-      runnerElevationGainMeters: workout.runnerElevationGainMeters,
-      runnerElevationLossMeters: workout.runnerElevationLossMeters,
     );
     await _localStore.saveWorkout(completed, pendingSync: true);
     await _localStore.setActiveWorkoutId(workout.userId, null);
@@ -278,7 +227,11 @@ class OfflineWorkoutSupport {
     required int durationMinutes,
     required double totalVolume,
     int? activeCaloriesKcal,
+    int? calorieConfidencePct,
   }) async {
+    // El fin se redondea a minutos o se retrodata. En la cola debe ir tras
+    // las últimas series: al procesarlo se eliminan las demás operaciones.
+    final now = DateTime.now().toUtc();
     await _outbox.enqueue(
       type: SyncOperationType.completeWorkout,
       workoutId: workoutId,
@@ -287,8 +240,9 @@ class OfflineWorkoutSupport {
         'duration_minutes': durationMinutes,
         'total_volume': totalVolume,
         if (activeCaloriesKcal != null) 'active_calories_kcal': activeCaloriesKcal,
+        if (calorieConfidencePct != null) 'calorie_confidence_pct': calorieConfidencePct,
       },
-      occurredAt: completedAt,
+      occurredAt: completedAt.isAfter(now) ? completedAt : now,
     );
   }
 

@@ -109,7 +109,8 @@ class _TrainingPlanScreenState extends ConsumerState<TrainingPlanScreen> {
   Future<void> _generate() async {
     setState(() => _busy = true);
     try {
-      final catalog = await ref.read(exercisesProvider.future);
+      await ref.read(exercisesProvider.future);
+      final catalog = await ref.read(exerciseServiceProvider).fetchCompleteCatalog();
       final profile = ref.read(profileProvider).valueOrNull;
       final plan = TrainingPlanBuilder.build(
         setup: _setup,

@@ -137,6 +137,7 @@ class LocalWorkoutStore {
     int? durationMinutes,
     double? totalVolume,
     int? activeCaloriesKcal,
+    int? calorieConfidencePct,
   }) {
     return _sync(() async {
       final state = await _readState();
@@ -149,6 +150,9 @@ class LocalWorkoutStore {
         if (totalVolume != null) copy['total_volume'] = totalVolume;
         if (activeCaloriesKcal != null) {
           copy['active_calories_kcal'] = activeCaloriesKcal;
+        }
+        if (calorieConfidencePct != null) {
+          copy['calorie_confidence_pct'] = calorieConfidencePct;
         }
         copy['pending_sync'] = false;
         copy['synced_to_server'] = true;
@@ -248,133 +252,71 @@ class LocalWorkoutStore {
     return (await pendingCompletedWorkouts()).length;
   }
 
+  // La lectura también va en la cola: dos ediciones simultáneas no deben
+  // guardar copias distintas del mismo entreno y perder la primera serie.
+  Future<void> _editWorkout(String workoutId, Workout Function(Workout) edit) {
+    return _sync(() async {
+      final workout = await getWorkout(workoutId);
+      if (workout == null) return;
+      await _saveWorkout(edit(workout), pendingSync: true);
+    });
+  }
+
   Future<void> upsertSet({
     required String workoutId,
     required String workoutExerciseId,
     required WorkoutSet set,
-  }) async {
-    final workout = await getWorkout(workoutId);
-    if (workout == null) return;
-
-    final exercises = workout.exercises.map((ex) {
-      if (ex.id != workoutExerciseId) return ex;
-      final sets = [...ex.sets];
-      final index = sets.indexWhere((s) => s.id == set.id);
-      if (index >= 0) {
-        sets[index] = set;
-      } else {
-        sets.add(set);
-        sets.sort((a, b) => a.setNumber.compareTo(b.setNumber));
-      }
-      return ex.copyWith(sets: sets);
-    }).toList();
-
-    await saveWorkout(
-      Workout(
-        id: workout.id,
-        userId: workout.userId,
-        routineId: workout.routineId,
-        routineName: workout.routineName,
-        name: workout.name,
-        startedAt: workout.startedAt,
-        completedAt: workout.completedAt,
-        lastActivityAt: set.completed ? DateTime.now() : workout.lastActivityAt,
-        durationMinutes: workout.durationMinutes,
-        activeCaloriesKcal: workout.activeCaloriesKcal,
+  }) {
+    return _editWorkout(workoutId, (workout) {
+      final exercises = workout.exercises.map((ex) {
+        if (ex.id != workoutExerciseId) return ex;
+        final sets = [...ex.sets];
+        final index = sets.indexWhere((s) => s.id == set.id);
+        if (index >= 0) {
+          sets[index] = set;
+        } else {
+          sets.add(set);
+          sets.sort((a, b) => a.setNumber.compareTo(b.setNumber));
+        }
+        return ex.copyWith(sets: sets);
+      }).toList();
+      return workout.copyWith(
+        lastActivityAt: set.completed ? DateTime.now().toUtc() : null,
         exercises: exercises,
-        notes: workout.notes,
-        totalVolume: workout.totalVolume,
-        runnerSurface: workout.runnerSurface,
-        runnerRoute: workout.runnerRoute,
-        runnerSplits: workout.runnerSplits,
-        runnerAvgPaceSecPerKm: workout.runnerAvgPaceSecPerKm,
-        runnerElevationGainMeters: workout.runnerElevationGainMeters,
-        runnerElevationLossMeters: workout.runnerElevationLossMeters,
-      ),
-      pendingSync: true,
-    );
+      );
+    });
   }
 
   Future<void> updateExerciseNotes({
     required String workoutId,
     required String workoutExerciseId,
     required String? notes,
-  }) async {
-    final workout = await getWorkout(workoutId);
-    if (workout == null) return;
-
+  }) {
     final cleaned = notes?.trim();
     final value = (cleaned == null || cleaned.isEmpty) ? null : cleaned;
-    final exercises = workout.exercises.map((ex) {
-      if (ex.id != workoutExerciseId) return ex;
-      return ex.copyWith(notes: value, clearNotes: value == null);
-    }).toList();
-
-    await saveWorkout(
-      Workout(
-        id: workout.id,
-        userId: workout.userId,
-        routineId: workout.routineId,
-        routineName: workout.routineName,
-        name: workout.name,
-        startedAt: workout.startedAt,
-        completedAt: workout.completedAt,
-        lastActivityAt: workout.lastActivityAt,
-        durationMinutes: workout.durationMinutes,
-        activeCaloriesKcal: workout.activeCaloriesKcal,
-        exercises: exercises,
-        notes: workout.notes,
-        totalVolume: workout.totalVolume,
-        runnerSurface: workout.runnerSurface,
-        runnerRoute: workout.runnerRoute,
-        runnerSplits: workout.runnerSplits,
-        runnerAvgPaceSecPerKm: workout.runnerAvgPaceSecPerKm,
-        runnerElevationGainMeters: workout.runnerElevationGainMeters,
-        runnerElevationLossMeters: workout.runnerElevationLossMeters,
-      ),
-      pendingSync: true,
-    );
+    return _editWorkout(workoutId, (workout) {
+      final exercises = workout.exercises.map((ex) {
+        if (ex.id != workoutExerciseId) return ex;
+        return ex.copyWith(notes: value, clearNotes: value == null);
+      }).toList();
+      return workout.copyWith(exercises: exercises);
+    });
   }
 
   Future<void> upsertExercise({
     required String workoutId,
     required WorkoutExercise exercise,
-  }) async {
-    final workout = await getWorkout(workoutId);
-    if (workout == null) return;
-
-    final exercises = [...workout.exercises];
-    final index = exercises.indexWhere((e) => e.id == exercise.id);
-    if (index >= 0) {
-      exercises[index] = exercise;
-    } else {
-      exercises.add(exercise);
-    }
-    exercises.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
-
-    await saveWorkout(
-      Workout(
-        id: workout.id,
-        userId: workout.userId,
-        routineId: workout.routineId,
-        routineName: workout.routineName,
-        name: workout.name,
-        startedAt: workout.startedAt,
-        completedAt: workout.completedAt,
-        lastActivityAt: workout.lastActivityAt,
-        durationMinutes: workout.durationMinutes,
-        activeCaloriesKcal: workout.activeCaloriesKcal,
-        exercises: exercises,
-        notes: workout.notes,
-        totalVolume: workout.totalVolume,
-        runnerSurface: workout.runnerSurface,
-        runnerRoute: workout.runnerRoute,
-        runnerSplits: workout.runnerSplits,
-        runnerAvgPaceSecPerKm: workout.runnerAvgPaceSecPerKm,
-        runnerElevationGainMeters: workout.runnerElevationGainMeters,
-        runnerElevationLossMeters: workout.runnerElevationLossMeters,
-      ),
-      pendingSync: true,
-    );
+  }) {
+    return _editWorkout(workoutId, (workout) {
+      final exercises = [...workout.exercises];
+      final index = exercises.indexWhere((e) => e.id == exercise.id);
+      if (index >= 0) {
+        exercises[index] = exercise;
+      } else {
+        exercises.add(exercise);
+      }
+      exercises.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      return workout.copyWith(exercises: exercises);
+    });
   }
 }

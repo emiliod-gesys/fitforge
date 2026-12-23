@@ -18,6 +18,21 @@ abstract final class PlayerLevelCalculator {
     return 1.0 + weeks * 0.01;
   }
 
+  /// XP base al registrar al menos el 90% de la meta calórica del día.
+  static const foodGoalXp = 20;
+  static const foodGoalRatio = 0.9;
+
+  /// 20 XP por cumplir la meta de comida, con el mismo bonus de racha del entreno.
+  static int xpFromFoodGoal({required int streakWeeks}) {
+    final multiplier = streakMultiplier(streakWeeks);
+    return (foodGoalXp * multiplier).round();
+  }
+
+  static bool reachedFoodGoal({required int eatenKcal, required int calorieBudget}) {
+    if (calorieBudget <= 0 || eatenKcal <= 0) return false;
+    return eatenKcal >= calorieBudget * foodGoalRatio;
+  }
+
   /// 5 XP por cada 1000 lb levantadas, con bonus de racha.
   static int xpFromWorkoutVolume({
     required double volumeKg,

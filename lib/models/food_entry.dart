@@ -413,6 +413,12 @@ class DailyNutritionSummary {
   final int baseCalorieGoal;
   final int workoutCaloriesBurned;
   final int manualActivityCaloriesBurned;
+  /// La actividad estimada se muestra completa, aunque no modifique la meta.
+  final int workoutCaloriesCredited;
+  final int manualActivityCaloriesCredited;
+  final bool isAdaptive;
+  final bool isYouth;
+  final bool compositionUnavailable;
   final int calorieBudget;
   final int caloriesEaten;
   final int caloriesRemaining;
@@ -428,6 +434,11 @@ class DailyNutritionSummary {
     required this.baseCalorieGoal,
     required this.workoutCaloriesBurned,
     this.manualActivityCaloriesBurned = 0,
+    int? workoutCaloriesCredited,
+    int? manualActivityCaloriesCredited,
+    this.isAdaptive = false,
+    this.isYouth = false,
+    this.compositionUnavailable = false,
     required this.calorieBudget,
     required this.caloriesEaten,
     required this.caloriesRemaining,
@@ -437,9 +448,12 @@ class DailyNutritionSummary {
     required this.entriesByMeal,
     this.manualActivities = const [],
     this.bmrAvailable = true,
-  });
+  })  : workoutCaloriesCredited = workoutCaloriesCredited ?? workoutCaloriesBurned,
+        manualActivityCaloriesCredited =
+            manualActivityCaloriesCredited ?? manualActivityCaloriesBurned;
 
   int get totalCaloriesBurned => workoutCaloriesBurned + manualActivityCaloriesBurned;
+  int get totalCaloriesCredited => workoutCaloriesCredited + manualActivityCaloriesCredited;
 
   bool get isCaloricSurplus => caloriesSurplus > 0;
 

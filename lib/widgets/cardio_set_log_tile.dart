@@ -11,6 +11,7 @@ class CardioSetLogTile extends StatefulWidget {
   final WorkoutSet set;
   final String unitSystem;
   final CardioLoggingConfig config;
+  final bool isBike;
   final bool isLast;
   final bool isSaving;
   final void Function(WorkoutSet set) onChanged;
@@ -22,6 +23,7 @@ class CardioSetLogTile extends StatefulWidget {
     required this.set,
     required this.unitSystem,
     required this.config,
+    this.isBike = false,
     this.isLast = true,
     this.isSaving = false,
     required this.onChanged,
@@ -39,6 +41,7 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
   late TextEditingController _distanceController;
   late TextEditingController _inclineController;
   late TextEditingController _stepsController;
+  late final TextEditingController _powerController;
   bool _editing = false;
 
   bool get _fieldsEnabled => !widget.set.completed || _editing;
@@ -62,6 +65,14 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
     _stepsController = TextEditingController(
       text: widget.set.steps?.toString() ?? '',
     );
+    _powerController = TextEditingController(
+      text: _powerDisplay(widget.set.powerWatts),
+    );
+  }
+
+  String _powerDisplay(double? watts) {
+    if (watts == null) return '';
+    return watts % 1 == 0 ? '${watts.toInt()}' : '$watts';
   }
 
   String _distanceDisplay(double? meters) {
@@ -81,10 +92,16 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
   @override
   void didUpdateWidget(CardioSetLogTile oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final changedSet = oldWidget.set.id != widget.set.id;
+    if (changedSet || (!oldWidget.set.completed && widget.set.completed)) {
+      _editing = false;
+    }
     if (oldWidget.set.durationSeconds != widget.set.durationSeconds && !_editing) {
       _syncDurationFields();
     }
-    if (widget.set.completed) _editing = false;
+    if (!_editing && (changedSet || oldWidget.set.powerWatts != widget.set.powerWatts)) {
+      _powerController.text = _powerDisplay(widget.set.powerWatts);
+    }
   }
 
   @override
@@ -94,10 +111,14 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
     _distanceController.dispose();
     _inclineController.dispose();
     _stepsController.dispose();
+    _powerController.dispose();
     super.dispose();
   }
 
-  WorkoutSet _buildSet({bool? completed}) {
+  WorkoutSet _buildSet() {
+    final watts = widget.isBike
+        ? double.tryParse(_powerController.text.trim().replaceAll(',', '.'))
+        : null;
     return widget.set.copyWith(
       durationSeconds: CardioFormat.durationFromPartStrings(
         _minutesController.text,
@@ -108,15 +129,26 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
         widget.unitSystem,
       ),
       inclinePercent: double.tryParse(_inclineController.text.replaceAll(',', '.')),
+      powerWatts: watts,
+      clearPowerWatts: watts == null,
       steps: int.tryParse(_stepsController.text),
       loggingType: ExerciseLoggingType.cardio,
-      completed: completed ?? widget.set.completed,
+      completed: true,
     );
   }
 
-  bool _validateForComplete() {
+  bool _validateForComplete(WorkoutSet built) {
     final l10n = context.l10n;
-    final built = _buildSet();
+    if (widget.isBike &&
+        _powerController.text.trim().isNotEmpty &&
+        built.powerWatts == null) {
+      widget.onValidationError?.call(
+        Localizations.localeOf(context).languageCode == 'en'
+            ? 'Enter power between 1 and 2500 W or leave it blank.'
+            : 'Introduce una potencia de 1 a 2500 W o deja el campo vacío.',
+      );
+      return false;
+    }
     if (!widget.config.isSetComplete(
       durationSeconds: built.durationSeconds,
       distanceMeters: built.distanceMeters,
@@ -129,10 +161,28 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
     return true;
   }
 
-  void _submit({bool markCompleted = true}) {
-    if (markCompleted && !_validateForComplete()) return;
-    widget.onChanged(_buildSet(completed: markCompleted ? true : widget.set.completed));
+  void _submit() {
+    if (widget.isSaving) return;
+    final built = _buildSet();
+    if (!_validateForComplete(built)) return;
+    widget.onChanged(built);
     setState(() => _editing = false);
+  }
+
+  String _summary() {
+    final metrics = CardioFormat.setSummary(
+      config: widget.config,
+      unitSystem: widget.unitSystem,
+      durationSeconds: widget.set.durationSeconds,
+      distanceMeters: widget.set.distanceMeters,
+      inclinePercent: widget.set.inclinePercent,
+      stepCount: widget.set.steps,
+    );
+    return [
+      if (metrics.isNotEmpty) metrics,
+      if (widget.isBike && widget.set.powerWatts != null)
+        '${_powerDisplay(widget.set.powerWatts)} W',
+    ].join(' · ');
   }
 
   InputDecoration _fieldDecoration(String label) {
@@ -225,7 +275,6 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
       );
     }
     if (hasDifficulty && hasDistance) {
-      if (bottomRow.isNotEmpty) bottomRow.add(const SizedBox(width: 8));
       bottomRow.add(
         SizedBox(
           width: 120,
@@ -238,13 +287,24 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
       );
     }
     if (hasSteps) {
-      if (bottomRow.isNotEmpty) bottomRow.add(const SizedBox(width: 8));
       bottomRow.add(
         SizedBox(
           width: 120,
           child: _metricField(
             controller: _stepsController,
             label: l10n.cardioSteps,
+          ),
+        ),
+      );
+    }
+    if (widget.isBike) {
+      bottomRow.add(
+        SizedBox(
+          width: 140,
+          child: _metricField(
+            controller: _powerController,
+            label: context.l10n.cardioPowerOptional,
+            decimal: true,
           ),
         ),
       );
@@ -262,8 +322,9 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
           ),
         if (bottomRow.isNotEmpty) ...[
           if (topRow.isNotEmpty) const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: bottomRow,
           ),
         ],
@@ -307,14 +368,7 @@ class _CardioSetLogTileState extends State<CardioSetLogTile> {
                     Expanded(
                       child: Text(
                         isDone
-                            ? CardioFormat.setSummary(
-                                config: widget.config,
-                                unitSystem: widget.unitSystem,
-                                durationSeconds: widget.set.durationSeconds,
-                                distanceMeters: widget.set.distanceMeters,
-                                inclinePercent: widget.set.inclinePercent,
-                                stepCount: widget.set.steps,
-                              )
+                            ? _summary()
                             : l10n.cardioSetLabel(widget.set.setNumber),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),

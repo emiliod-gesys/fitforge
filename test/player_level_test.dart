@@ -103,6 +103,28 @@ void main() {
     });
   });
 
+  group('xpFromFoodGoal', () {
+    test('awards 20 XP without streak', () {
+      expect(PlayerLevelCalculator.xpFromFoodGoal(streakWeeks: 0), 20);
+    });
+
+    test('applies the same streak multiplier as workouts', () {
+      expect(PlayerLevelCalculator.xpFromFoodGoal(streakWeeks: 10), 22);
+      expect(PlayerLevelCalculator.xpFromFoodGoal(streakWeeks: 99), 40);
+    });
+
+    test('requires at least 90 percent of the calorie budget', () {
+      expect(
+        PlayerLevelCalculator.reachedFoodGoal(eatenKcal: 1799, calorieBudget: 2000),
+        isFalse,
+      );
+      expect(
+        PlayerLevelCalculator.reachedFoodGoal(eatenKcal: 1800, calorieBudget: 2000),
+        isTrue,
+      );
+    });
+  });
+
   group('xpFromRunDistance', () {
     test('awards 12 XP per km without streak', () {
       final xp = PlayerLevelCalculator.xpFromRunDistance(

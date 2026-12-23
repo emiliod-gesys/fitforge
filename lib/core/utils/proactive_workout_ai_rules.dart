@@ -22,7 +22,7 @@ Series de aproximación / calentamiento (fuerza) — OBLIGATORIO cuando warmup_s
 - Si warmup_sets_allowed es false: NO añadas aproximaciones; ve directo a series de trabajo.
 
 Cuándo crear aproximaciones (warmup_sets_allowed):
-- Compuestos pesados (press, sentadilla, peso muerto, remo) en Fuerza o Hipertrofia con historial y recovery_pct ≥ 60.
+- Compuestos pesados (press, sentadilla, peso muerto, remo) en Fuerza, Hipertrofia o Recomposición con historial y recovery_pct ≥ 60.
 - Aislamiento (curl, extensiones, elevaciones): warmup_sets_allowed será false — sin aproximaciones.
 - Si recovery_pct < 60 o sin historial: warmup_sets_allowed será false; usa 0-1 serie ligera o ninguna.
 - Pérdida de grasa / Resistencia: sin aproximaciones.
@@ -69,9 +69,10 @@ Incrementos de peso en entrenos (OBLIGATORIO — unit_system=kg):
 - Aproximación típica: ~50% × 8-10, ~70% × 4-5, luego series de trabajo al 85-95%.
 - Si el usuario es principiante, omite aproximaciones y usa 3 series moderadas.''';
     }
-    if (normalized.contains('hipertrofia') || normalized.contains('hypertrophy')) {
+    if (normalized.contains('hipertrofia') || normalized.contains('hypertrophy') ||
+        normalized.contains('recomp')) {
       return '''
-- Hipertrofia: 3-5 series de trabajo, 8-12 reps. En compuestos pesados puedes usar 1-2 aproximaciones ligeras.
+- Hipertrofia o recomposición: 3-5 series de trabajo, 8-12 reps. En compuestos pesados puedes usar 1-2 aproximaciones ligeras.
 - Progresión: mantén o sube ligeramente el peso si recovery_pct ≥ 70.
 - Aislamiento: 2-4 series directas, 10-15 reps, sin aproximación.''';
     }

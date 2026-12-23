@@ -155,14 +155,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Verás FORGEN en este idioma. Puedes cambiarlo después en Perfil.';
 
   @override
-  String get fitnessGoalCalorieSurplus => 'Requiere superávit calórico';
+  String get fitnessGoalCalorieSurplus => 'Superávit moderado';
 
   @override
-  String get fitnessGoalCalorieDeficit => 'Requiere déficit calórico';
+  String get fitnessGoalCalorieDeficit => 'Déficit moderado';
 
   @override
-  String get fitnessGoalCalorieMaintenance =>
-      'Mantenimiento calórico (sin superávit ni déficit)';
+  String get fitnessGoalCalorieMaintenance => 'Mantenimiento calórico';
+
+  @override
+  String get fitnessGoalCalorieStrength => 'Mantenimiento o superávit';
 
   @override
   String onboardingStepOf(int current, int total) {
@@ -573,7 +575,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get activityLevelHint =>
-      'Tu rutina diaria sin contar entrenamientos de fuerza ni cardio';
+      'No cuentes entrenamientos ni actividades que registras por separado. Si indicas pasos en Presupuesto calórico, sustituyen a este nivel.';
+
+  @override
+  String get nutritionYouthActivity => 'Actividad diaria total';
+
+  @override
+  String get nutritionYouthActivityHint =>
+      'Incluye tu rutina diaria, juegos, deporte y entrenamientos. Elige el nivel que mejor representa una semana habitual.';
+
+  @override
+  String get nutritionYouthNote =>
+      'De 13 a 17 años estimamos la energía para crecer y para toda la actividad del día. Es una referencia, no un límite. Para personalizar tu alimentación, consulta a un profesional de nutrición pediátrica.';
 
   @override
   String get activitySedentary => 'Sedentario';
@@ -1006,7 +1019,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get goalStrengthDiet =>
-      'Superávit moderado (+8%), alta proteína (~2 g/kg) para recuperación y fuerza.';
+      'Elige mantenimiento (0 %) o superávit en Presupuesto calórico. Valor inicial: +8 %.';
+
+  @override
+  String get goalRecompositionTraining =>
+      'Combina fuerza progresiva y trabajo de hipertrofia con suficiente recuperación.';
+
+  @override
+  String get goalRecompositionDiet =>
+      'Mantenimiento como punto de partida y proteína ajustada a tu peso y entrenamiento.';
 
   @override
   String get goalFatLossTraining =>
@@ -1014,7 +1035,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get goalFatLossDiet =>
-      'Déficit calórico (~15%), proteína alta (~2,2 g/kg) para preservar músculo.';
+      'Déficit inicial del 15 %. La proteína se adapta a tu peso, composición y entrenamiento.';
 
   @override
   String get goalEnduranceTraining =>
@@ -1022,7 +1043,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get goalEnduranceDiet =>
-      'Calorías de mantenimiento, macros equilibrados (~1,6 g proteína/kg).';
+      'Mantenimiento con más carbohidratos según la carga de entrenamiento.';
 
   @override
   String get goalMaintenanceTraining =>
@@ -1083,6 +1104,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get goalFatLoss => 'Pérdida de grasa';
+
+  @override
+  String get goalRecomposition => 'Recomposición corporal';
 
   @override
   String get goalEndurance => 'Resistencia';
@@ -1238,6 +1262,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String xpEarned(int xp) {
     return '+$xp XP';
+  }
+
+  @override
+  String foodGoalXpEarned(int xp) {
+    return '+$xp XP por llegar al 90% de tu meta';
   }
 
   @override
@@ -2338,11 +2367,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get caloriesEstimateNote =>
-      'Calorías activas estimadas (extra del entreno; el reposo basal ya está en tu meta diaria).';
+      'Calorías activas estimadas. Se descuenta el gasto en reposo.';
 
   @override
   String get caloriesEstimateDefaultWeight =>
       'Estimación con peso de referencia (70 kg). Añade tu peso en el perfil para mayor precisión.';
+
+  @override
+  String get energyConfidenceLow => 'Confianza baja';
+
+  @override
+  String get energyConfidenceMedium => 'Confianza media';
+
+  @override
+  String get energyConfidenceHigh => 'Confianza alta';
 
   @override
   String get training => 'Entrenando';
@@ -2498,6 +2536,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String bodyweightLoadHint(String weight) {
     return 'Tu peso corporal ($weight) cuenta por defecto. El campo es carga adicional.';
   }
+
+  @override
+  String bodyweightPartialLoadHint(String weight, String percent) {
+    return 'Cuenta el $percent% de tu peso corporal ($weight). El campo es carga adicional.';
+  }
+
+  @override
+  String get bodyweightAddedLoadHint =>
+      'Este ejercicio usa una porción de tu peso corporal. El campo es carga adicional opcional.';
+
+  @override
+  String get bodyweightLoadHintNoWeight =>
+      'Este ejercicio usa tu peso corporal. El campo es carga adicional opcional.';
 
   @override
   String effectiveWeightLabel(String weight) {
@@ -3551,11 +3602,132 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String foodWorkoutBonus(int count) {
-    return '+$count kcal activas por entrenamiento hoy';
+    return '+$count kcal al presupuesto por entrenar';
   }
 
   @override
   String get foodEditCalorieBudget => 'Editar presupuesto calórico';
+
+  @override
+  String budgetCreditSummary(int burned, int credited) {
+    return 'Del gasto estimado al entrenar ($burned kcal), se suman $credited kcal a tu presupuesto.';
+  }
+
+  @override
+  String get budgetMethod => 'Fórmula de gasto en reposo';
+
+  @override
+  String get budgetMethodMifflin => 'Mifflin-St Jeor';
+
+  @override
+  String get budgetMethodKatch => 'Katch-McArdle';
+
+  @override
+  String get budgetMethodCunningham => 'Cunningham';
+
+  @override
+  String get cardioPowerOptional => 'W (opcional)';
+
+  @override
+  String get budgetCompositionHint =>
+      'Katch-McArdle y Cunningham usan tu masa libre de grasa para estimar el gasto en reposo y ajustar la proteína. Elígelas solo si confías en tu medición.';
+
+  @override
+  String get budgetCompositionMissing =>
+      'Sin un dato válido de los últimos 60 días se usa Mifflin-St Jeor. Puedes registrar tu porcentaje de grasa en Métricas corporales.';
+
+  @override
+  String get budgetCompositionStale =>
+      'No hay una medición reciente de grasa válida. Se usa Mifflin-St Jeor como fórmula de respaldo y la proteína no usa el porcentaje de grasa.';
+
+  @override
+  String get budgetStepCount => 'Pasos habituales al día (opcional)';
+
+  @override
+  String budgetStepsHint(String level) {
+    return 'Excluye entrenos y actividad manual. Si lo dejas vacío, se usa el nivel de tu perfil: $level.';
+  }
+
+  @override
+  String get budgetStepRange =>
+      'Indica entre 0 y 50 000 pasos o deja el campo vacío.';
+
+  @override
+  String get budgetPhysicalWork => 'Esfuerzo físico aparte de los pasos';
+
+  @override
+  String get budgetWorkNone => 'Ninguno o ligero';
+
+  @override
+  String get budgetWorkModerate => 'Moderado · mover cargas a ratos';
+
+  @override
+  String get budgetWorkHeavy => 'Alto · trabajo manual intenso';
+
+  @override
+  String get budgetCredit => 'Calorías del entreno que se suman a la meta';
+
+  @override
+  String get budgetCreditAuto => 'Automático según confianza y objetivo';
+
+  @override
+  String get budgetCreditHint =>
+      'El gasto mostrado no cambia. En automático se suma entre el 70 % y el 100 % según los datos de cada sesión y tu objetivo.';
+
+  @override
+  String get budgetCreditLow =>
+      'Sumar poco o nada puede dejarte sin energía suficiente para recuperarte.';
+
+  @override
+  String get budgetStrengthHint =>
+      'Elige 0 % para trabajar la fuerza sin buscar un aumento de peso.';
+
+  @override
+  String get budgetUncalibrated => 'Mantenimiento sin entrenos';
+
+  @override
+  String get budgetSaveFailed =>
+      'No se guardó el cambio. Revisa tu conexión y vuelve a intentarlo.';
+
+  @override
+  String get adaptiveBudgetTitle => 'Ajuste por tendencia';
+
+  @override
+  String adaptiveDataProgress(int days, int weights, int span) {
+    return '$days días de comida · $weights días con pesaje · $span días de seguimiento';
+  }
+
+  @override
+  String get adaptiveDataHint =>
+      'Necesitamos de 21 a 28 días, al menos 14 con registros de comida suficientes y 6 con pesajes repartidos. Las fluctuaciones grandes pueden retrasar la estimación.';
+
+  @override
+  String adaptiveEstimate(int kcal) {
+    return 'Mantenimiento estimado por tendencia: $kcal kcal/día';
+  }
+
+  @override
+  String adaptiveProposal(int maintenance, int goal) {
+    return 'Ajuste gradual: mantenimiento de $maintenance kcal y meta de $goal kcal al día.';
+  }
+
+  @override
+  String get adaptiveActivityIncluded =>
+      'El mantenimiento por tendencia ya incluye entrenos y actividades manuales. No se suman de nuevo.';
+
+  @override
+  String get adaptiveCooldown =>
+      'Puedes aplicar otro ajuste pasados 7 días desde el último cambio.';
+
+  @override
+  String get adaptiveApply => 'Aplicar ajuste';
+
+  @override
+  String get adaptiveActive => 'Usar mantenimiento por tendencia';
+
+  @override
+  String get adaptiveDisable =>
+      'Desactívalo y guarda para volver a la fórmula y sumar actividad por separado.';
 
   @override
   String get calorieBudgetEditorTitle => 'Presupuesto calórico';
@@ -3682,7 +3854,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get calorieBudgetWarnWrongDirectionSurplus =>
-      'Para hipertrofia o fuerza necesitas un superávit (porcentaje positivo).';
+      'El ajuste está fuera del rango de tu objetivo.';
 
   @override
   String calorieBudgetWarnSurplusTooSmall(int kcal) {

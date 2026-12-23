@@ -2,11 +2,13 @@ import 'package:uuid/uuid.dart';
 
 import '../core/utils/supabase_datetime.dart';
 import '../models/food_entry.dart';
+import 'food_xp_service.dart';
 import 'supabase_service.dart';
 
 class FoodService {
   final _client = SupabaseService.client;
   final _uuid = const Uuid();
+  final _foodXp = FoodXpService();
 
   List<FoodEntry> _entriesFromRows(dynamic data) {
     return (data as List)
@@ -110,6 +112,7 @@ class FoodService {
     FoodEntrySource source = FoodEntrySource.manual,
     String? notes,
     DateTime? loggedAt,
+    bool syncXp = true,
   }) async {
     final userId = SupabaseService.currentUser!.id;
     final id = _uuid.v4();
@@ -142,6 +145,7 @@ class FoodService {
     };
 
     await _client.from('food_entries').insert(payload);
+    if (syncXp) await _foodXp.syncForInstant(at);
 
     return entry;
   }
@@ -176,8 +180,10 @@ class FoodService {
         servingDescription: item.servingDescription,
         source: item.source,
         loggedAt: loggedAt,
+        syncXp: false,
       );
     }
+    await _foodXp.syncForInstant(loggedAt);
     return prevEntries.length;
   }
 
@@ -206,6 +212,18 @@ class FoodService {
     final userId = SupabaseService.currentUser?.id;
     if (userId == null) return;
 
+    final existing = await _client
+        .from('food_entries')
+        .select('logged_at')
+        .eq('id', id)
+        .eq('user_id', userId)
+        .maybeSingle();
+
     await _client.from('food_entries').delete().eq('id', id).eq('user_id', userId);
+
+    final loggedAt = existing?['logged_at'] as String?;
+    if (loggedAt != null) {
+      await _foodXp.syncForInstant(SupabaseDateTime.parse(loggedAt));
+    }
   }
 }

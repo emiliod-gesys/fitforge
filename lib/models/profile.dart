@@ -2,6 +2,7 @@ import '../core/theme/app_accent.dart';
 import '../core/utils/age_calculator.dart';
 import '../core/utils/json_parsing.dart';
 import 'exercise_logging.dart';
+import 'nutrition_preferences.dart';
 
 enum AiProvider { none, openai, gemini, anthropic }
 
@@ -119,11 +120,11 @@ enum DailyActivityLevel {
 
   String get code => name;
 
-  /// Multiplicador sobre TMB (Mifflin-St Jeor → TDEE).
+  /// Aproximación sin entrenamientos, para quien no indica sus pasos habituales.
   double get tdeeFactor => switch (this) {
         DailyActivityLevel.sedentary => 1.2,
-        DailyActivityLevel.moderate => 1.55,
-        DailyActivityLevel.high => 1.725,
+        DailyActivityLevel.moderate => 1.4,
+        DailyActivityLevel.high => 1.6,
       };
 }
 
@@ -144,6 +145,7 @@ class UserProfile {
 
   /// Porcentaje firmado sobre TDEE (-15 = 15% déficit, +8 = superávit). Null = default del objetivo.
   final int? calorieAdjustmentPct;
+  final NutritionPreferences nutrition;
 
   /// Meta diaria de agua en ml. Null = sugerencia automática según métricas.
   final int? waterGoalMl;
@@ -196,6 +198,8 @@ class UserProfile {
     return age;
   }
 
+  bool get isMinor => (effectiveAge ?? 18) < 18;
+
   const UserProfile({
     required this.id,
     this.displayName,
@@ -211,6 +215,7 @@ class UserProfile {
     this.experienceLevel,
     this.activityLevel = DailyActivityLevel.moderate,
     this.calorieAdjustmentPct,
+    this.nutrition = const NutritionPreferences(),
     this.waterGoalMl,
     this.waterUseFlOz = false,
     this.aiProvider = AiProvider.none,
@@ -250,6 +255,7 @@ class UserProfile {
       activityLevel:
           DailyActivityLevel.fromCode(json['activity_level'] as String?),
       calorieAdjustmentPct: (json['calorie_adjustment_pct'] as num?)?.toInt(),
+      nutrition: NutritionPreferences.fromJson(json),
       waterGoalMl: (json['water_goal_ml'] as num?)?.toInt(),
       waterUseFlOz: parseJsonBool(json['water_use_fl_oz']),
       aiProvider: _parseProvider(json['ai_provider'] as String?),

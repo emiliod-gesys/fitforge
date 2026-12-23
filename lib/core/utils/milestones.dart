@@ -146,13 +146,11 @@ abstract final class MilestonesCalculator {
 
     for (final workout in completed) {
       volumeKg += workout.totalVolume;
-      final estimate = WorkoutCalorieEstimator.estimateFromSummary(
-        durationMinutes: workout.durationMinutes,
-        totalVolumeKg: workout.totalVolume,
+      calories += WorkoutCalorieEstimator.resolvedActiveCalories(
+        workout: workout,
         profile: profile,
         bodyMetrics: bodyMetrics,
       );
-      calories += estimate.caloriesKcal ?? 0;
 
       for (final exercise in workout.exercises) {
         for (final set in exercise.sets) {
@@ -191,12 +189,14 @@ abstract final class MilestonesCalculator {
       final duration = map['duration_minutes'] as int? ?? 0;
       final volume = (map['total_volume'] as num?)?.toDouble() ?? 0;
       volumeKg += volume;
-      final estimate = WorkoutCalorieEstimator.estimateFromSummary(
-        durationMinutes: duration,
-        totalVolumeKg: volume,
-        profile: profile,
-      );
-      calories += estimate.caloriesKcal ?? 0;
+      final stored = (map['active_calories_kcal'] as num?)?.toInt();
+      calories += stored ??
+          WorkoutCalorieEstimator.estimateFromSummary(
+            durationMinutes: duration,
+            totalVolumeKg: volume,
+            profile: profile,
+          ).caloriesKcal ??
+          0;
     }
 
     return MilestoneTotals(

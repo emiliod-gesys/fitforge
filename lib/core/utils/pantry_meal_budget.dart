@@ -17,6 +17,7 @@ abstract final class PantryMealBudget {
   }) {
     if (summary == null) return 600;
     final share = summary.mealCalorieGoal(meal);
+    if (summary.isYouth) return share;
     if (summary.caloriesRemaining <= 0) return share.clamp(250, 450);
     if (summary.caloriesRemaining < share) return summary.caloriesRemaining;
     return share;

@@ -328,6 +328,44 @@ void main() {
       );
       expect(ExerciseLoad.bodyweightFractionForExercise('Decline Bench Sit-Up'), 0.42);
       expect(
+        ExerciseLoad.bodyweightFractionForExercise(
+          'Extensión de espalda enfocada en glúteo',
+        ),
+        0.60,
+      );
+      expect(
+        ExerciseLoad.bodyweightFractionForExercise('Glute Focused Back Extension'),
+        0.60,
+      );
+      expect(
+        ExerciseLoad.bodyweightFractionForExercise('hyperextension (on bench)'),
+        0.60,
+      );
+      expect(
+        ExerciseLoad.bodyweightFractionForExercise('Back Extension Machine'),
+        1.0,
+      );
+      expect(
+        ExerciseLoad.bodyweightFractionForExercise('lever reverse hyperextension'),
+        1.0,
+      );
+      expect(
+        ExerciseLoad.setVolumeKg(
+          const WorkoutSet(
+            id: 's-glute-ext',
+            setNumber: 1,
+            weight: 10,
+            reps: 8,
+            completed: true,
+            loggingType: ExerciseLoggingType.strength,
+          ),
+          exerciseName: 'Extensión de espalda enfocada en glúteo',
+          loadMode: ExerciseLoadMode.bodyweight,
+          bodyWeightKg: 80,
+        ),
+        (80 * 0.60 + 10) * 8,
+      );
+      expect(
         ExerciseLoad.setVolumeKg(
           const WorkoutSet(
             id: 's3',

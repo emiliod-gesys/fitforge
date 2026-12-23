@@ -1,12 +1,14 @@
 import 'package:uuid/uuid.dart';
 
 import '../core/utils/supabase_datetime.dart';
+import 'food_xp_service.dart';
 import '../models/manual_activity_entry.dart';
 import 'supabase_service.dart';
 
 class ActivityLogService {
   final _client = SupabaseService.client;
   final _uuid = const Uuid();
+  final _foodXp = FoodXpService();
 
   Future<List<ManualActivityEntry>> getEntriesForDay(DateTime day, {String? userId}) async {
     final uid = userId ?? SupabaseService.currentUser?.id;
@@ -69,6 +71,7 @@ class ActivityLogService {
     };
 
     await _client.from('manual_activity_entries').insert(payload);
+    await _foodXp.syncForInstant(at);
 
     return ManualActivityEntry(
       id: id,
@@ -83,6 +86,18 @@ class ActivityLogService {
     final userId = SupabaseService.currentUser?.id;
     if (userId == null) return;
 
+    final existing = await _client
+        .from('manual_activity_entries')
+        .select('logged_at')
+        .eq('id', id)
+        .eq('user_id', userId)
+        .maybeSingle();
+
     await _client.from('manual_activity_entries').delete().eq('id', id).eq('user_id', userId);
+
+    final loggedAt = existing?['logged_at'] as String?;
+    if (loggedAt != null) {
+      await _foodXp.syncForInstant(SupabaseDateTime.parse(loggedAt));
+    }
   }
 }

@@ -1,19 +1,29 @@
-import '../../models/workout.dart';
+import 'dart:math' as math;
+
 import '../../models/body_metric.dart';
+import '../../models/exercise.dart';
+import '../../models/exercise_logging.dart';
 import '../../models/profile.dart';
+import '../../models/workout.dart';
+import '../hyrox/hyrox_exercise_ids.dart';
+import '../runner/runner_exercise_ids.dart';
+import '../runner/runner_tracking.dart';
 import 'bmr_calculator.dart';
+import 'exercise_load.dart';
+import 'exercise_logging_resolver.dart';
+import 'muscle_subcategory.dart';
+import 'superset_groups.dart';
+import 'workout_duration_guard.dart';
 
-/// Estimación de **calorías activas netas** al finalizar un entrenamiento.
-///
-/// Basado en:
-/// - Compendium of Physical Activities (MET para entrenamiento con pesas, 3.5–6.0)
-/// - Carrera/caminata según ritmo (MET ~4–12)
-/// - Resta el gasto basal de la misma ventana (TMB/24) para no duplicar lo ya
-///   incluido en la meta diaria de Comida
-/// - Intensidad inferida por volumen y series por minuto
+part 'workout_calorie_blocks.dart';
+part 'workout_calorie_cardio.dart';
+part 'workout_calorie_strength.dart';
+
+/// Kcal activas netas. Los MET del Compendium 2024 son referencias de
+/// actividad poblacionales; no miden el gasto individual ni el EPOC.
 abstract final class WorkoutCalorieEstimator {
-  static const _defaultWeightKg = 70.0;
-
+  /// Compatibilidad con resúmenes antiguos sin detalle por ejercicio.
+  /// Un ritmo, si existe, se aplica exclusivamente a los segundos de cardio.
   static WorkoutCalorieEstimate estimate({
     required int durationMinutes,
     required double totalVolumeKg,
@@ -24,94 +34,95 @@ abstract final class WorkoutCalorieEstimator {
     int cardioDurationSeconds = 0,
     double? runningPaceSecPerKm,
   }) {
-    return _estimateInternal(
-      durationMinutes: durationMinutes,
-      totalVolumeKg: totalVolumeKg,
-      completedSets: completedSets,
-      totalReps: totalReps,
-      profile: profile,
-      bodyMetrics: bodyMetrics,
-      cardioDurationSeconds: cardioDurationSeconds,
-      runningPaceSecPerKm: runningPaceSecPerKm,
-    );
+    final energy = _Energy(profile, bodyMetrics);
+    final cardio = cardioDurationSeconds
+        .clamp(0, WorkoutDurationGuard.maxEnduranceMinutes * 60)
+        .toDouble();
+    final limit = durationMinutes > 0 ? durationMinutes * 60.0 : cardio;
+    final strength = completedSets > 0 &&
+        (cardio == 0 || totalReps > 0 || totalVolumeKg > 0);
+    final lifting = strength
+        ? math
+            .max(limit - cardio, 0.0)
+            .clamp(0.0, WorkoutDurationGuard.maxStrengthMinutes * 60.0)
+        : 0.0;
+    if (lifting > 0) {
+      energy.add(
+        lifting,
+        _intensityMet(
+          totalVolumeKg: _positive(totalVolumeKg),
+          durationMinutes: (lifting / 60).ceil(),
+          completedSets: completedSets,
+          totalReps: totalReps,
+        ),
+        40,
+      );
+    }
+    if (cardio > 0) {
+      energy.add(
+        math.min(cardio, limit),
+        _positive(runningPaceSecPerKm) > 0
+            ? runningMetFromPaceSecPerKm(runningPaceSecPerKm!)
+            : 4.5,
+        45,
+      );
+    }
+    return energy.finish();
   }
 
+  /// Recalcula al terminar. [totalVolumeKg] se conserva por compatibilidad:
+  /// el total histórico puede mezclar kg·m con kg·reps y no se vuelve a sumar.
   static WorkoutCalorieEstimate estimateForWorkout({
     required Workout workout,
     required int durationMinutes,
     required double totalVolumeKg,
     UserProfile? profile,
     Map<String, BodyMetricSnapshot>? bodyMetrics,
+    Iterable<Exercise> catalog = const [],
+    Map<String, bool> perArmOverrides = const {},
+    Iterable<PersonalRecord> personalRecords = const [],
+    Map<String, double> wattsBySetId = const {},
   }) {
-    final completedSets = workout.exercises.fold<int>(
-      0,
-      (sum, ex) => sum + ex.sets.where((s) => s.completed).length,
-    );
-    final totalReps = workout.exercises.fold<int>(
-      0,
-      (sum, ex) => sum +
-          ex.sets
-              .where((s) => s.completed)
-              .fold<int>(0, (setSum, s) => setSum + s.reps),
-    );
-    final cardioDurationSeconds = completedCardioDurationSeconds(workout);
-    final resolvedDuration = resolveDurationMinutes(
+    return _estimateBlocks(
       workout: workout,
-      wallClockMinutes: durationMinutes,
-    );
-    final runningPaceSecPerKm =
-        workout.runnerAvgPaceSecPerKm ?? _paceFromCardioSets(workout);
-
-    return estimate(
-      durationMinutes: resolvedDuration,
-      totalVolumeKg: totalVolumeKg,
-      completedSets: completedSets,
-      totalReps: totalReps,
-      profile: profile,
-      bodyMetrics: bodyMetrics,
-      cardioDurationSeconds: cardioDurationSeconds,
-      runningPaceSecPerKm: runningPaceSecPerKm,
+      durationMinutes: durationMinutes,
+      energy: _Energy(profile, bodyMetrics),
+      catalog: catalog,
+      perArmOverrides: perArmOverrides,
+      personalRecords: personalRecords,
+      wattsBySetId: wattsBySetId,
     );
   }
 
-  /// Usa kcal guardadas al completar el entreno; si no hay, estima desde resumen.
-  static int resolvedActiveCalories({
+  /// Para lecturas históricas: un cero guardado también es un resultado.
+  /// No se inventan MET ni se recalcula con el peso actual si ya hay kcal.
+  static WorkoutCalorieEstimate resolvedEstimate({
     required Workout workout,
     UserProfile? profile,
     Map<String, BodyMetricSnapshot>? bodyMetrics,
+    Iterable<Exercise> catalog = const [],
   }) {
     final stored = workout.activeCaloriesKcal;
-    if (stored != null && stored > 0) return stored;
+    if (stored != null && stored >= 0) {
+      return WorkoutCalorieEstimate(
+        caloriesKcal: stored,
+        confidencePct: workout.calorieConfidencePct ?? 50,
+      );
+    }
 
     if (workout.exercises.isNotEmpty) {
-      final estimate = estimateForWorkout(
+      return estimateForWorkout(
         workout: workout,
         durationMinutes: workout.durationMinutes,
         totalVolumeKg: workout.totalVolume,
         profile: profile,
         bodyMetrics: bodyMetrics,
+        catalog: catalog,
       );
-      return estimate.caloriesKcal ?? 0;
     }
 
     if (isRunnerSummaryWorkout(workout)) {
-      final durationMinutes = resolveDurationMinutes(
-        workout: workout,
-        wallClockMinutes: workout.durationMinutes,
-      );
-      if (durationMinutes >= 1) {
-        final runnerEstimate = estimate(
-          durationMinutes: durationMinutes,
-          totalVolumeKg: 0,
-          completedSets: 0,
-          totalReps: 0,
-          profile: profile,
-          bodyMetrics: bodyMetrics,
-          cardioDurationSeconds: durationMinutes * 60,
-          runningPaceSecPerKm: workout.runnerAvgPaceSecPerKm,
-        );
-        return runnerEstimate.caloriesKcal ?? 0;
-      }
+      return _runnerSummary(workout, _Energy(profile, bodyMetrics));
     }
 
     return estimateFromSummary(
@@ -119,7 +130,21 @@ abstract final class WorkoutCalorieEstimator {
       totalVolumeKg: workout.totalVolume,
       profile: profile,
       bodyMetrics: bodyMetrics,
-    ).caloriesKcal ??
+    );
+  }
+
+  static int resolvedActiveCalories({
+    required Workout workout,
+    UserProfile? profile,
+    Map<String, BodyMetricSnapshot>? bodyMetrics,
+    Iterable<Exercise> catalog = const [],
+  }) {
+    return resolvedEstimate(
+          workout: workout,
+          profile: profile,
+          bodyMetrics: bodyMetrics,
+          catalog: catalog,
+        ).caloriesKcal ??
         0;
   }
 
@@ -144,7 +169,7 @@ abstract final class WorkoutCalorieEstimator {
     final avgRepsPerSet = totalVolumeKg > 0
         ? (totalVolumeKg / estimatedSets / 40).clamp(4, 12).round()
         : 8;
-    return _estimateInternal(
+    return estimate(
       durationMinutes: durationMinutes,
       totalVolumeKg: totalVolumeKg,
       completedSets: estimatedSets,
@@ -155,11 +180,15 @@ abstract final class WorkoutCalorieEstimator {
   }
 
   static int completedCardioDurationSeconds(Workout workout) {
-    return workout.exercises
-        .expand((ex) => ex.sets)
-        .where((s) => s.completed && s.isCardio)
-        .map((s) => s.durationSeconds ?? 0)
-        .fold<int>(0, (sum, seconds) => sum + seconds);
+    var total = 0;
+    for (final ex in workout.exercises) {
+      final mode = _exerciseMode(ex, null);
+      for (final set in ex.sets) {
+        if (!set.completed || !(mode?.isCardio ?? set.isCardio)) continue;
+        total += math.max(0, set.durationSeconds ?? 0);
+      }
+    }
+    return total;
   }
 
   static int resolveDurationMinutes({
@@ -176,135 +205,13 @@ abstract final class WorkoutCalorieEstimator {
     return wallClockMinutes;
   }
 
-  static WorkoutCalorieEstimate _estimateInternal({
-    required int durationMinutes,
-    required double totalVolumeKg,
-    required int completedSets,
-    required int totalReps,
-    UserProfile? profile,
-    Map<String, BodyMetricSnapshot>? bodyMetrics,
-    int cardioDurationSeconds = 0,
-    double? runningPaceSecPerKm,
-  }) {
-    if (cardioDurationSeconds >= 60 && durationMinutes < 1) {
-      durationMinutes = (cardioDurationSeconds / 60).ceil().clamp(1, 999);
-    }
-
-    if (durationMinutes < 1 ||
-        (completedSets < 1 && cardioDurationSeconds < 60)) {
-      return const WorkoutCalorieEstimate.unavailable();
-    }
-
-    final weight = _resolveWeightKg(profile, bodyMetrics);
-    final usedDefaultWeight = weight.fromDefault;
-    final weightKg = weight.kg;
-
-    final bmr = BmrCalculator.calculate(profile: profile, snapshots: bodyMetrics);
-    final cardioFraction = cardioDurationSeconds >= 60
-        ? ((cardioDurationSeconds / 60) / durationMinutes).clamp(0.0, 1.0)
-        : 0.0;
-    final isRunningDominant = cardioFraction >= 0.8 && runningPaceSecPerKm != null;
-
-    final met = isRunningDominant
-        ? runningMetFromPaceSecPerKm(runningPaceSecPerKm!)
-        : _resolveMet(
-            totalVolumeKg: totalVolumeKg,
-            durationMinutes: durationMinutes,
-            completedSets: completedSets,
-            totalReps: totalReps,
-            cardioDurationSeconds: cardioDurationSeconds,
-          );
-
-    final durationHours = durationMinutes / 60.0;
-    final grossKcal = met * weightKg * durationHours;
-
-    // Reposo durante la sesión: ya cubierto por TMB/TDEE en la meta diaria.
-    final restingDuringSession = bmr != null
-        ? (bmr / 24.0) * durationHours
-        : weightKg * durationHours;
-
-    var activeKcal = grossKcal - restingDuringSession;
-    if (activeKcal < 0) activeKcal = 0;
-
-    // Componente mecánico menor (trabajo de desplazamiento de carga).
-    if (!isRunningDominant) {
-      final mechanical = (totalVolumeKg * 0.00045).clamp(0.0, grossKcal * 0.12);
-      activeKcal += mechanical;
-    }
-
-    return WorkoutCalorieEstimate(
-      caloriesKcal: activeKcal.round().clamp(1, 9999),
-      usedDefaultWeight: usedDefaultWeight,
-      met: met,
-    );
-  }
-
-  static double _resolveMet({
-    required double totalVolumeKg,
-    required int durationMinutes,
-    required int completedSets,
-    required int totalReps,
-    required int cardioDurationSeconds,
-  }) {
-    var met = _intensityMet(
-      totalVolumeKg: totalVolumeKg,
-      durationMinutes: durationMinutes,
-      completedSets: completedSets,
-      totalReps: totalReps,
-    );
-    if (cardioDurationSeconds >= 60) {
-      const cardioMet = 7.0;
-      final cardioFraction =
-          ((cardioDurationSeconds / 60) / durationMinutes).clamp(0.0, 1.0);
-      met = met * (1 - cardioFraction) + cardioMet * cardioFraction;
-    }
-    return met;
-  }
-
-  static double? _paceFromCardioSets(Workout workout) {
-    double? bestPace;
-    for (final set in workout.exercises.expand((ex) => ex.sets)) {
-      if (!set.completed || !set.isCardio) continue;
-      final seconds = set.durationSeconds;
-      final meters = set.distanceMeters;
-      if (seconds == null || seconds < 30 || meters == null || meters <= 0) {
-        continue;
-      }
-      final pace = seconds / (meters / 1000);
-      if (bestPace == null || pace < bestPace) bestPace = pace;
-    }
-    return bestPace;
-  }
-
-  /// MET orientativo según ritmo (Compendium of Physical Activities).
+  /// Solo para desplazamiento a pie (incluye el intervalo de caminata).
   static double runningMetFromPaceSecPerKm(double paceSecPerKm) {
-    if (paceSecPerKm <= 0) return 9.0;
-
-    final speedKmh = 3600 / paceSecPerKm;
-    if (speedKmh < 4) return 3.5;
-    if (speedKmh < 6) return 4.3 + (speedKmh - 4) * 0.85;
-    if (speedKmh < 8) return 6.0 + (speedKmh - 6) * 1.15;
-    if (speedKmh < 10) return 8.3 + (speedKmh - 8) * 0.75;
-    if (speedKmh < 12) return 9.8 + (speedKmh - 10) * 0.6;
-    return 11.8;
+    if (_positive(paceSecPerKm) == 0) return 4.5;
+    return _footMet(3600 / paceSecPerKm, 0);
   }
 
-  static _WeightSource _resolveWeightKg(
-    UserProfile? profile,
-    Map<String, BodyMetricSnapshot>? bodyMetrics,
-  ) {
-    final fromMetrics = bodyMetrics?['weight']?.valueKg;
-    if (fromMetrics != null && fromMetrics > 20) {
-      return _WeightSource(fromMetrics, fromDefault: false);
-    }
-    final fromProfile = profile?.bodyWeight;
-    if (fromProfile != null && fromProfile > 20) {
-      return _WeightSource(fromProfile, fromDefault: false);
-    }
-    return const _WeightSource(_defaultWeightKg, fromDefault: true);
-  }
-
-  /// MET 3.5 (moderado) – 6.0 (vigoroso) según densidad de trabajo.
+  /// Aproximación anterior por densidad, solo si no hay series individuales.
   static double _intensityMet({
     required double totalVolumeKg,
     required int durationMinutes,
@@ -330,25 +237,68 @@ abstract final class WorkoutCalorieEstimator {
 class WorkoutCalorieEstimate {
   final int? caloriesKcal;
   final bool usedDefaultWeight;
+
+  /// MET bruto medio ponderado por tiempo contabilizado, sin inactividad.
   final double? met;
+
+  /// Calidad de los datos de entrada, no una probabilidad ni precisión clínica.
+  final int confidencePct;
 
   const WorkoutCalorieEstimate({
     required this.caloriesKcal,
     this.usedDefaultWeight = false,
     this.met,
-  });
+    this.confidencePct = 50,
+  }) : assert(confidencePct >= 0 && confidencePct <= 100);
 
   const WorkoutCalorieEstimate.unavailable()
       : caloriesKcal = null,
         usedDefaultWeight = false,
-        met = null;
+        met = null,
+        confidencePct = 0;
 
   bool get isAvailable => caloriesKcal != null;
 }
 
-class _WeightSource {
-  final double kg;
-  final bool fromDefault;
+double _positive(double? value) =>
+    value != null && value.isFinite && value > 0 ? value : 0.0;
 
-  const _WeightSource(this.kg, {required this.fromDefault});
+/// Acumula sin redondear ni descontar el reposo entre bloques.
+class _Energy {
+  final double? _weight;
+  final double? _bmr;
+  double _seconds = 0;
+  double _metSeconds = 0;
+  double _qualitySeconds = 0;
+
+  _Energy(UserProfile? profile, Map<String, BodyMetricSnapshot>? metrics)
+      : _weight = BmrCalculator.resolveWeightKg(profile, metrics),
+        _bmr = BmrCalculator.calculate(profile: profile, snapshots: metrics);
+
+  bool get _useDefault => _weight == null || !_weight.isFinite;
+  double get kg => _useDefault ? 70.0 : _weight!;
+
+  void add(double seconds, double met, int quality) {
+    if (seconds <= 0) return;
+    _seconds += seconds;
+    _metSeconds += met * seconds;
+    _qualitySeconds += quality * seconds;
+  }
+
+  WorkoutCalorieEstimate finish({bool compressed = false}) {
+    if (_seconds <= 0) return const WorkoutCalorieEstimate.unavailable();
+    // Misma convención histórica: 1 MET ≈ 1 kcal/kg/h. La meta diaria ya
+    // contiene la TMB. Se descuenta una vez y solo durante el tiempo integrado.
+    final restingPerHour = _positive(_bmr) > 0 ? _bmr! / 24 : kg;
+    final net = (_metSeconds * kg - restingPerHour * _seconds) / 3600;
+    final quality = _qualitySeconds / _seconds -
+        (_useDefault ? 15 : 0) -
+        (compressed ? 10 : 0);
+    return WorkoutCalorieEstimate(
+      caloriesKcal: net.clamp(0.0, 9999.0).round(),
+      usedDefaultWeight: _useDefault,
+      met: _metSeconds / _seconds,
+      confidencePct: quality.round().clamp(0, 100),
+    );
+  }
 }

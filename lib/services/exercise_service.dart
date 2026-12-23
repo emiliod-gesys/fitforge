@@ -60,6 +60,8 @@ class ExerciseService {
 
   CloudExerciseCatalog get cloudCatalog => _cloudCatalog;
   List<Exercise>? _fullCache;
+  List<Exercise>? _cloudAllCache;
+  String? _cloudAllLocale;
   final _mediaCache = <int, ExerciseMedia>{};
   String _preferredLanguage = 'es';
   ExerciseTranslationStore? _translationStore;
@@ -78,6 +80,30 @@ class ExerciseService {
       _preferredLanguage = language;
       clearCache();
       _mediaCache.clear();
+    }
+  }
+
+  /// Catálogo embebido, ejercicios propios y el catálogo extendido completo.
+  Future<List<Exercise>> fetchCompleteCatalog() async {
+    final bundled = await fetchExercises();
+    final cloud = await _loadAllCloudExercises();
+    final merged = mergeBundledAndCloudExercises(bundled: bundled, cloud: cloud);
+    merged.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return merged;
+  }
+
+  Future<List<Exercise>> _loadAllCloudExercises() async {
+    if (_cloudAllCache != null && _cloudAllLocale == _preferredLanguage) {
+      return _cloudAllCache!;
+    }
+    try {
+      await warmCloudExerciseCache();
+      final cloud = await _cloudCatalog.fetchAll(locale: _preferredLanguage);
+      _cloudAllCache = cloud;
+      _cloudAllLocale = _preferredLanguage;
+      return cloud;
+    } catch (_) {
+      return _cloudAllCache ?? const [];
     }
   }
 
@@ -388,6 +414,8 @@ class ExerciseService {
 
   void clearCache() {
     _fullCache = null;
+    _cloudAllCache = null;
+    _cloudAllLocale = null;
     BundledExerciseCatalog.clearCache();
     _wgerCatalog.clearCache();
     _cloudCatalog.clearCache();

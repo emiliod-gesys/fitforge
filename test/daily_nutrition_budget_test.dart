@@ -190,7 +190,7 @@ void main() {
       expect(sedentary.baseCalorieGoal, lessThan(moderate.baseCalorieGoal));
       expect(
         sedentary.baseCalorieGoal / moderate.baseCalorieGoal,
-        closeTo(1.2 / 1.55, 0.01),
+        closeTo(1.2 / 1.4, 0.01),
       );
     });
   });

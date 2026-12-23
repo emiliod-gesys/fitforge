@@ -240,6 +240,131 @@ void main() {
     expect(ids(plan[0]).first, isNot(ids(plan[3]).first));
   });
 
+  test('usa un ejercicio del catálogo en línea cuando no hay básicos', () {
+    final cloud = [
+      const Exercise(
+        catalogId: 'ext_press_pecho',
+        name: 'Press de pecho en máquina',
+        muscles: ['Pecho'],
+        equipment: ['Máquina'],
+      ),
+      const Exercise(
+        catalogId: 'ext_remo',
+        name: 'Remo sentado en polea',
+        muscles: ['Bíceps'],
+        equipment: ['Polea'],
+      ),
+      const Exercise(
+        catalogId: 'ext_sentadilla',
+        name: 'Sentadilla con barra',
+        muscles: ['Cuádriceps'],
+        equipment: ['Barra'],
+      ),
+      const Exercise(
+        catalogId: 'ext_peso_muerto',
+        name: 'Peso muerto rumano con barra',
+        muscles: ['Isquios'],
+        equipment: ['Barra'],
+      ),
+      const Exercise(
+        catalogId: 'ext_curl',
+        name: 'Curl de bíceps con mancuernas',
+        muscles: ['Bíceps'],
+        equipment: ['Mancuernas'],
+      ),
+      const Exercise(
+        catalogId: 'ext_triceps',
+        name: 'Jalón de tríceps en polea',
+        muscles: ['Tríceps'],
+        equipment: ['Polea'],
+      ),
+      const Exercise(
+        catalogId: 'ext_elevacion',
+        name: 'Elevación lateral con mancuernas',
+        muscles: ['Hombros'],
+        equipment: ['Mancuernas'],
+      ),
+      const Exercise(
+        catalogId: 'ext_crunch',
+        name: 'Crunch abdominal',
+        muscles: ['Abdominales'],
+        equipment: ['Peso corporal'],
+        weightOptional: true,
+      ),
+    ];
+    final plan = TrainingPlanBuilder.build(
+      setup: const TrainingPlanSetup(
+        daysPerWeek: 3,
+        focus: TrainingFocus.fullBody,
+        equipment: TrainingEquipment.largeGym,
+      ),
+      catalog: cloud,
+      languageCode: 'es',
+      fitnessGoal: 'Hipertrofia',
+      experienceLevel: 'intermedio',
+    );
+    final used = {
+      for (final routine in plan)
+        for (final exercise in routine.exercises) exercise.exerciseId,
+    };
+    expect(plan, hasLength(3));
+    expect(used, isNotEmpty);
+    expect(used.every((id) => id.startsWith('ext_')), isTrue);
+  });
+
+  test('si el patrón se repite, puede entrar un ejercicio en línea', () {
+    final mixed = [
+      ...catalog,
+      const Exercise(
+        catalogId: 'ext_press_pecho_raro',
+        name: 'Press de pecho en máquina convergente',
+        muscles: ['Pecho'],
+        equipment: ['Máquina'],
+      ),
+    ];
+    final plan = TrainingPlanBuilder.build(
+      setup: const TrainingPlanSetup(
+        daysPerWeek: 6,
+        focus: TrainingFocus.fullBody,
+        equipment: TrainingEquipment.largeGym,
+      ),
+      catalog: mixed,
+      languageCode: 'es',
+    );
+    final used = {
+      for (final routine in plan)
+        for (final exercise in routine.exercises) exercise.exerciseId,
+    };
+    expect(plan.first.exercises.first.exerciseId, 'ff_chest_barbell_bench_press');
+    expect(used.contains('ext_press_pecho_raro'), isTrue);
+  });
+
+  test('sin equipo no mete un ejercicio en línea con barra', () {
+    final mixed = [
+      ...catalog,
+      const Exercise(
+        catalogId: 'ext_press_barra',
+        name: 'Press de banca con barra',
+        muscles: ['Pecho'],
+        equipment: ['Barra'],
+      ),
+    ];
+    final plan = TrainingPlanBuilder.build(
+      setup: const TrainingPlanSetup(
+        daysPerWeek: 3,
+        focus: TrainingFocus.fullBody,
+        equipment: TrainingEquipment.noEquipment,
+      ),
+      catalog: mixed,
+      languageCode: 'es',
+    );
+    final used = {
+      for (final routine in plan)
+        for (final exercise in routine.exercises) exercise.exerciseId,
+    };
+    expect(used.contains('ext_press_barra'), isFalse);
+  });
+
   test('una rutina hecha a mano no cuenta como plan semanal', () {
     expect(Routine.looksLikeWeeklyPlanDescription('Pecho y tríceps'), isFalse);
     expect(

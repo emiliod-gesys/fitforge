@@ -5,13 +5,15 @@ import '../core/utils/connection_error.dart';
 import '../core/utils/player_level.dart';
 import '../core/utils/unit_converter.dart';
 import '../models/body_metric.dart';
+import '../models/nutrition_preferences.dart';
 import '../models/profile.dart';
 import 'offline/profile_cache_store.dart';
 import 'supabase_service.dart';
 import 'trial_end_offer_store.dart';
 
 class ProfileService {
-  ProfileService({ProfileCacheStore? profileCache}) : _profileCache = profileCache;
+  ProfileService({ProfileCacheStore? profileCache})
+      : _profileCache = profileCache;
 
   final _client = SupabaseService.client;
   final _secureStorage = const FlutterSecureStorage();
@@ -26,7 +28,8 @@ class ProfileService {
         AiProvider.openai => _openAiKeyStorage,
         AiProvider.gemini => _geminiKeyStorage,
         AiProvider.anthropic => _anthropicKeyStorage,
-        AiProvider.none => throw ArgumentError('AiProvider.none has no storage key'),
+        AiProvider.none =>
+          throw ArgumentError('AiProvider.none has no storage key'),
       };
 
   Future<UserProfile?> getProfile() async {
@@ -102,10 +105,12 @@ class ProfileService {
       'updated_at': DateTime.now().toIso8601String(),
     };
     // Un borrador a medias no puede borrar el objetivo ni la experiencia.
-    if (payload.containsKey('fitness_goal') && payload['fitness_goal'] == null) {
+    if (payload.containsKey('fitness_goal') &&
+        payload['fitness_goal'] == null) {
       payload.remove('fitness_goal');
     }
-    if (payload.containsKey('experience_level') && payload['experience_level'] == null) {
+    if (payload.containsKey('experience_level') &&
+        payload['experience_level'] == null) {
       payload.remove('experience_level');
     }
     if (data.containsKey('display_name') && data['display_name'] != null) {
@@ -147,6 +152,44 @@ class ProfileService {
       'p_set_activity': setActivity,
       'p_calorie_adjustment_pct': calorieAdjustmentPct,
       'p_set_calorie_adjustment': setCalorieAdjustment,
+    });
+    await getProfile();
+  }
+
+  /// Fórmula, pasos, trabajo y crédito del entreno. No toca el ajuste adaptativo.
+  Future<void> setNutritionPreferences(NutritionPreferences preferences) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    await _client.rpc('set_nutrition_preferences', params: {
+      'p_resting_energy_method': preferences.method.name,
+      'p_non_training_steps': preferences.nonTrainingSteps,
+      'p_physical_work': preferences.physicalWork.name,
+      'p_workout_credit_pct': preferences.workoutCreditPct,
+      'p_clear_adaptive': false,
+    });
+    await getProfile();
+  }
+
+  /// Guarda el mantenimiento total confirmado. El servidor pone la fecha y
+  /// rechaza un segundo ajuste antes de 7 días.
+  Future<void> applyAdaptiveMaintenance(int maintenanceKcal) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    await _client.rpc('apply_adaptive_maintenance', params: {
+      'p_maintenance_kcal': maintenanceKcal,
+    });
+    await getProfile();
+  }
+
+  Future<void> clearAdaptiveMaintenance() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    await _client.rpc('set_nutrition_preferences', params: {
+      'p_resting_energy_method': null,
+      'p_non_training_steps': null,
+      'p_physical_work': null,
+      'p_workout_credit_pct': null,
+      'p_clear_adaptive': true,
     });
     await getProfile();
   }
@@ -302,7 +345,8 @@ class ProfileService {
     return getBodyMetricSnapshotsForUser(user.id);
   }
 
-  Future<Map<String, BodyMetricSnapshot>> getBodyMetricSnapshotsForUser(String userId) async {
+  Future<Map<String, BodyMetricSnapshot>> getBodyMetricSnapshotsForUser(
+      String userId) async {
     try {
       final data = await _client
           .from('body_measurements')
@@ -366,8 +410,10 @@ class ProfileService {
         type: def.key,
         valueKg: isMass ? latest.value : null,
         rawValue: isMass ? null : latest.value,
-        deltaKg: isMass && previous != null ? latest.value - previous.value : null,
-        deltaRaw: !isMass && previous != null ? latest.value - previous.value : null,
+        deltaKg:
+            isMass && previous != null ? latest.value - previous.value : null,
+        deltaRaw:
+            !isMass && previous != null ? latest.value - previous.value : null,
         measuredAt: latest.measuredAt,
       );
     }
@@ -391,7 +437,8 @@ class ProfileService {
     final storedValue = def.kind == BodyMetricKind.mass
         ? UnitConverter.displayToKg(displayValue, unitSystem)
         : displayValue;
-    final storedUnit = def.kind == BodyMetricKind.mass ? 'kg' : def.unitLabel(unitSystem);
+    final storedUnit =
+        def.kind == BodyMetricKind.mass ? 'kg' : def.unitLabel(unitSystem);
     final when = measuredAt ?? DateTime.now();
 
     await _client.from('body_measurements').insert({
@@ -463,7 +510,9 @@ class ProfileService {
       'updated_at': DateTime.now().toIso8601String(),
     }).eq('id', user.id);
 
-    await _client.from('workouts').update({'xp_awarded': xpEarned}).eq('id', workoutId);
+    await _client
+        .from('workouts')
+        .update({'xp_awarded': xpEarned}).eq('id', workoutId);
 
     return XpAwardResult(
       xpEarned: xpEarned,

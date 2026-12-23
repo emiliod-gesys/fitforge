@@ -75,7 +75,7 @@ class _ProfileGateListenerState extends ConsumerState<ProfileGateListener>
       final lastWeightAt = await ref.read(profileServiceProvider).getLastWeightMeasuredAt();
       if (!mounted) return;
 
-      if (ProfileCompleteness.needsWeightUpdate(lastWeightAt)) {
+      if (!profile.isMinor && ProfileCompleteness.needsWeightUpdate(lastWeightAt)) {
         await _showWeightUpdate(profile);
         if (!mounted) return;
         profile = ref.read(profileProvider).valueOrNull;
@@ -132,6 +132,7 @@ class _ProfileGateListenerState extends ConsumerState<ProfileGateListener>
       date: DateTime.now(),
       userId: profile.id,
       fitnessGoal: profile.fitnessGoal,
+      isYouth: profile.isMinor,
     );
 
     final languageCode = ref.read(preferredLanguageProvider);

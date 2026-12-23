@@ -540,6 +540,7 @@ abstract final class ExerciseLoad {
 
   /// Fracción del peso corporal que cuenta como carga en ejercicios de peso corporal.
   /// Abdominales/crunch: solo el torso que se flexiona (~30–42 %). Dominadas/fondos: ~100 %.
+  /// Extensión de espalda / hiperextensión: torso, cabeza y brazos (~60 %).
   static double bodyweightFractionForExercise(String exerciseName) {
     final n = _normalize(exerciseName);
     if (_isPartialTorsoCoreExercise(n)) {
@@ -555,7 +556,33 @@ abstract final class ExerciseLoad {
     ])) {
       return 0.65;
     }
+    if (_isTorsoBackExtension(n)) return 0.60;
     return 1.0;
+  }
+
+  /// Hiperextensión o extensión de espalda en banca: se levanta el torso, no todo el cuerpo.
+  static bool _isTorsoBackExtension(String n) {
+    if (_inferMachineByName(n)) return false;
+    if (n.contains('reverse') ||
+        n.contains('inversa') ||
+        n.contains('inverso')) {
+      return false;
+    }
+    return n.contains('hyperextension') ||
+        n.contains('hiperextension') ||
+        n.contains('back extension') ||
+        n.contains('extension de espalda');
+  }
+
+  /// Variantes de banca o peso corporal. Máquina, balón y versión ya cargada
+  /// conservan el modo del catálogo.
+  static bool _isBodyweightBackExtensionName(String n) {
+    if (!_isTorsoBackExtension(n)) return false;
+    if (n.contains('weighted') || n.contains('con peso')) return false;
+    if (_hasWord(n, 'ball') || n.contains('balon') || n.contains('fitball')) {
+      return false;
+    }
+    return true;
   }
 
   static bool _isPartialTorsoCoreExercise(String n) {
@@ -731,6 +758,7 @@ abstract final class ExerciseLoad {
     ])) {
       return true;
     }
+    if (_isBodyweightBackExtensionName(n)) return true;
     return _hasAny(n, [
           'pull up',
           'pull-up',

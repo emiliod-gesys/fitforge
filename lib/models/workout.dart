@@ -4,6 +4,8 @@ import '../core/runner/runner_models.dart';
 import '../core/runner/runner_standards.dart';
 import '../core/utils/supabase_datetime.dart';
 import '../core/utils/exercise_load.dart';
+import '../core/utils/exercise_logging_resolver.dart';
+import 'exercise.dart';
 import 'exercise_logging.dart';
 
 enum WorkoutSetType {
@@ -43,6 +45,7 @@ class WorkoutSet {
   final int? durationSeconds;
   final double? distanceMeters;
   final double? inclinePercent;
+  final double? powerWatts;
   final int? steps;
   final ExerciseLoggingType loggingType;
   final WorkoutSetType setType;
@@ -58,10 +61,16 @@ class WorkoutSet {
     this.durationSeconds,
     this.distanceMeters,
     this.inclinePercent,
+    double? powerWatts,
     this.steps,
     this.loggingType = ExerciseLoggingType.strength,
     this.setType = WorkoutSetType.normal,
-  });
+  }) : powerWatts = loggingType == ExerciseLoggingType.cardio &&
+                powerWatts != null &&
+                powerWatts >= 1 &&
+                powerWatts <= 2500
+            ? powerWatts
+            : null;
 
   bool get isCardio => loggingType == ExerciseLoggingType.cardio;
   bool get isWarmup => setType == WorkoutSetType.warmup;
@@ -80,6 +89,7 @@ class WorkoutSet {
       durationSeconds: json['duration_seconds'] as int?,
       distanceMeters: (json['distance_meters'] as num?)?.toDouble(),
       inclinePercent: (json['incline_percent'] as num?)?.toDouble(),
+      powerWatts: (json['power_watts'] as num?)?.toDouble(),
       steps: json['steps'] as int?,
       loggingType: ExerciseLoggingType.fromJson(json['logging_type'] as String?),
       setType: WorkoutSetType.fromJson(json['set_type'] as String?),
@@ -96,35 +106,42 @@ class WorkoutSet {
         if (durationSeconds != null) 'duration_seconds': durationSeconds,
         if (distanceMeters != null) 'distance_meters': distanceMeters,
         if (inclinePercent != null) 'incline_percent': inclinePercent,
+        // Un null explícito borra los vatios al editar una serie ya subida.
+        if (isCardio) 'power_watts': powerWatts,
         if (steps != null) 'steps': steps,
         'logging_type': loggingType.toJson(),
         'set_type': setType.code,
       };
 
   WorkoutSet copyWith({
+    String? id,
     int? setNumber,
     double? weight,
     int? reps,
     int? rir,
     bool? completed,
+    Duration? restTaken,
     int? durationSeconds,
     double? distanceMeters,
     double? inclinePercent,
+    double? powerWatts,
+    bool clearPowerWatts = false,
     int? steps,
     ExerciseLoggingType? loggingType,
     WorkoutSetType? setType,
   }) {
     return WorkoutSet(
-      id: id,
+      id: id ?? this.id,
       setNumber: setNumber ?? this.setNumber,
       weight: weight ?? this.weight,
       reps: reps ?? this.reps,
       rir: rir ?? this.rir,
       completed: completed ?? this.completed,
-      restTaken: restTaken,
+      restTaken: restTaken ?? this.restTaken,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       distanceMeters: distanceMeters ?? this.distanceMeters,
       inclinePercent: inclinePercent ?? this.inclinePercent,
+      powerWatts: clearPowerWatts ? null : (powerWatts ?? this.powerWatts),
       steps: steps ?? this.steps,
       loggingType: loggingType ?? this.loggingType,
       setType: setType ?? this.setType,
@@ -195,6 +212,30 @@ class WorkoutExercise {
     );
   }
 
+  /// Bici y elíptica comparten métricas; la dificultad no identifica la máquina.
+  bool supportsPowerWatts(Iterable<Exercise> catalog) {
+    final entry = ExerciseLoggingResolver.findInCatalog(exerciseId, catalog) ??
+        ExerciseLoggingResolver.findByName(exerciseName, catalog);
+    if (entry != null && !entry.isCardio) return false;
+
+    bool bikeName(String name) {
+      final normalized = CardioNameMatcher.normalize(name);
+      if (CardioNameMatcher.isClearlyStrength(normalized) ||
+          normalized.contains('crunch') ||
+          normalized.contains('abdominal')) {
+        return false;
+      }
+      return ExerciseLoggingResolver.inferPresetFromName(normalized) ==
+              CardioPreset.bike ||
+          normalized.contains('ciclismo') ||
+          normalized.contains('bicycle');
+    }
+
+    return bikeName(exerciseName) ||
+        (entry != null && (bikeName(entry.name) || entry.aliases.any(bikeName))) ||
+        (exerciseId.startsWith('ff_cardio_') && bikeName(exerciseId));
+  }
+
   double totalVolume({bool? perArmWeight, bool? unilateral, ExerciseLoadMode? loadMode}) => sets
       .where((s) => s.completed)
       .fold(
@@ -221,6 +262,7 @@ class Workout {
   final DateTime? lastActivityAt;
   final int durationMinutes;
   final int? activeCaloriesKcal;
+  final int? calorieConfidencePct;
   final List<WorkoutExercise> exercises;
   final String? notes;
   final double totalVolume;
@@ -247,6 +289,7 @@ class Workout {
     this.lastActivityAt,
     this.durationMinutes = 0,
     this.activeCaloriesKcal,
+    int? calorieConfidencePct,
     this.exercises = const [],
     this.notes,
     this.totalVolume = 0,
@@ -261,7 +304,11 @@ class Workout {
     this.validationStatus,
     this.validationReasons = const [],
     this.finishPhotoPath,
-  });
+  }) : calorieConfidencePct = calorieConfidencePct != null &&
+                calorieConfidencePct >= 0 &&
+                calorieConfidencePct <= 100
+            ? calorieConfidencePct
+            : null;
 
   factory Workout.fromJson(Map<String, dynamic> json, {List<WorkoutExercise>? exercises}) {
     final routeRaw = json['runner_route'] as List? ?? [];
@@ -281,6 +328,7 @@ class Workout {
           : null,
       durationMinutes: json['duration_minutes'] as int? ?? 0,
       activeCaloriesKcal: json['active_calories_kcal'] as int?,
+      calorieConfidencePct: json['calorie_confidence_pct'] as int?,
       exercises: exercises ?? [],
       notes: json['notes'] as String?,
       totalVolume: (json['total_volume'] as num?)?.toDouble() ?? 0,
@@ -311,6 +359,67 @@ class Workout {
 
   bool get isActive => completedAt == null;
 
+  Map<String, double> wattsBySetId(Iterable<Exercise> catalog) => {
+        for (final exercise in exercises)
+          if (exercise.sets.any((set) => set.powerWatts != null) &&
+              exercise.supportsPowerWatts(catalog))
+            for (final set in exercise.sets)
+              if (set.powerWatts case final watts?) set.id: watts,
+      };
+
+  Workout copyWith({
+    String? id,
+    DateTime? startedAt,
+    DateTime? completedAt,
+    DateTime? lastActivityAt,
+    int? durationMinutes,
+    int? activeCaloriesKcal,
+    int? calorieConfidencePct,
+    List<WorkoutExercise>? exercises,
+    double? totalVolume,
+    RunningSurface? runnerSurface,
+    List<RunnerRoutePoint>? runnerRoute,
+    List<RunnerKmSplit>? runnerSplits,
+    double? runnerAvgPaceSecPerKm,
+    double? runnerElevationGainMeters,
+    double? runnerElevationLossMeters,
+  }) {
+    return Workout(
+      id: id ?? this.id,
+      userId: userId,
+      routineId: routineId,
+      routineName: routineName,
+      name: name,
+      startedAt: startedAt ?? this.startedAt,
+      completedAt: completedAt ?? this.completedAt,
+      lastActivityAt: lastActivityAt ?? this.lastActivityAt,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
+      activeCaloriesKcal: activeCaloriesKcal ?? this.activeCaloriesKcal,
+      calorieConfidencePct: calorieConfidencePct ?? this.calorieConfidencePct,
+      exercises: exercises ?? this.exercises,
+      notes: notes,
+      totalVolume: totalVolume ?? this.totalVolume,
+      runnerSurface: runnerSurface ?? this.runnerSurface,
+      runnerRoute: runnerRoute ?? this.runnerRoute,
+      runnerSplits: runnerSplits ?? this.runnerSplits,
+      runnerAvgPaceSecPerKm: runnerAvgPaceSecPerKm ?? this.runnerAvgPaceSecPerKm,
+      runnerElevationGainMeters:
+          runnerElevationGainMeters ?? this.runnerElevationGainMeters,
+      runnerElevationLossMeters:
+          runnerElevationLossMeters ?? this.runnerElevationLossMeters,
+      hyroxValidationStatus: hyroxValidationStatus,
+      hyroxValidationReasons: hyroxValidationReasons,
+      validationStatus: validationStatus,
+      validationReasons: validationReasons,
+      finishPhotoPath: finishPhotoPath,
+    );
+  }
+
+  Map<String, dynamic> get calorieFields => {
+        if (activeCaloriesKcal != null) 'active_calories_kcal': activeCaloriesKcal,
+        if (calorieConfidencePct != null) 'calorie_confidence_pct': calorieConfidencePct,
+      };
+
   Map<String, dynamic> toJson() => {
         'routine_id': routineId,
         'name': name,
@@ -319,7 +428,7 @@ class Workout {
         if (lastActivityAt != null)
           'last_activity_at': lastActivityAt!.toIso8601String(),
         'duration_minutes': durationMinutes,
-        if (activeCaloriesKcal != null) 'active_calories_kcal': activeCaloriesKcal,
+        ...calorieFields,
         'notes': notes,
         'total_volume': totalVolume,
       };

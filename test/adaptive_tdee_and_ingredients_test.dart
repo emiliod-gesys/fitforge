@@ -29,10 +29,12 @@ void main() {
     expect(removed.caloriesKcal, 300);
   });
 
-  test('estima TDEE adaptativo cuando el peso se mantiene estable a 2400 kcal', () {
+  test('estima el TDEE con tres semanas estables a 2400 kcal', () {
     final now = DateTime(2026, 12, 2, 12);
+    // Los 10 días y 3 pesajes anteriores ya no permiten estimar una tendencia
+    // fiable. Ese caso queda como regresión en adaptive_tdee_robust_test.dart.
     final entries = <FoodEntry>[
-      for (var d = 1; d <= 10; d++)
+      for (var d = 1; d <= 21; d++)
         FoodEntry(
           id: 'f$d',
           userId: 'u1',
@@ -46,30 +48,14 @@ void main() {
         ),
     ];
     final weights = <BodyMeasurement>[
-      BodyMeasurement(
-        id: 'm1',
-        userId: 'u1',
-        type: 'weight',
-        value: 80.0,
-        unit: 'kg',
-        measuredAt: now.subtract(const Duration(days: 14)),
-      ),
-      BodyMeasurement(
-        id: 'm2',
-        userId: 'u1',
-        type: 'weight',
-        value: 80.0,
-        unit: 'kg',
-        measuredAt: now.subtract(const Duration(days: 7)),
-      ),
-      BodyMeasurement(
-        id: 'm3',
-        userId: 'u1',
-        type: 'weight',
-        value: 80.0,
-        unit: 'kg',
-        measuredAt: now.subtract(const Duration(days: 1)),
-      ),
+      for (final d in [1, 4, 8, 11, 15, 18, 21])
+        BodyMeasurement(
+          id: 'm$d',
+          userId: 'u1',
+          type: 'weight',
+          value: 80.0,
+          measuredAt: now.subtract(Duration(days: d)),
+        ),
     ];
 
     final res = AdaptiveTdeeCalculator.evaluate(
@@ -80,7 +66,9 @@ void main() {
     );
 
     expect(res.isReady, isTrue);
-    expect(res.estimatedTdeeKcal, closeTo(2400, 30));
-    expect(res.recommendedGoalKcal, closeTo(2040, 40));
+    expect(res.spanDays, 21);
+    expect(res.estimatedTdeeKcal, 2400);
+    expect(res.suggestedMaintenanceKcal, 2400);
+    expect(res.recommendedGoalKcal, 2040);
   });
 }
