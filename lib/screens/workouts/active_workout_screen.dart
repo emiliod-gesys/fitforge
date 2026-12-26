@@ -104,6 +104,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   int? _restTotalSeconds;
   DateTime? _restStartedAt;
   String? _restSetId;
+  WorkoutSet? _restSet;
   WorkoutExercise? _restExercise;
   final Map<String, WorkoutSet> _setOverrides = {};
   final Map<String, List<WorkoutSet>> _insertedSets = {};
@@ -1081,6 +1082,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
       if (exercise != null && afterSet != null) {
         _restExercise = exercise;
         _restSetId = afterSet.id;
+        _restSet = afterSet;
         _restStartedAt = DateTime.now();
       }
     });
@@ -1104,9 +1106,26 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     return (6 + set.reps * 3).clamp(6, 180);
   }
 
+  WorkoutSet? _currentSet(String setId, {WorkoutSet? fallbackSet}) {
+    final override = _setOverrides[setId];
+    if (override != null) return override;
+
+    final workout = ref.read(activeWorkoutProvider).valueOrNull;
+    if (workout != null) {
+      for (final exercise in _mergedWorkout(workout).exercises) {
+        for (final set in exercise.sets) {
+          if (set.id == setId) return set;
+        }
+      }
+    }
+
+    return fallbackSet;
+  }
+
   Future<void> _commitOpenRest({WorkoutSet? nextSet}) async {
     final started = _restStartedAt;
     final setId = _restSetId;
+    final restSet = _restSet;
     final exercise = _restExercise;
     if (started == null || setId == null || exercise == null) return;
 
@@ -1116,16 +1135,24 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
     _restStartedAt = null;
     _restSetId = null;
+    _restSet = null;
     _restExercise = null;
 
-    WorkoutSet? current;
-    for (final set in exercise.sets) {
-      if (set.id == setId) current = set;
+    // El ejercicio guardado al iniciar el descanso puede seguir con la serie
+    // incompleta. Hay que partir del estado vivo, o de la serie ya cerrada.
+    var current = _currentSet(setId, fallbackSet: restSet);
+    if (current != null &&
+        !current.completed &&
+        restSet != null &&
+        restSet.completed) {
+      current = restSet.copyWith(restTaken: current.restTaken);
     }
-    current = _setOverrides[setId] ?? current;
     if (current == null) return;
 
-    final updated = current.copyWith(restTaken: Duration(seconds: seconds));
+    final updated = current.copyWith(
+      restTaken: Duration(seconds: seconds),
+      completed: true,
+    );
     if (mounted) {
       setState(() => _setOverrides[setId] = updated);
     } else {
