@@ -2218,6 +2218,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workoutFinishPhotoCapture => 'Take photo';
 
   @override
+  String get workoutFinishPhotoGallery => 'Choose from gallery';
+
+  @override
   String get workoutFinishPhotoSwitchCamera => 'Switch camera';
 
   @override
@@ -2228,7 +2231,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workoutFinishPhotoUnavailable =>
-      'The camera couldn\'t open. You can skip the photo.';
+      'The camera couldn\'t open. You can choose a photo from the gallery or skip.';
 
   @override
   String get summaryWorkoutComplete => 'Workout complete!';

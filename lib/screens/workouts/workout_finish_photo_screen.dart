@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/center_aspect_crop.dart';
@@ -35,10 +36,13 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
   bool _mirrorPreview = false;
   bool _opening = true;
   bool _capturing = false;
+  bool _pickingGallery = false;
   bool _unavailable = false;
   File? _shot;
+  final _picker = ImagePicker();
 
   bool get _canSwitch => _front != null && _back != null;
+  bool get _busy => _capturing || _pickingGallery;
 
   @override
   void initState() {
@@ -77,7 +81,7 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
   }
 
   Future<void> _toggleCamera() async {
-    if (_capturing || _opening || !_canSwitch || _shot != null) return;
+    if (_busy || _opening || !_canSwitch || _shot != null) return;
     final next = _active?.lensDirection == CameraLensDirection.front ? _back : _front;
     if (next == null) return;
     await _mountCamera(next);
@@ -146,21 +150,41 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
     });
   }
 
+  Future<File> _storeFinishPhoto(Uint8List bytes, {required bool mirror}) async {
+    final cropped = await compute(
+      prepareWorkoutFinishPhoto,
+      (bytes, mirror),
+    );
+    final file = File(
+      '${Directory.systemTemp.path}/forgen_finish_${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
+    await file.writeAsBytes(cropped, flush: true);
+    return file;
+  }
+
+  Future<void> _pausePreview() async {
+    try {
+      await _controller?.pausePreview();
+    } catch (_) {}
+  }
+
+  Future<void> _resumePreview() async {
+    try {
+      await _controller?.resumePreview();
+    } catch (_) {}
+  }
+
   Future<void> _capture() async {
     final controller = _controller;
-    if (_capturing || controller == null || !controller.value.isInitialized) return;
+    if (_busy || controller == null || !controller.value.isInitialized) return;
     setState(() => _capturing = true);
     try {
       final shot = await controller.takePicture();
-      final cropped = await compute(
-        prepareWorkoutFinishPhoto,
-        (await File(shot.path).readAsBytes(), _mirrorPreview),
+      final file = await _storeFinishPhoto(
+        await File(shot.path).readAsBytes(),
+        mirror: _mirrorPreview,
       );
-      final file = File('${shot.path}.jpg');
-      await file.writeAsBytes(cropped, flush: true);
-      try {
-        await controller.pausePreview();
-      } catch (_) {}
+      await _pausePreview();
       if (!mounted) return;
       setState(() {
         _shot = file;
@@ -171,12 +195,41 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
     }
   }
 
+  Future<void> _pickFromGallery() async {
+    if (_busy || _shot != null) return;
+    setState(() => _pickingGallery = true);
+    await _pausePreview();
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 92,
+      );
+      if (picked == null) {
+        await _resumePreview();
+        if (mounted) setState(() => _pickingGallery = false);
+        return;
+      }
+      final file = await _storeFinishPhoto(
+        await File(picked.path).readAsBytes(),
+        mirror: false,
+      );
+      if (!mounted) return;
+      setState(() {
+        _shot = file;
+        _pickingGallery = false;
+      });
+    } catch (_) {
+      await _resumePreview();
+      if (mounted) setState(() => _pickingGallery = false);
+    }
+  }
+
   Future<void> _retake() async {
     final shot = _shot;
     setState(() => _shot = null);
-    try {
-      await _controller?.resumePreview();
-    } catch (_) {}
+    await _resumePreview();
     try {
       await shot?.delete();
     } catch (_) {}
@@ -189,7 +242,7 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
   }
 
   void _skip() {
-    if (_capturing) return;
+    if (_busy) return;
     Navigator.of(context).pop();
   }
 
@@ -227,7 +280,7 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
     }
 
     return PopScope(
-      canPop: !_capturing && shot == null,
+      canPop: !_busy && shot == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _shot != null) _retake();
       },
@@ -254,7 +307,7 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
-                              onPressed: _capturing ? null : _skip,
+                              onPressed: _busy ? null : _skip,
                               child: Text(
                                 l10n.workoutFinishPhotoSkip,
                                 style: const TextStyle(
@@ -284,14 +337,23 @@ class _WorkoutFinishPhotoScreenState extends State<WorkoutFinishPhotoScreen> {
                                 )
                               : ready
                                   ? _ShutterRow(
+                                      busy: _busy,
                                       capturing: _capturing,
                                       captureLabel: l10n.workoutFinishPhotoCapture,
+                                      galleryLabel: l10n.workoutFinishPhotoGallery,
                                       switchLabel: l10n.workoutFinishPhotoSwitchCamera,
                                       canSwitch: _canSwitch,
                                       onCapture: _capture,
+                                      onGallery: _pickFromGallery,
                                       onSwitch: _toggleCamera,
                                     )
-                                  : const SizedBox.shrink(),
+                                  : !_opening
+                                      ? _GalleryOnlyAction(
+                                          busy: _busy,
+                                          label: l10n.workoutFinishPhotoGallery,
+                                          onGallery: _pickFromGallery,
+                                        )
+                                      : const SizedBox.shrink(),
                         ),
                       ),
                     ),
@@ -362,31 +424,47 @@ class _EdgeShade extends StatelessWidget {
 
 class _ShutterRow extends StatelessWidget {
   const _ShutterRow({
+    required this.busy,
     required this.capturing,
     required this.captureLabel,
+    required this.galleryLabel,
     required this.switchLabel,
     required this.canSwitch,
     required this.onCapture,
+    required this.onGallery,
     required this.onSwitch,
   });
 
+  final bool busy;
   final bool capturing;
   final String captureLabel;
+  final String galleryLabel;
   final String switchLabel;
   final bool canSwitch;
   final VoidCallback onCapture;
+  final VoidCallback onGallery;
   final VoidCallback onSwitch;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Expanded(child: SizedBox.shrink()),
+        Expanded(
+          child: IconButton(
+            onPressed: busy ? null : onGallery,
+            tooltip: galleryLabel,
+            icon: const Icon(
+              Icons.photo_library_outlined,
+              color: Colors.white,
+              size: 32,
+            ),
+          ),
+        ),
         Semantics(
           button: true,
           label: captureLabel,
           child: GestureDetector(
-            onTap: capturing ? null : onCapture,
+            onTap: busy ? null : onCapture,
             child: Container(
               width: 76,
               height: 76,
@@ -418,7 +496,7 @@ class _ShutterRow extends StatelessWidget {
         Expanded(
           child: canSwitch
               ? IconButton(
-                  onPressed: capturing ? null : onSwitch,
+                  onPressed: busy ? null : onSwitch,
                   tooltip: switchLabel,
                   icon: const Icon(
                     Icons.cameraswitch_outlined,
@@ -429,6 +507,45 @@ class _ShutterRow extends StatelessWidget {
               : const SizedBox.shrink(),
         ),
       ],
+    );
+  }
+}
+
+class _GalleryOnlyAction extends StatelessWidget {
+  const _GalleryOnlyAction({
+    required this.busy,
+    required this.label,
+    required this.onGallery,
+  });
+
+  final bool busy;
+  final String label;
+  final VoidCallback onGallery;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: FilledButton.icon(
+        onPressed: busy ? null : onGallery,
+        icon: busy
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.photo_library_outlined),
+        label: Text(label),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.cobalt,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(220, 52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
+      ),
     );
   }
 }

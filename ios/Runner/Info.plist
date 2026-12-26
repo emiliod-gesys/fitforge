@@ -78,7 +78,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>FORGEN convierte tu voz en texto para registrar comidas y para que el asistente de voz arme rutinas y anote tus series.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FORGEN accede a tu galería para elegir fotos de ejercicios personalizados.</string>
+	<string>FORGEN accede a tu galería para elegir la foto al terminar un entreno y fotos de ejercicios personalizados.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>FORGEN usa tu ubicación para registrar la ruta y distancia de tus carreras.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

@@ -3968,6 +3968,12 @@ abstract class AppLocalizations {
   /// **'Tomar foto'**
   String get workoutFinishPhotoCapture;
 
+  /// No description provided for @workoutFinishPhotoGallery.
+  ///
+  /// In es, this message translates to:
+  /// **'Elegir de la galería'**
+  String get workoutFinishPhotoGallery;
+
   /// No description provided for @workoutFinishPhotoSwitchCamera.
   ///
   /// In es, this message translates to:
@@ -3989,7 +3995,7 @@ abstract class AppLocalizations {
   /// No description provided for @workoutFinishPhotoUnavailable.
   ///
   /// In es, this message translates to:
-  /// **'No se pudo abrir la cámara. Puedes omitir la foto.'**
+  /// **'No se pudo abrir la cámara. Puedes elegir una foto de la galería u omitirla.'**
   String get workoutFinishPhotoUnavailable;
 
   /// No description provided for @summaryWorkoutComplete.
