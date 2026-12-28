@@ -85,9 +85,9 @@ abstract final class RoutineWorkoutSync {
     return result;
   }
 
-  /// Copia a la rutina solo cambios de estructura: un ejercicio sustituido
-  /// por otro en el mismo lugar, o ejercicios nuevos con series hechas.
-  /// Pesos, series y reps de los ejercicios que ya estaban no se tocan.
+  /// Deja la rutina como la sesión: sustituye, agrega, quita y reordena.
+  /// Pesos, series, reps y descanso de los ejercicios que siguen se conservan.
+  /// Un ejercicio de la rutina que no se hizo, pero sigue en la sesión, se queda.
   /// Devuelve null si la rutina no cambia.
   static List<RoutineExercise>? applyStructuralEdits({
     required List<RoutineExercise> routineExercises,
@@ -98,69 +98,64 @@ abstract final class RoutineWorkoutSync {
       ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
     final session = [...workout.exercises]
       ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
-    final sessionIds = session.map((e) => e.exerciseId).toSet();
-    final routineIds = routine.map((e) => e.exerciseId).toSet();
+    final sessionIds = session.map((exercise) => exercise.exerciseId).toSet();
 
-    final replacements = <int, WorkoutExercise>{};
-    final additions = <WorkoutExercise>[];
+    final unused = [...routine];
+    final dropped = routine
+        .where((exercise) => !sessionIds.contains(exercise.exerciseId))
+        .toList();
+    final result = <RoutineExercise>[];
 
     for (final performed in session) {
-      if (!performed.sets.any((s) => s.completed)) continue;
-      if (routineIds.contains(performed.exerciseId)) continue;
-
-      final slot = routine.indexWhere(
-        (exercise) =>
-            exercise.orderIndex == performed.orderIndex &&
-            !sessionIds.contains(exercise.exerciseId) &&
-            !replacements.containsKey(routine.indexOf(exercise)),
+      final keptIndex = unused.indexWhere(
+        (exercise) => exercise.exerciseId == performed.exerciseId,
       );
-      if (slot >= 0) {
-        replacements[slot] = performed;
-      } else {
-        additions.add(performed);
-      }
-    }
-
-    if (replacements.isEmpty && additions.isEmpty) return null;
-
-    final result = <RoutineExercise>[];
-    for (var i = 0; i < routine.length; i++) {
-      final replacement = replacements[i];
-      if (replacement == null) {
-        result.add(routine[i]);
-      } else {
+      if (keptIndex >= 0) {
+        final kept = unused.removeAt(keptIndex);
         result.add(
-          _exerciseFromSession(
-            replacement,
-            slot: routine[i],
-            catalog: catalog,
+          kept.copyWith(
+            orderIndex: result.length,
+            supersetGroupId: performed.supersetGroupId,
+            supersetSlot: performed.supersetSlot,
+            clearSuperset: performed.supersetGroupId == null,
           ),
         );
+        continue;
       }
-    }
 
-    for (final added in additions) {
-      var insertAt = result.length;
-      final at = session.indexOf(added);
-      for (var k = at + 1; k < session.length; k++) {
-        final idx = result.indexWhere(
-          (exercise) => exercise.exerciseId == session[k].exerciseId,
-        );
-        if (idx >= 0) {
-          insertAt = idx;
-          break;
-        }
-      }
-      result.insert(
-        insertAt,
-        _exerciseFromSession(added, catalog: catalog),
+      if (!performed.sets.any((set) => set.completed)) continue;
+
+      final slot = _takeReplacementSlot(dropped, performed);
+      result.add(
+        _exerciseFromSession(
+          performed,
+          slot: slot,
+          catalog: catalog,
+        ).copyWith(orderIndex: result.length),
       );
     }
 
-    return [
-      for (var i = 0; i < result.length; i++)
-        result[i].copyWith(orderIndex: i),
-    ];
+    final unchanged = result.length == routine.length &&
+        [
+          for (var i = 0; i < result.length; i++)
+            result[i].exerciseId == routine[i].exerciseId &&
+                result[i].supersetGroupId == routine[i].supersetGroupId &&
+                result[i].supersetSlot == routine[i].supersetSlot,
+        ].every((same) => same);
+    if (unchanged) return null;
+    return result;
+  }
+
+  static RoutineExercise? _takeReplacementSlot(
+    List<RoutineExercise> dropped,
+    WorkoutExercise performed,
+  ) {
+    if (dropped.isEmpty) return null;
+    final samePlace = dropped.indexWhere(
+      (exercise) => exercise.orderIndex == performed.orderIndex,
+    );
+    final index = samePlace >= 0 ? samePlace : 0;
+    return dropped.removeAt(index);
   }
 
   static RoutineExercise _exerciseFromSession(

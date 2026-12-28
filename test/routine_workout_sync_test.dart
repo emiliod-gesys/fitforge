@@ -167,6 +167,117 @@ void main() {
       expect(merged[2].exerciseId, 'curl');
     });
 
+    test('si se reindexa la sesión, el cambio sustituye y no duplica', () {
+      final routine = [
+        const RoutineExercise(
+          id: 're-bench',
+          exerciseId: 'bench',
+          exerciseName: 'Bench Press',
+          orderIndex: 0,
+          restSeconds: 120,
+        ),
+        const RoutineExercise(
+          id: 're-row',
+          exerciseId: 'row',
+          exerciseName: 'Row',
+          orderIndex: 1,
+          restSeconds: 75,
+        ),
+        const RoutineExercise(
+          id: 're-curl',
+          exerciseId: 'curl',
+          exerciseName: 'Curl',
+          orderIndex: 2,
+        ),
+      ];
+      final workout = Workout(
+        id: 'w1',
+        userId: 'u1',
+        name: 'Push',
+        startedAt: DateTime(2026, 1, 1),
+        exercises: [
+          WorkoutExercise(
+            id: 'we1',
+            exerciseId: 'bench',
+            exerciseName: 'Bench Press',
+            orderIndex: 0,
+            sets: const [
+              WorkoutSet(id: 's1', setNumber: 1, reps: 8, weight: 80, completed: true),
+            ],
+          ),
+          WorkoutExercise(
+            id: 'we2',
+            exerciseId: 'fly',
+            exerciseName: 'Fly',
+            orderIndex: 1,
+            sets: const [
+              WorkoutSet(id: 's2', setNumber: 1, reps: 12, weight: 20, completed: true),
+            ],
+          ),
+          WorkoutExercise(
+            id: 'we3',
+            exerciseId: 'curl',
+            exerciseName: 'Curl',
+            orderIndex: 2,
+            sets: const [
+              WorkoutSet(id: 's3', setNumber: 1, reps: 10, weight: 15, completed: true),
+            ],
+          ),
+        ],
+      );
+
+      final merged = RoutineWorkoutSync.applyStructuralEdits(
+        routineExercises: routine,
+        workout: workout,
+      );
+
+      expect(merged, isNotNull);
+      expect(merged!.map((e) => e.exerciseId), ['bench', 'fly', 'curl']);
+      expect(merged[1].restSeconds, 75);
+    });
+
+    test('un ejercicio quitado sale de la rutina', () {
+      final routine = [
+        const RoutineExercise(
+          id: 're-bench',
+          exerciseId: 'bench',
+          exerciseName: 'Bench Press',
+          orderIndex: 0,
+        ),
+        const RoutineExercise(
+          id: 're-row',
+          exerciseId: 'row',
+          exerciseName: 'Row',
+          orderIndex: 1,
+        ),
+      ];
+      final workout = Workout(
+        id: 'w1',
+        userId: 'u1',
+        name: 'Push',
+        startedAt: DateTime(2026, 1, 1),
+        exercises: [
+          WorkoutExercise(
+            id: 'we1',
+            exerciseId: 'bench',
+            exerciseName: 'Bench Press',
+            orderIndex: 0,
+            sets: const [
+              WorkoutSet(id: 's1', setNumber: 1, reps: 8, weight: 80, completed: true),
+            ],
+          ),
+        ],
+      );
+
+      final merged = RoutineWorkoutSync.applyStructuralEdits(
+        routineExercises: routine,
+        workout: workout,
+      );
+
+      expect(merged, isNotNull);
+      expect(merged!.map((e) => e.exerciseId), ['bench']);
+    });
+
     test('sin cambio de ejercicios no reescribe la rutina', () {
       final routine = [
         RoutineExercise(

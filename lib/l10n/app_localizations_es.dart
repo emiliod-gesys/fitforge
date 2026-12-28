@@ -2282,7 +2282,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String summaryUpdateRoutineSubtitle(String name) {
-    return 'Solo si cambiaste un ejercicio por otro o agregaste ejercicios en \"$name\". Pesos, series y reps ya quedan para la próxima sesión.';
+    return 'La rutina \"$name\" quedará como este entrenamiento: se cambian, se agregan o se quitan ejercicios. Pesos, series y reps de los que siguen se conservan.';
   }
 
   @override
@@ -2291,7 +2291,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get summaryRoutineStructureUnchanged =>
-      'No hubo ejercicios nuevos ni cambios. Pesos, series y reps ya quedan para la próxima vez.';
+      'La rutina ya coincide con este entrenamiento. Pesos, series y reps ya quedan para la próxima vez.';
 
   @override
   String get summaryCreateRoutineTitle => 'Guardar como rutina';

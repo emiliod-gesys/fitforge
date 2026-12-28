@@ -560,7 +560,10 @@ class WorkoutService {
     if (offline != null) {
       localActive = await offline.localActiveWorkout(userId);
       if (!offline.isOnline) {
-        return localActive;
+        if (localActive == null) return null;
+        return localActive.copyWith(
+          exercises: await _withPermanentExerciseNotes(localActive.exercises),
+        );
       }
     }
 
@@ -598,10 +601,15 @@ class WorkoutService {
           return null;
         }
         final kept = _keepUnsyncedExerciseNotes(local, remote);
-        await offline.persistActiveWorkout(kept, pendingSync: false);
-        return kept;
+        final hydrated = kept.copyWith(
+          exercises: await _withPermanentExerciseNotes(kept.exercises),
+        );
+        await offline.persistActiveWorkout(hydrated, pendingSync: false);
+        return hydrated;
       }
-      return remote;
+      return remote.copyWith(
+        exercises: await _withPermanentExerciseNotes(remote.exercises),
+      );
     } catch (e) {
       if (isConnectionError(e) || localActive != null) return localActive;
       rethrow;
@@ -728,6 +736,7 @@ class WorkoutService {
         workoutExercises,
         excludeWorkoutId: workoutId,
       );
+      enriched = await _withPermanentExerciseNotes(enriched);
       // El último entreno define series, reps y pesos. Sin historial, manda la rutina.
       if (applyProactiveSuggestions != null && !fromRoutine) {
         try {
@@ -2386,11 +2395,30 @@ class WorkoutService {
         userId: userId,
         exerciseId: exerciseId,
       );
-      await _userNotes.write(userId, exerciseId, notes);
-      return notes;
+      if (notes != null) {
+        await _userNotes.write(userId, exerciseId, notes);
+        return notes;
+      }
+      return _userNotes.read(userId, exerciseId);
     } catch (_) {
       return _userNotes.read(userId, exerciseId);
     }
+  }
+
+  Future<List<WorkoutExercise>> _withPermanentExerciseNotes(
+    List<WorkoutExercise> exercises,
+  ) async {
+    final result = <WorkoutExercise>[];
+    for (final exercise in exercises) {
+      final current = UserExerciseNoteText.clean(exercise.notes);
+      if (current != null) {
+        result.add(exercise);
+        continue;
+      }
+      final note = await getUserExerciseNote(exercise.exerciseId);
+      result.add(note == null ? exercise : exercise.copyWith(notes: note));
+    }
+    return result;
   }
 
   Future<void> updateWorkoutExerciseNotes({

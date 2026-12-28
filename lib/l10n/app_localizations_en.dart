@@ -2258,7 +2258,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String summaryUpdateRoutineSubtitle(String name) {
-    return 'Only if you swapped an exercise or added one in \"$name\". Weights, sets, and reps are already kept for the next session.';
+    return '\"$name\" will match this workout: swapped, added, or removed exercises. Weights, sets, and reps stay for the ones that remain.';
   }
 
   @override
@@ -2267,7 +2267,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get summaryRoutineStructureUnchanged =>
-      'No exercises were swapped or added. Weights, sets, and reps are already kept for next time.';
+      'The routine already matches this workout. Weights, sets, and reps are already kept for next time.';
 
   @override
   String get summaryCreateRoutineTitle => 'Save as routine';

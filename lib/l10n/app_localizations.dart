@@ -4043,7 +4043,7 @@ abstract class AppLocalizations {
   /// No description provided for @summaryUpdateRoutineSubtitle.
   ///
   /// In es, this message translates to:
-  /// **'Solo si cambiaste un ejercicio por otro o agregaste ejercicios en \"{name}\". Pesos, series y reps ya quedan para la próxima sesión.'**
+  /// **'La rutina \"{name}\" quedará como este entrenamiento: se cambian, se agregan o se quitan ejercicios. Pesos, series y reps de los que siguen se conservan.'**
   String summaryUpdateRoutineSubtitle(String name);
 
   /// No description provided for @summaryUpdateRoutineCheckbox.
@@ -4055,7 +4055,7 @@ abstract class AppLocalizations {
   /// No description provided for @summaryRoutineStructureUnchanged.
   ///
   /// In es, this message translates to:
-  /// **'No hubo ejercicios nuevos ni cambios. Pesos, series y reps ya quedan para la próxima vez.'**
+  /// **'La rutina ya coincide con este entrenamiento. Pesos, series y reps ya quedan para la próxima vez.'**
   String get summaryRoutineStructureUnchanged;
 
   /// No description provided for @summaryCreateRoutineTitle.
