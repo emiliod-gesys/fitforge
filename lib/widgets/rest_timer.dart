@@ -55,14 +55,17 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   void _syncRestNotification() {
     if (_finished || _cancelled) return;
     final l10n = context.l10n;
-    unawaited(
-      LocalNotificationService.instance.scheduleRestEnd(
+    unawaited(() async {
+      await LocalNotificationService.instance.scheduleRestEnd(
         id: widget.sessionId,
         endsAt: _endsAt,
         title: l10n.restTimerAlertTitle,
         body: l10n.restTimerActiveTitle,
-      ),
-    );
+      );
+      if (_cancelled && !_finished) {
+        await LocalNotificationService.instance.cancelRestEnd(widget.sessionId);
+      }
+    }());
   }
 
   void _cancelRestNotification() {
@@ -160,6 +163,9 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
     }
     if (_activeSessionId == widget.sessionId) {
       _activeSessionId = null;
+    }
+    if (!_finished) {
+      _cancelRestNotification();
     }
     super.dispose();
   }

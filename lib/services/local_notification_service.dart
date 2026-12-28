@@ -55,6 +55,8 @@ class LocalNotificationService {
 
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  int _restScheduleToken = 0;
+  bool _restScheduleCancelled = false;
 
   static bool get isSupported => !kIsWeb;
 
@@ -281,6 +283,8 @@ class LocalNotificationService {
     }
     await ensureReadyForRestTimer();
 
+    final token = ++_restScheduleToken;
+    _restScheduleCancelled = false;
     final when = tz.TZDateTime.from(endsAt.toUtc(), tz.UTC);
     if (!when.isAfter(tz.TZDateTime.now(tz.UTC))) return;
 
@@ -306,6 +310,9 @@ class LocalNotificationService {
           'vibrate': vibrate,
         });
         await _rememberRestSession(id);
+        if (token != _restScheduleToken && _restScheduleCancelled) {
+          await cancelRestEnd(id);
+        }
         return;
       } catch (error, stack) {
         debugPrint('Alarma nativa de descanso falló: $error\n$stack');
@@ -342,10 +349,15 @@ class LocalNotificationService {
       );
     }
     await _rememberRestSession(id);
+    if (token != _restScheduleToken && _restScheduleCancelled) {
+      await cancelRestEnd(id);
+    }
   }
 
   Future<void> cancelRestEnd(int id) async {
     if (!isSupported) return;
+    _restScheduleToken++;
+    _restScheduleCancelled = true;
     await _cancelNativeRestAlarm(id, keepVisible: false);
     if (!_initialized) await initialize();
     if (!_initialized) return;

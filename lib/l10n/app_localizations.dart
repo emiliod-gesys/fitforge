@@ -4622,6 +4622,78 @@ abstract class AppLocalizations {
   /// **'Nueva rutina'**
   String get newRoutine;
 
+  /// No description provided for @newRoutineGroup.
+  ///
+  /// In es, this message translates to:
+  /// **'Nuevo grupo'**
+  String get newRoutineGroup;
+
+  /// No description provided for @routineGroupName.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre del grupo'**
+  String get routineGroupName;
+
+  /// No description provided for @routineGroupNameRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe un nombre para el grupo.'**
+  String get routineGroupNameRequired;
+
+  /// No description provided for @routineGroupsRequirePlan.
+  ///
+  /// In es, this message translates to:
+  /// **'Los grupos de rutinas están en Gymrat y Gymrat Pro.'**
+  String get routineGroupsRequirePlan;
+
+  /// No description provided for @routineGroupLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes crear hasta {max} grupos.'**
+  String routineGroupLimit(int max);
+
+  /// No description provided for @routineGroupUngrouped.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin grupo'**
+  String get routineGroupUngrouped;
+
+  /// No description provided for @routineMoveToGroup.
+  ///
+  /// In es, this message translates to:
+  /// **'Mover a grupo'**
+  String get routineMoveToGroup;
+
+  /// No description provided for @routineGroupRename.
+  ///
+  /// In es, this message translates to:
+  /// **'Renombrar grupo'**
+  String get routineGroupRename;
+
+  /// No description provided for @routineGroupDelete.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar grupo'**
+  String get routineGroupDelete;
+
+  /// No description provided for @routineGroupDeleteConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Se eliminarán también las rutinas de este grupo.'**
+  String get routineGroupDeleteConfirm;
+
+  /// No description provided for @routineGroupEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Todavía no hay rutinas en este grupo.'**
+  String get routineGroupEmpty;
+
+  /// No description provided for @routineGroupDuplicateName.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya tienes un grupo con ese nombre.'**
+  String get routineGroupDuplicateName;
+
   /// No description provided for @smartRoutine.
   ///
   /// In es, this message translates to:
@@ -10683,6 +10755,12 @@ abstract class AppLocalizations {
   /// **'Crear plan semanal'**
   String get trainingPlanTitle;
 
+  /// No description provided for @trainingPlanGroupName.
+  ///
+  /// In es, this message translates to:
+  /// **'Plan semanal'**
+  String get trainingPlanGroupName;
+
   /// No description provided for @trainingPlanButtonSubtitle.
   ///
   /// In es, this message translates to:
@@ -10818,8 +10896,20 @@ abstract class AppLocalizations {
   /// No description provided for @trainingPlanPreviewSubtitle.
   ///
   /// In es, this message translates to:
-  /// **'Al guardarlo se reemplaza el plan semanal anterior. Las demás rutinas se quedan.'**
+  /// **'Al guardarlo se crean rutinas nuevas. El plan anterior se queda.'**
   String get trainingPlanPreviewSubtitle;
+
+  /// No description provided for @trainingPlanGroupNameLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre del grupo'**
+  String get trainingPlanGroupNameLabel;
+
+  /// No description provided for @trainingPlanGroupNameHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Así se agrupan las rutinas de este plan. Puedes cambiarlo.'**
+  String get trainingPlanGroupNameHint;
 
   /// No description provided for @trainingPlanSave.
   ///

@@ -238,8 +238,11 @@ class Routine {
   final bool isRunnerSystem;
   final RunnerType? runnerType;
 
-  /// La creó el plan semanal. Al guardar otro plan, esta se reemplaza.
+  /// La creó el plan semanal.
   final bool isWeeklyPlan;
+
+  /// Grupo de la biblioteca. Null = sin grupo.
+  final String? groupId;
 
   const Routine({
     required this.id,
@@ -257,6 +260,7 @@ class Routine {
     this.isRunnerSystem = false,
     this.runnerType,
     this.isWeeklyPlan = false,
+    this.groupId,
   });
 
   /// Planes guardados antes de marcar la rutina en la base.
@@ -289,6 +293,7 @@ class Routine {
       isRunnerSystem: json['is_runner_system'] as bool? ?? false,
       runnerType: RunnerType.fromCode(runnerTypeRaw),
       isWeeklyPlan: json['is_weekly_plan'] as bool? ?? false,
+      groupId: json['group_id'] as String?,
     );
   }
 
@@ -303,6 +308,7 @@ class Routine {
         if (isRunnerSystem) 'is_runner_system': true,
         if (runnerType != null) 'runner_type': runnerType!.code,
         if (isWeeklyPlan) 'is_weekly_plan': true,
+        if (groupId != null) 'group_id': groupId,
       };
 
   Routine copyWith({
@@ -318,6 +324,8 @@ class Routine {
     bool? isRunnerSystem,
     RunnerType? runnerType,
     bool? isWeeklyPlan,
+    String? groupId,
+    bool clearGroupId = false,
   }) {
     return Routine(
       id: id ?? this.id,
@@ -335,6 +343,7 @@ class Routine {
       isRunnerSystem: isRunnerSystem ?? this.isRunnerSystem,
       runnerType: runnerType ?? this.runnerType,
       isWeeklyPlan: isWeeklyPlan ?? this.isWeeklyPlan,
+      groupId: clearGroupId ? null : (groupId ?? this.groupId),
     );
   }
 

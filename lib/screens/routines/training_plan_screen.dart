@@ -5,14 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/subscription/routine_limit_gate.dart';
+import '../../core/subscription/subscription_features.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/workout/routine_group_layout.dart';
 import '../../core/workout/training_plan.dart';
 import '../../core/workout/training_plan_builder.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/routine.dart';
+import '../../models/routine_group.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/fitforge_app_bar.dart';
+import '../../widgets/routine_group_actions.dart';
 import '../../widgets/training_plan/routine_cleanup_dialog.dart';
 import '../../widgets/training_plan/training_plan_pickers.dart';
 
@@ -29,6 +33,7 @@ class _TrainingPlanScreenState extends ConsumerState<TrainingPlanScreen> {
 
   final _pageController = PageController();
   final _store = TrainingPlanSetupStore();
+  final _groupNameController = TextEditingController();
   int _page = 0;
   int? _days;
   TrainingFocus? _focus;
@@ -48,6 +53,7 @@ class _TrainingPlanScreenState extends ConsumerState<TrainingPlanScreen> {
   @override
   void dispose() {
     _pageController.dispose();
+    _groupNameController.dispose();
     super.dispose();
   }
 
@@ -121,6 +127,8 @@ class _TrainingPlanScreenState extends ConsumerState<TrainingPlanScreen> {
       );
       if (!mounted) return;
       if (plan.isEmpty) return _toast(context.l10n.trainingPlanEmpty);
+      await _suggestGroupName();
+      if (!mounted) return;
       setState(() => _plan = plan);
       await _goTo(4);
     } catch (e) {
@@ -130,40 +138,90 @@ class _TrainingPlanScreenState extends ConsumerState<TrainingPlanScreen> {
     }
   }
 
+  Future<void> _suggestGroupName() async {
+    if (_groupNameController.text.trim().isNotEmpty) return;
+    final profile = await ref.read(profileProvider.future);
+    if (!(profile?.canUseRoutineGroups ?? false)) return;
+    final groups = await ref.read(routineGroupsProvider.future);
+    if (!mounted) return;
+    _groupNameController.text = nextAvailableGroupName(
+      context.l10n.trainingPlanGroupName,
+      groups.map((group) => group.name),
+    );
+  }
+
   Future<void> _save() async {
     if (_busy || _plan.isEmpty) return;
     final l10n = context.l10n;
+    final profile = await ref.read(profileProvider.future);
+    final canGroup = profile?.canUseRoutineGroups ?? false;
+    final groupName = _groupNameController.text.trim();
+    if (canGroup && groupName.isEmpty) {
+      return _toast(l10n.routineGroupNameRequired);
+    }
+    if (canGroup) {
+      try {
+        final existing = await ref.read(routineServiceProvider).getRoutineGroups();
+        final taken = existing.any(
+          (group) => group.name.trim().toLowerCase() == groupName.toLowerCase(),
+        );
+        if (taken) return _toast(l10n.routineGroupDuplicateName);
+      } catch (e) {
+        if (mounted) _toast(l10n.errorGeneric('$e'));
+        return;
+      }
+    }
+    if (!mounted) return;
     setState(() => _busy = true);
+    RoutineGroup? createdGroup;
     try {
       ref.invalidate(routinesProvider);
-      final existing = await ref.read(routinesProvider.future);
-      final previous = existing.where((routine) => routine.isFromWeeklyPlan).toList();
       final hasRoom = await RoutineCleanupDialog.ensureRoom(
         context,
         ref,
         incoming: _plan.length,
-        freeing: previous.length,
       );
       if (!hasRoom || !mounted) return;
       final service = ref.read(routineServiceProvider);
-      for (final routine in previous) {
-        await service.deleteRoutine(routine.id);
+      if (canGroup) {
+        createdGroup = await service.createRoutineGroup(groupName);
       }
       // Al revés para que el día 1 quede arriba en la lista.
       for (final routine in _plan.reversed) {
-        await service.createRoutine(routine);
+        await service.createRoutine(
+          createdGroup == null
+              ? routine
+              : routine.copyWith(groupId: createdGroup.id),
+        );
       }
       unawaited(_store.save(_setup));
       ref.invalidate(routinesProvider);
+      ref.invalidate(routineGroupsProvider);
       ref.invalidate(routineLimitStatusProvider);
       if (!mounted) return;
       _toast(l10n.trainingPlanSaved(_plan.length));
       context.go('/?tab=routines');
     } catch (e) {
+      if (createdGroup != null) {
+        try {
+          await ref
+              .read(routineServiceProvider)
+              .deleteRoutineGroupsIfEmpty([createdGroup.id]);
+        } catch (_) {}
+      }
       ref.invalidate(routinesProvider);
+      ref.invalidate(routineGroupsProvider);
       ref.invalidate(routineLimitStatusProvider);
       if (mounted) {
-        showRoutineSaveErrorSnackBar(context, e, profile: ref.read(profileProvider).valueOrNull);
+        final text = '$e';
+        if (text.contains('routine_groups_user_name_uidx') ||
+            text.contains('duplicate key') ||
+            text.contains('routine_group_limit') ||
+            text.contains('routine_groups_require_plan')) {
+          showRoutineGroupError(context, e);
+        } else {
+          showRoutineSaveErrorSnackBar(context, e, profile: ref.read(profileProvider).valueOrNull);
+        }
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -261,6 +319,19 @@ class _TrainingPlanScreenState extends ConsumerState<TrainingPlanScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (profile?.canUseRoutineGroups ?? false) ...[
+                        TextField(
+                          controller: _groupNameController,
+                          maxLength: 40,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(
+                            labelText: l10n.trainingPlanGroupNameLabel,
+                            helperText: l10n.trainingPlanGroupNameHint,
+                            helperMaxLines: 2,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       for (final routine in _plan) _PlanDayCard(routine: routine, accent: accent),
                     ],
                   ),

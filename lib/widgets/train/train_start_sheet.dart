@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/workout/routine_group_layout.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/routine.dart';
+import '../../models/routine_group.dart';
 import '../../models/workout.dart';
 import '../../providers/app_providers.dart';
 import '../../screens/workouts/log_past_workout_screen.dart';
@@ -111,6 +113,7 @@ Future<void> showTrainStartSheet(BuildContext context, WidgetRef ref) {
       return Consumer(
         builder: (sheetContext, sheetRef, _) {
           final routinesAsync = sheetRef.watch(routinesProvider);
+          final groupsAsync = sheetRef.watch(routineGroupsProvider);
           return Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
             child: ConstrainedBox(
@@ -155,21 +158,19 @@ Future<void> showTrainStartSheet(BuildContext context, WidgetRef ref) {
                               ),
                             );
                           }
-                          return ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: routines.length,
-                            itemBuilder: (_, index) {
-                              final routine = routines[index];
-                              return ListTile(
-                                leading: const Icon(Icons.list_alt),
-                                title: Text(routine.name),
-                                subtitle: Text(l10n.exercisesInRoutine(routine.exercises.length)),
-                                onTap: () async {
-                                  Navigator.pop(sheetContext);
-                                  if (!parentContext.mounted) return;
-                                  await startWorkoutFromRoutine(parentContext, ref, routine);
-                                },
-                              );
+                          if (groupsAsync.isLoading && !groupsAsync.hasValue) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 28),
+                              child: Center(child: FitForgeLoadingIndicator(size: 48)),
+                            );
+                          }
+                          return _GroupedRoutinePicker(
+                            routines: routines,
+                            groups: groupsAsync.valueOrNull ?? const <RoutineGroup>[],
+                            onSelected: (routine) async {
+                              Navigator.pop(sheetContext);
+                              if (!parentContext.mounted) return;
+                              await startWorkoutFromRoutine(parentContext, ref, routine);
                             },
                           );
                         },
@@ -206,6 +207,7 @@ Future<void> showLogPastStartSheet(BuildContext context, WidgetRef ref) {
       return Consumer(
         builder: (sheetContext, sheetRef, _) {
           final routinesAsync = sheetRef.watch(routinesProvider);
+          final groupsAsync = sheetRef.watch(routineGroupsProvider);
           return Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
             child: ConstrainedBox(
@@ -254,26 +256,24 @@ Future<void> showLogPastStartSheet(BuildContext context, WidgetRef ref) {
                               ),
                             );
                           }
-                          return ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: gymRoutines.length,
-                            itemBuilder: (_, index) {
-                              final routine = gymRoutines[index];
-                              return ListTile(
-                                leading: const Icon(Icons.list_alt),
-                                title: Text(routine.name),
-                                subtitle: Text(l10n.exercisesInRoutine(routine.exercises.length)),
-                                onTap: () async {
-                                  Navigator.pop(sheetContext);
-                                  if (!parentContext.mounted) return;
-                                  await openLogPastWorkout(
-                                    parentContext,
-                                    ref,
-                                    name: routine.name,
-                                    routineId: routine.id,
-                                    exercises: workoutExercisesFromRoutine(routine),
-                                  );
-                                },
+                          if (groupsAsync.isLoading && !groupsAsync.hasValue) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 28),
+                              child: Center(child: FitForgeLoadingIndicator(size: 48)),
+                            );
+                          }
+                          return _GroupedRoutinePicker(
+                            routines: gymRoutines,
+                            groups: groupsAsync.valueOrNull ?? const <RoutineGroup>[],
+                            onSelected: (routine) async {
+                              Navigator.pop(sheetContext);
+                              if (!parentContext.mounted) return;
+                              await openLogPastWorkout(
+                                parentContext,
+                                ref,
+                                name: routine.name,
+                                routineId: routine.id,
+                                exercises: workoutExercisesFromRoutine(routine),
                               );
                             },
                           );
@@ -294,6 +294,74 @@ Future<void> showLogPastStartSheet(BuildContext context, WidgetRef ref) {
       );
     },
   );
+}
+
+class _GroupedRoutinePicker extends StatelessWidget {
+  const _GroupedRoutinePicker({
+    required this.routines,
+    required this.groups,
+    required this.onSelected,
+  });
+
+  final List<Routine> routines;
+  final List<RoutineGroup> groups;
+  final Future<void> Function(Routine routine) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final layout = layoutRoutineList(routines: routines, groups: groups);
+    final children = <Widget>[
+      for (final routine in layout.system)
+        _RoutineStartTile(routine: routine, onSelected: onSelected),
+    ];
+    for (final section in layout.sections) {
+      if (section.routines.isEmpty) continue;
+      if (section.group != null || groups.isNotEmpty) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              section.group?.name ?? l10n.routineGroupUngrouped,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        );
+      }
+      for (final routine in section.routines) {
+        children.add(_RoutineStartTile(routine: routine, onSelected: onSelected));
+      }
+    }
+    return ListView(
+      shrinkWrap: true,
+      children: children,
+    );
+  }
+}
+
+class _RoutineStartTile extends StatelessWidget {
+  const _RoutineStartTile({
+    required this.routine,
+    required this.onSelected,
+  });
+
+  final Routine routine;
+  final Future<void> Function(Routine routine) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListTile(
+      leading: const Icon(Icons.list_alt),
+      title: Text(routine.name),
+      subtitle: Text(l10n.exercisesInRoutine(routine.exercises.length)),
+      onTap: () => onSelected(routine),
+    );
+  }
 }
 
 Future<void> openLogPastWorkout(

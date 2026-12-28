@@ -935,6 +935,19 @@
   "@setRirCaption": { "placeholders": { "value": {"type": "String"} } },
   "edit": "Edit",
   "newRoutine": "New routine",
+  "newRoutineGroup": "New group",
+  "routineGroupName": "Group name",
+  "routineGroupNameRequired": "Enter a name for the group.",
+  "routineGroupsRequirePlan": "Routine groups are included in Gymrat and Gymrat Pro.",
+  "routineGroupLimit": "You can create up to {max} groups.",
+  "@routineGroupLimit": { "placeholders": { "max": {"type": "int"} } },
+  "routineGroupUngrouped": "Ungrouped",
+  "routineMoveToGroup": "Move to group",
+  "routineGroupRename": "Rename group",
+  "routineGroupDelete": "Delete group",
+  "routineGroupDeleteConfirm": "The routines in this group will also be deleted.",
+  "routineGroupEmpty": "This group has no routines yet.",
+  "routineGroupDuplicateName": "You already have a group with that name.",
   "smartRoutine": "Smart routine",
   "smartRoutineHint": "Pick specific muscles. Exercises you already do come first, then the most common gym staples.",
   "smartRoutineGenerate": "Build routine",
@@ -2225,6 +2238,7 @@
   "feedLoadFailed": "Couldn't load the feed",
   "feedRetry": "Try again",
   "trainingPlanTitle": "Build a weekly plan",
+  "trainingPlanGroupName": "Weekly plan",
   "trainingPlanButtonSubtitle": "Days, time, priority and equipment: one routine per training day",
   "trainingDaysTitle": "How many days a week will you train?",
   "trainingDaysSubtitle": "We'll build a routine for each training day.",
@@ -2257,7 +2271,9 @@
       "count": { "type": "int" }
     }
   },
-  "trainingPlanPreviewSubtitle": "Saving replaces the previous weekly plan. Your other routines stay.",
+  "trainingPlanPreviewSubtitle": "Saving creates new routines. Your previous plan stays.",
+  "trainingPlanGroupNameLabel": "Group name",
+  "trainingPlanGroupNameHint": "This is how the routines in this plan are grouped. You can change it.",
   "trainingPlanSave": "Save {count} routines",
   "@trainingPlanSave": {
     "placeholders": {

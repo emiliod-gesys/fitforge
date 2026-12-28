@@ -16,6 +16,7 @@ import 'cloud_exercise_load_more_footer.dart';
 import 'fitforge_loading_indicator.dart';
 import 'create_custom_exercise_sheet.dart';
 import 'exercise_thumbnail.dart';
+import 'muscle_filter_chip.dart';
 import 'smart_exercise_search_field.dart';
 import 'localized_exercise_name.dart';
 import '../core/theme/app_accent.dart';
@@ -281,6 +282,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     FilterChip(
                       label: Text(l10n.all),
@@ -318,8 +320,9 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                     ...AppConstants.muscleGroups.map(
                       (muscle) => Padding(
                         padding: const EdgeInsets.only(left: 8),
-                        child: FilterChip(
-                          label: Text(l10n.muscleLabel(muscle)),
+                        child: MuscleFilterChip(
+                          muscle: muscle,
+                          label: l10n.muscleLabel(muscle),
                           selected: _muscleFilter == muscle,
                           onSelected: (selected) => setState(
                             () => _muscleFilter = selected ? muscle : null,

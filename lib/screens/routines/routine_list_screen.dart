@@ -5,6 +5,7 @@ import '../../core/runner/runner_standards.dart';
 import '../../core/subscription/plan_upgrade.dart';
 import '../../core/subscription/routine_limit_gate.dart';
 import '../../core/subscription/subscription_features.dart';
+import '../../core/workout/routine_group_layout.dart';
 import '../../core/tutorials/tutorial_catalog.dart';
 import '../../core/tutorials/tutorial_targets.dart';
 import '../../core/theme/app_colors.dart';
@@ -13,6 +14,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../../models/profile.dart';
 import '../../models/routine.dart';
+import '../../models/routine_group.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/tutorial_controller.dart';
 import '../../services/routine_service.dart';
@@ -21,6 +23,7 @@ import '../../widgets/edit_routine_dialog.dart';
 import '../../widgets/ff/ff_empty_state.dart';
 import '../../widgets/fitforge_loading_indicator.dart';
 import '../../widgets/plan_limit_banner.dart';
+import '../../widgets/routine_group_actions.dart';
 import '../../widgets/routine_share_friend_sheet.dart';
 import '../social/feed_composer_screen.dart';
 import '../workouts/workout_start_helper.dart';
@@ -269,6 +272,7 @@ class RoutinesTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final routinesAsync = ref.watch(routinesProvider);
+    final groupsAsync = ref.watch(routineGroupsProvider);
     final limitAsync = ref.watch(routineLimitStatusProvider);
 
     return routinesAsync.when(
@@ -278,6 +282,8 @@ class RoutinesTab extends ConsumerWidget {
         final profile = ref.watch(profileProvider).valueOrNull;
         final canUpgrade = PlanUpgrade.canOfferStoreUpgrade(profile);
         final smartRoutineAllowed = profile?.subscriptionTier.hasSmartRoutine ?? false;
+        final groupsAllowed = profile?.canUseRoutineGroups ?? false;
+        final groups = groupsAsync.valueOrNull ?? const <RoutineGroup>[];
         final tutorial = ref.watch(tutorialControllerProvider);
         final highlightingSmartButton =
             tutorial.activeTourId == TutorialCatalog.smartRoutine &&
@@ -318,6 +324,10 @@ class RoutinesTab extends ConsumerWidget {
                 padding: EdgeInsets.fromLTRB(24, 0, 24, 10),
                 child: _WeeklyPlanButton(),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+                child: _NewRoutineGroupButton(enabled: groupsAllowed),
+              ),
               if (showSmartButton)
                 SafeArea(
                   top: false,
@@ -342,24 +352,8 @@ class RoutinesTab extends ConsumerWidget {
             ],
           );
         }
-        final sorted = [...routines]..sort((a, b) {
-            final aSystem = a.isHyroxSystem || a.isRunnerSystem;
-            final bSystem = b.isHyroxSystem || b.isRunnerSystem;
-            if (aSystem != bSystem) return aSystem ? -1 : 1;
-            if (a.isHyroxSystem && b.isHyroxSystem) {
-              final ao = a.hyroxLevel?.index ?? 0;
-              final bo = b.hyroxLevel?.index ?? 0;
-              return ao.compareTo(bo);
-            }
-            if (a.isRunnerSystem && b.isRunnerSystem) {
-              final ao = a.runnerType?.index ?? 0;
-              final bo = b.runnerType?.index ?? 0;
-              return ao.compareTo(bo);
-            }
-            if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
-            return b.updatedAt.compareTo(a.updatedAt);
-          });
-        final favoriteCount = sorted.where((r) => r.isFavorite).length;
+        final layout = layoutRoutineList(routines: routines, groups: groups);
+        final favoriteCount = routines.where((r) => r.isFavorite).length;
         return ListView(
           padding: AppTokens.pagePaddingWithBottomInset(
             context,
@@ -395,6 +389,8 @@ class RoutinesTab extends ConsumerWidget {
                       ),
               ),
             const _WeeklyPlanButton(),
+            const SizedBox(height: 8),
+            _NewRoutineGroupButton(enabled: groupsAllowed),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: atLimit
@@ -432,10 +428,33 @@ class RoutinesTab extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 16),
-            ...sorted.map((routine) => _RoutineCard(
+            ...layout.system.map((routine) => _RoutineCard(
                   routine: routine,
                   favoriteCount: favoriteCount,
                 )),
+            for (final section in layout.sections) ...[
+              if (section.group != null || groups.isNotEmpty)
+                _RoutineGroupHeader(
+                  title: section.group?.name ?? l10n.routineGroupUngrouped,
+                  group: section.group,
+                  canManage: groupsAllowed,
+                ),
+              if (section.group != null && section.routines.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    l10n.routineGroupEmpty,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ...section.routines.map((routine) => _RoutineCard(
+                    routine: routine,
+                    favoriteCount: favoriteCount,
+                  )),
+            ],
           ],
         );
       },
@@ -674,6 +693,7 @@ class _RoutineCard extends ConsumerWidget {
                     itemBuilder: (_) => [
                       PopupMenuItem(value: 'edit', child: Text(l10n.edit)),
                       PopupMenuItem(value: 'duplicate', child: Text(l10n.duplicate)),
+                      PopupMenuItem(value: 'group', child: Text(l10n.routineMoveToGroup)),
                       PopupMenuItem(value: 'share', child: Text(l10n.share)),
                       PopupMenuItem(value: 'post', child: Text(l10n.routinePostToFeed)),
                       PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
@@ -718,6 +738,8 @@ class _RoutineCard extends ConsumerWidget {
           );
         }
       }
+    } else if (value == 'group') {
+      await moveRoutineToGroupFlow(context, ref, routine);
     } else if (value == 'share') {
       await RoutineShareFriendSheet.show(context, routine);
     } else if (value == 'post') {
@@ -747,6 +769,72 @@ ButtonStyle _planFeatureButtonStyle(
     foregroundColor: color,
     side: BorderSide(color: border),
   );
+}
+
+class _NewRoutineGroupButton extends ConsumerWidget {
+  const _NewRoutineGroupButton({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return OutlinedButton.icon(
+      onPressed: () => createRoutineGroupFlow(context, ref),
+      icon: Icon(enabled ? Icons.create_new_folder_outlined : Icons.lock_outline),
+      label: Text(l10n.newRoutineGroup),
+      style: _planFeatureButtonStyle(context, enabled: enabled),
+    );
+  }
+}
+
+class _RoutineGroupHeader extends ConsumerWidget {
+  const _RoutineGroupHeader({
+    required this.title,
+    required this.group,
+    required this.canManage,
+  });
+
+  final String title;
+  final RoutineGroup? group;
+  final bool canManage;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, top: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          if (group != null && canManage)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_horiz, color: AppColors.textMuted),
+              onSelected: (value) {
+                if (value == 'rename') {
+                  renameRoutineGroupFlow(context, ref, group!);
+                } else if (value == 'delete') {
+                  deleteRoutineGroupFlow(context, ref, group!);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'rename', child: Text(l10n.routineGroupRename)),
+                PopupMenuItem(value: 'delete', child: Text(l10n.routineGroupDelete)),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _WeeklyPlanButton extends StatelessWidget {

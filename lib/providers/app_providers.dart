@@ -345,6 +345,11 @@ final routinesProvider = FutureProvider((ref) async {
   return ref.watch(routineServiceProvider).getRoutines();
 });
 
+final routineGroupsProvider = FutureProvider((ref) async {
+  ref.watch(authStateProvider);
+  return ref.watch(routineServiceProvider).getRoutineGroups();
+});
+
 final workoutsProvider = FutureProvider((ref) async {
   ref.watch(authStateProvider);
   return ref.watch(workoutServiceProvider).getWorkouts();

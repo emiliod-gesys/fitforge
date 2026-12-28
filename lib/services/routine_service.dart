@@ -1,8 +1,10 @@
 import 'package:uuid/uuid.dart';
 import '../core/errors/routine_limit_exception.dart';
 import '../core/subscription/subscription_features.dart';
+import '../core/workout/routine_group_layout.dart';
 import '../models/profile.dart';
 import '../models/routine.dart';
+import '../models/routine_group.dart';
 import '../core/utils/connection_error.dart';
 import 'offline/connectivity_service.dart';
 import 'offline/routine_cache_store.dart';
@@ -27,6 +29,7 @@ class RoutineService {
         _connectivity = connectivity;
 
   static const maxFavoriteRoutines = 5;
+  static const maxRoutineGroups = 20;
 
   Future<List<Routine>> getRoutines() async {
     final userId = SupabaseService.currentUser?.id;
@@ -391,6 +394,7 @@ class RoutineService {
       'target_muscles': routine.targetMuscles,
       'is_ai_generated': routine.isAiGenerated,
       if (routine.isWeeklyPlan) 'is_weekly_plan': true,
+      if (routine.groupId != null) 'group_id': routine.groupId,
       'updated_at': now,
     });
 
@@ -424,6 +428,7 @@ class RoutineService {
       updatedAt: DateTime.now(),
       isAiGenerated: routine.isAiGenerated,
       isWeeklyPlan: routine.isWeeklyPlan,
+      groupId: routine.groupId,
     );
   }
 
@@ -475,5 +480,88 @@ class RoutineService {
 
     await _client.from('routine_exercises').delete().eq('routine_id', id);
     await _client.from('routines').delete().eq('id', id);
+  }
+
+  Future<List<RoutineGroup>> getRoutineGroups() async {
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null) return [];
+    if (_connectivity?.isOnline == false) return [];
+
+    try {
+      final data = await _client
+          .from('routine_groups')
+          .select()
+          .eq('user_id', userId)
+          .order('sort_order', ascending: true)
+          .order('created_at', ascending: true);
+      return (data as List)
+          .map((row) => RoutineGroup.fromJson(Map<String, dynamic>.from(row as Map)))
+          .toList();
+    } catch (e) {
+      if (isConnectionError(e)) return [];
+      rethrow;
+    }
+  }
+
+  Future<RoutineGroup> createRoutineGroup(String name) async {
+    final userId = SupabaseService.currentUser!.id;
+    final trimmed = name.trim();
+    final existing = await getRoutineGroups();
+    if (existing.length >= maxRoutineGroups) {
+      throw StateError('routine_group_limit');
+    }
+    final nextOrder = existing.isEmpty
+        ? 0
+        : existing.map((group) => group.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
+    final row = await _client
+        .from('routine_groups')
+        .insert({
+          'user_id': userId,
+          'name': trimmed,
+          'sort_order': nextOrder,
+        })
+        .select()
+        .single();
+    return RoutineGroup.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<RoutineGroup> createRoutineGroupWithAvailableName(String baseName) async {
+    final existing = await getRoutineGroups();
+    return createRoutineGroup(
+      nextAvailableGroupName(baseName, existing.map((group) => group.name)),
+    );
+  }
+
+  Future<void> deleteRoutineGroupsIfEmpty(Iterable<String> groupIds) async {
+    final ids = groupIds.where((id) => id.isNotEmpty).toSet();
+    if (ids.isEmpty) return;
+    final routines = await getRoutines();
+    final used = routines.map((routine) => routine.groupId).whereType<String>().toSet();
+    for (final id in ids) {
+      if (!used.contains(id)) {
+        await deleteRoutineGroup(id);
+      }
+    }
+  }
+
+  Future<void> renameRoutineGroup(String groupId, String name) async {
+    await _client.from('routine_groups').update({
+      'name': name.trim(),
+    }).eq('id', groupId);
+  }
+
+  Future<void> deleteRoutineGroup(String groupId) async {
+    final routines = await getRoutines();
+    for (final routine in routines.where((item) => item.groupId == groupId)) {
+      await deleteRoutine(routine.id);
+    }
+    await _client.from('routine_groups').delete().eq('id', groupId);
+  }
+
+  Future<void> setRoutineGroup(String routineId, String? groupId) async {
+    await _client.from('routines').update({
+      'group_id': groupId,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', routineId);
   }
 }

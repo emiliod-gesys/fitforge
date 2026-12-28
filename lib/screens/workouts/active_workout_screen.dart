@@ -44,6 +44,7 @@ import '../../models/workout_summary.dart';
 import 'workout_finish_photo_screen.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/health_integration_provider.dart';
+import '../../services/local_notification_service.dart';
 import '../../services/rest_preferences.dart';
 import '../../services/rest_sound_service.dart';
 import '../../services/exercise_service.dart';
@@ -548,19 +549,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _reconcileRestTimerOnResume();
       _checkIdlePause();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       _checkIdlePause();
-    }
-  }
-
-  void _reconcileRestTimerOnResume() {
-    if (!_showRestTimer) return;
-    final endsAt = _restEndsAt;
-    if (endsAt != null && !endsAt.isAfter(DateTime.now())) {
-      _dismissRestTimer(_restTimerKey);
     }
   }
 
@@ -603,6 +595,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
     setState(() => _completing = true);
     try {
+      await _stopRestAlerts();
       await ref.read(workoutServiceProvider).cancelWorkout(workout.id);
       ref.invalidate(pendingSyncCountProvider);
       await ref.read(watchWorkoutCoordinatorProvider).clear();
@@ -1386,12 +1379,23 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     });
   }
 
+  Future<void> _stopRestAlerts() async {
+    unawaited(RestSoundService.cancelBell());
+    if (_showRestTimer && mounted) {
+      setState(() => _showRestTimer = false);
+    } else {
+      _showRestTimer = false;
+    }
+    await LocalNotificationService.instance.cancelRememberedRest();
+  }
+
   void _freezeWorkoutTimers() {
     if (_workoutStoppedAt != null) return;
     setState(() {
       _workoutStoppedAt = _idlePausedAt ?? DateTime.now();
       _showRestTimer = false;
     });
+    unawaited(_stopRestAlerts());
   }
 
   Widget _buildIdlePauseBanner(AppLocalizations l10n) {

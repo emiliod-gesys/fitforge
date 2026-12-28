@@ -16,6 +16,7 @@ import 'create_custom_exercise_sheet.dart';
 import 'exercise_card.dart';
 import 'smart_exercise_search_field.dart';
 import 'fitforge_loading_indicator.dart';
+import 'muscle_filter_chip.dart';
 
 class WorkoutExercisePickerSheet extends ConsumerStatefulWidget {
   final Set<String> excludeExerciseIds;
@@ -322,7 +323,7 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: 44,
+                    height: 64,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -349,8 +350,9 @@ class _WorkoutExercisePickerSheetState extends ConsumerState<WorkoutExercisePick
                         ...AppConstants.muscleGroups.map(
                           (muscle) => Padding(
                             padding: const EdgeInsets.only(left: 8),
-                            child: FilterChip(
-                              label: Text(l10n.muscleLabel(muscle)),
+                            child: MuscleFilterChip(
+                              muscle: muscle,
+                              label: l10n.muscleLabel(muscle),
                               selected: _muscleFilter == muscle,
                               onSelected: (selected) => setState(() {
                                 _muscleFilter = selected ? muscle : null;

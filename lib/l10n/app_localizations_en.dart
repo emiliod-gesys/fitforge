@@ -2607,6 +2607,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newRoutine => 'New routine';
 
   @override
+  String get newRoutineGroup => 'New group';
+
+  @override
+  String get routineGroupName => 'Group name';
+
+  @override
+  String get routineGroupNameRequired => 'Enter a name for the group.';
+
+  @override
+  String get routineGroupsRequirePlan =>
+      'Routine groups are included in Gymrat and Gymrat Pro.';
+
+  @override
+  String routineGroupLimit(int max) {
+    return 'You can create up to $max groups.';
+  }
+
+  @override
+  String get routineGroupUngrouped => 'Ungrouped';
+
+  @override
+  String get routineMoveToGroup => 'Move to group';
+
+  @override
+  String get routineGroupRename => 'Rename group';
+
+  @override
+  String get routineGroupDelete => 'Delete group';
+
+  @override
+  String get routineGroupDeleteConfirm =>
+      'The routines in this group will also be deleted.';
+
+  @override
+  String get routineGroupEmpty => 'This group has no routines yet.';
+
+  @override
+  String get routineGroupDuplicateName =>
+      'You already have a group with that name.';
+
+  @override
   String get smartRoutine => 'Smart routine';
 
   @override
@@ -6233,6 +6274,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trainingPlanTitle => 'Build a weekly plan';
 
   @override
+  String get trainingPlanGroupName => 'Weekly plan';
+
+  @override
   String get trainingPlanButtonSubtitle =>
       'Days, time, priority and equipment: one routine per training day';
 
@@ -6310,7 +6354,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trainingPlanPreviewSubtitle =>
-      'Saving replaces the previous weekly plan. Your other routines stay.';
+      'Saving creates new routines. Your previous plan stays.';
+
+  @override
+  String get trainingPlanGroupNameLabel => 'Group name';
+
+  @override
+  String get trainingPlanGroupNameHint =>
+      'This is how the routines in this plan are grouped. You can change it.';
 
   @override
   String trainingPlanSave(int count) {

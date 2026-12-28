@@ -2633,6 +2633,46 @@ class AppLocalizationsEs extends AppLocalizations {
   String get newRoutine => 'Nueva rutina';
 
   @override
+  String get newRoutineGroup => 'Nuevo grupo';
+
+  @override
+  String get routineGroupName => 'Nombre del grupo';
+
+  @override
+  String get routineGroupNameRequired => 'Escribe un nombre para el grupo.';
+
+  @override
+  String get routineGroupsRequirePlan =>
+      'Los grupos de rutinas están en Gymrat y Gymrat Pro.';
+
+  @override
+  String routineGroupLimit(int max) {
+    return 'Puedes crear hasta $max grupos.';
+  }
+
+  @override
+  String get routineGroupUngrouped => 'Sin grupo';
+
+  @override
+  String get routineMoveToGroup => 'Mover a grupo';
+
+  @override
+  String get routineGroupRename => 'Renombrar grupo';
+
+  @override
+  String get routineGroupDelete => 'Eliminar grupo';
+
+  @override
+  String get routineGroupDeleteConfirm =>
+      'Se eliminarán también las rutinas de este grupo.';
+
+  @override
+  String get routineGroupEmpty => 'Todavía no hay rutinas en este grupo.';
+
+  @override
+  String get routineGroupDuplicateName => 'Ya tienes un grupo con ese nombre.';
+
+  @override
   String get smartRoutine => 'Rutina inteligente';
 
   @override
@@ -6284,6 +6324,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get trainingPlanTitle => 'Crear plan semanal';
 
   @override
+  String get trainingPlanGroupName => 'Plan semanal';
+
+  @override
   String get trainingPlanButtonSubtitle =>
       'Días, tiempo, prioridad y equipo: te armamos una rutina por día';
 
@@ -6362,7 +6405,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trainingPlanPreviewSubtitle =>
-      'Al guardarlo se reemplaza el plan semanal anterior. Las demás rutinas se quedan.';
+      'Al guardarlo se crean rutinas nuevas. El plan anterior se queda.';
+
+  @override
+  String get trainingPlanGroupNameLabel => 'Nombre del grupo';
+
+  @override
+  String get trainingPlanGroupNameHint =>
+      'Así se agrupan las rutinas de este plan. Puedes cambiarlo.';
 
   @override
   String trainingPlanSave(int count) {

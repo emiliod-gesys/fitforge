@@ -457,7 +457,7 @@ class _WorkoutSummaryScreenState extends ConsumerState<WorkoutSummaryScreen> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _finishing ? null : _finishSummary,
-                      child: Text(l10n.close),
+                      child: Text(l10n.finish),
                     ),
                   ),
                   const SizedBox(width: 12),

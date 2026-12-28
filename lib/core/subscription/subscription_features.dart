@@ -47,6 +47,9 @@ extension SubscriptionFeatures on SubscriptionTier {
         SubscriptionTier.gymrat => 20,
         SubscriptionTier.gymratPro => 50,
       };
+
+  /// Grupos para ordenar la biblioteca de rutinas.
+  bool get hasRoutineGroups => !isFree;
 }
 
 /// Acceso efectivo según plan + API key propia (BYOK en Free).
@@ -77,4 +80,8 @@ extension ProfileSubscriptionAccess on UserProfile {
   /// Igual que `create_feed_post` en el servidor: la cortesía vencida cuenta como gratis.
   bool get canCreateFeedPosts =>
       subscriptionTier.hasCustomFeedPosts && !courtesyHasEnded;
+
+  /// Crear grupos y meter rutinas. La cortesía vencida cuenta como gratis.
+  bool get canUseRoutineGroups =>
+      subscriptionTier.hasRoutineGroups && !courtesyHasEnded;
 }

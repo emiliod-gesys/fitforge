@@ -947,6 +947,19 @@
   "@setRirCaption": { "placeholders": { "value": {"type": "String"} } },
   "edit": "Editar",
   "newRoutine": "Nueva rutina",
+  "newRoutineGroup": "Nuevo grupo",
+  "routineGroupName": "Nombre del grupo",
+  "routineGroupNameRequired": "Escribe un nombre para el grupo.",
+  "routineGroupsRequirePlan": "Los grupos de rutinas están en Gymrat y Gymrat Pro.",
+  "routineGroupLimit": "Puedes crear hasta {max} grupos.",
+  "@routineGroupLimit": { "placeholders": { "max": {"type": "int"} } },
+  "routineGroupUngrouped": "Sin grupo",
+  "routineMoveToGroup": "Mover a grupo",
+  "routineGroupRename": "Renombrar grupo",
+  "routineGroupDelete": "Eliminar grupo",
+  "routineGroupDeleteConfirm": "Se eliminarán también las rutinas de este grupo.",
+  "routineGroupEmpty": "Todavía no hay rutinas en este grupo.",
+  "routineGroupDuplicateName": "Ya tienes un grupo con ese nombre.",
   "smartRoutine": "Rutina inteligente",
   "smartRoutineHint": "Elige músculos concretos. Primero entran los que ya entrenas y, si faltan, los más habituales del gym.",
   "smartRoutineGenerate": "Generar rutina",
@@ -2267,6 +2280,7 @@
   "feedLoadFailed": "No se pudo cargar el feed",
   "feedRetry": "Reintentar",
   "trainingPlanTitle": "Crear plan semanal",
+  "trainingPlanGroupName": "Plan semanal",
   "trainingPlanButtonSubtitle": "Días, tiempo, prioridad y equipo: te armamos una rutina por día",
   "trainingDaysTitle": "¿Cuántos días a la semana vas a entrenar?",
   "trainingDaysSubtitle": "Armamos una rutina para cada día de entrenamiento.",
@@ -2299,7 +2313,9 @@
       "count": { "type": "int" }
     }
   },
-  "trainingPlanPreviewSubtitle": "Al guardarlo se reemplaza el plan semanal anterior. Las demás rutinas se quedan.",
+  "trainingPlanPreviewSubtitle": "Al guardarlo se crean rutinas nuevas. El plan anterior se queda.",
+  "trainingPlanGroupNameLabel": "Nombre del grupo",
+  "trainingPlanGroupNameHint": "Así se agrupan las rutinas de este plan. Puedes cambiarlo.",
   "trainingPlanSave": "Guardar {count} rutinas",
   "@trainingPlanSave": {
     "placeholders": {
